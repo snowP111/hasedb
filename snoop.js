@@ -1,6 +1,8 @@
 /* Hasezähler (früher HaseDB) – Snoop, das Maskottchen (Leitmotiv). Ohne Bibliothek: CSS-Keyframes + Klassen am SVG.
  * Snoop sitzt auf der Übersicht auf der heutigen Säule des 14-Tage-Verlaufs und zeigt mit seiner Haltung,
- * wie der Tag steht (frei = aufrecht, offen = fragend, geraucht = Ohren angelegt). Dazu Ladebildschirm. */
+ * wie der Tag steht (frei = aufrecht, offen = fragend, geraucht = Ohren angelegt). Außerdem: Ladebildschirm,
+ * Meilensteine (Konfetti), Hasenrennen im Vergleich, Anmeldung (hält sich beim Passwort die Augen zu),
+ * leere Suche (schnuppert) und keine Verbindung (schläft). */
 (function () {
   'use strict';
   const ruhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -16,28 +18,78 @@
     svg['_t' + klasse] = setTimeout(() => svg.classList.remove(klasse), ms);
   }
 
-  /** Neuer Snoop (Kopie aus dem Ladebildschirm) mit eigenem Leben: blinzeln, Nase, Ohr, ab und zu hüpfen. */
-  function erzeuge() {
+  /**
+   * Neuer Snoop (Kopie aus dem Ladebildschirm) mit eigenem Leben: blinzeln, Nase, Ohr, ab und zu hüpfen.
+   * optionen.ruhig = nur blinzeln (z. B. viele Snoops im Hasenrennen). Das Leben endet, wenn der Snoop
+   * länger als eine Minute nicht mehr auf der Seite hängt.
+   */
+  function erzeuge(optionen) {
+    const o = optionen || {};
     const svg = vorlage.cloneNode(true);
-    const blinzeln = () => { einmal(svg, 'blinzeln', 140); setTimeout(blinzeln, 2500 + Math.random() * 3500); };
+    svg.removeAttribute('class'); svg.setAttribute('class', 'snoop');
+    let weg = 0;
+    const lebt = () => { if (svg.isConnected) { weg = 0; return true; } weg++; return weg < 12; };
+    const blinzeln = () => {
+      if (!lebt()) return;
+      if (!svg.classList.contains('h-schlaf')) einmal(svg, 'blinzeln', 140);
+      setTimeout(blinzeln, 2500 + Math.random() * 3500);
+    };
     const regen = () => {
-      if (svg.isConnected && !document.hidden) {
+      if (!lebt()) return;
+      const k = svg.classList;
+      if (svg.isConnected && !document.hidden && !k.contains('h-schlaf') && !k.contains('h-augen-zu') && !k.contains('r-schnuppern')) {
         const w = Math.random();
-        if (svg.classList.contains('h-frei') && w < 0.2) hopp(svg);
+        if (k.contains('h-frei') && w < 0.2) hopp(svg);
         else if (w < 0.65) einmal(svg, 'r-nase', 700);
         else einmal(svg, 'r-ohr', 650);
       }
-      setTimeout(regen, 5000 + Math.random() * 6000);
+      // abends (ab 20 Uhr) bei offenem Tag unruhiger
+      const unruhig = k.contains('h-offen') && new Date().getHours() >= 20;
+      setTimeout(regen, unruhig ? 2200 + Math.random() * 1800 : 5000 + Math.random() * 6000);
     };
-    setTimeout(blinzeln, 1500); setTimeout(regen, 4000);
+    setTimeout(blinzeln, 800 + Math.random() * 1500);
+    if (!o.ruhig) setTimeout(regen, 4000);
     return svg;
   }
 
+  const HALTUNGEN = ['h-frei', 'h-offen', 'h-geraucht', 'h-schlaf', 'h-augen-zu'];
+  /** Haltung setzen: frei · offen · geraucht · schlaf · augen-zu (null = keine) */
   function haltung(svg, h) {
-    svg.classList.remove('h-frei', 'h-offen', 'h-geraucht');
-    svg.classList.add('h-' + h);
+    svg.classList.remove(...HALTUNGEN);
+    if (h) svg.classList.add('h-' + h);
   }
   const hopp = (svg) => einmal(svg, 'r-hopp', 560);
+  const schnuppern = (svg, an) => svg.classList.toggle('r-schnuppern', !!an);
+
+  /** Rote Quadrate fallen über einem Bereich herab (Konfetti im Dark-Swiss-Stil). */
+  function konfetti(bereich) {
+    if (ruhig() || !bereich) return;
+    const r = bereich.getBoundingClientRect();
+    const ebene = document.createElement('div');
+    ebene.className = 'konfetti';
+    Object.assign(ebene.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    document.body.appendChild(ebene);
+    for (let i = 0; i < 18; i++) {
+      const q = document.createElement('i');
+      const g = 6 + Math.round(Math.random() * 8);
+      Object.assign(q.style, { width: g + 'px', height: g + 'px', left: Math.random() * 100 + '%' });
+      if (i % 5 === 0) q.style.background = 'var(--text)';           // ein paar weiße dazwischen
+      ebene.appendChild(q);
+      q.animate([
+        { transform: `translateY(-30px) rotate(0deg)`, opacity: 1 },
+        { transform: `translateY(${r.height * (0.6 + Math.random() * 0.5)}px) rotate(${Math.random() > 0.5 ? 90 : -90}deg)`, opacity: 0 },
+      ], { duration: 1100 + Math.random() * 700, delay: Math.random() * 350, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' });
+    }
+    setTimeout(() => ebene.remove(), 2400);
+  }
+
+  /** Meilenstein: drei Hüpfer und Konfetti. */
+  function feiern(svg, bereich) {
+    hopp(svg);
+    setTimeout(() => hopp(svg), 600);
+    setTimeout(() => hopp(svg), 1200);
+    konfetti(bereich);
+  }
 
   // ------------------------------------------------------------ Ladebildschirm
   // Steht schon im HTML (zeigt sich sofort, auch vor dem Laden der Daten). Die Linie ist der Fortschritt.
@@ -56,5 +108,5 @@
     }, warten);
   }
 
-  window.Snoop = { erzeuge, haltung, hopp, ohr: (svg) => einmal(svg, 'r-ohr', 650), ladeEnde };
+  window.Snoop = { erzeuge, haltung, hopp, schnuppern, feiern, konfetti, ohr: (svg) => einmal(svg, 'r-ohr', 650), ladeEnde };
 })();

@@ -631,6 +631,18 @@ wa-tooltip::part(body) { border: 1px solid var(--line-strong); color: var(--text
 @keyframes sn-nase { 50% { transform: scaleY(.55) translateX(-1px); } }
 @keyframes sn-ohr { 50% { transform: rotate(-16deg); } }
 @keyframes sn-hopp { 0% { transform: scale(1.04, .92); } 35% { transform: translateY(-30%) scale(.96, 1.06); } 70% { transform: translateY(0) scale(1.06, .9); } 100% { transform: none; } }
+/* weitere Haltungen und Reaktionen (Leitfigur) */
+.snoop.h-augen-zu .sn-ohr-vorn { transform: rotate(104deg); }
+.snoop.h-augen-zu .sn-ohr-hinten { transform: rotate(-20deg); }
+.snoop.h-schlaf .sn-auge { transform: scaleY(.12); }
+.snoop.h-schlaf .sn-ohr-vorn { transform: rotate(-78deg); }
+.snoop.h-schlaf .sn-ohr-hinten { transform: rotate(-84deg); }
+.snoop.h-schlaf .sn-kopf { transform: translateY(6%) rotate(8deg); }
+.snoop.h-schlaf .sn-ganz { animation-duration: 6s; }
+.snoop.r-schnuppern .sn-nase { animation: sn-nase .16s ease-in-out infinite; }
+.snoop.r-schnuppern .sn-kopf { animation: sn-suchen 2.4s ease-in-out infinite; }
+@keyframes sn-suchen { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-7deg); } 60% { transform: rotate(5deg) translateY(4%); } }
+.snoop.fremd .sn-nase { fill: var(--muted); }   /* nur der eigene Snoop hat die rote Nase */
 @media (prefers-reduced-motion: reduce) { .snoop *, .snoop .sn-ganz { animation: none !important; transition: none !important; } }
 
 /* Snoop auf der heutigen Säule (blickt nach links, auf die vergangenen Tage) */
@@ -663,5 +675,36 @@ wa-tooltip::part(body) { border: 1px solid var(--line-strong); color: var(--text
 @media (prefers-reduced-motion: reduce) { .lade-snoop, .lade-linie i { animation: none; } .lade-linie i { width: 60%; } }
 
 /* Wortmarke „Hasezähler.“ bleibt in einer Zeile (seit Umbenennung 29.11.) */
-.login-feld .headline { white-space: nowrap; font-size: clamp(44px, 12.5vw, 96px); }
+.login-feld .headline { white-space: nowrap; font-size: clamp(44px, 12.5vw, 96px); margin-bottom: 88px; }
 @media (max-width: 600px) { .login { padding: 24px 8px; } }
+
+/* ---------- Snoop als Leitfigur (29.11.) ---------- */
+.konfetti { position: fixed; z-index: 900; pointer-events: none; overflow: visible; }
+.konfetti i { position: absolute; top: 0; display: block; background: var(--accent); }
+.label.feier { color: var(--accent); }
+
+/* Hasenrennen: eine Bahn pro Person, Abstand = Serie */
+.rennen { margin: 8px 0 32px; }
+.bahn { display: grid; grid-template-columns: 96px 1fr 44px; align-items: end; gap: 12px; height: 56px; }
+.bahn + .bahn { margin-top: 4px; }
+.bahn-name { font-size: 13px; padding-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.bahn.ich .bahn-name { color: var(--text); font-weight: 600; }
+.bahn-spur { position: relative; height: 100%; border-bottom: 1px solid var(--line-strong); }
+.bahn-spur::after { content: ""; position: absolute; right: 0; bottom: 0; width: 1px; height: 14px; background: var(--line-strong); }
+.bahn-snoop { position: absolute; bottom: 0; width: 46px; transition: left .9s cubic-bezier(.2,.7,.2,1); }
+.bahn-wert { font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; padding-bottom: 6px; }
+.bahn.ich .bahn-wert { color: var(--accent); font-weight: 600; }
+@media (max-width: 600px) { .bahn { grid-template-columns: 64px 1fr 32px; gap: 8px; } .bahn-snoop { width: 40px; } }
+
+/* Anmeldung: Snoop sitzt auf dem E-Mail-Feld */
+.login-sitz { position: relative; }
+.login-snoop { position: absolute; right: 8px; bottom: 100%; width: 72px; margin-bottom: -1px; pointer-events: none; }
+.login-snoop .snoop { transform: scaleX(-1); }
+
+/* Leere Suche und keine Verbindung */
+.leer-snoop { width: 72px; margin: 8px 0 12px; }
+.leer-snoop .snoop { transform: scaleX(-1); }
+tr.leer td { padding-top: 24px; padding-bottom: 24px; }
+.keine-verbindung { padding-top: 16px; }
+.keine-verbindung .snoop-ruhe { width: 120px; border-bottom: 1px solid var(--line-strong); margin-bottom: 32px; }
+@media (prefers-reduced-motion: reduce) { .bahn-snoop { transition: none; } }
