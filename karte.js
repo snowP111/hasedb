@@ -63,7 +63,7 @@ window.Karte = (function () {
     orte: lokal.get('orte-' + X.user.id, []),
     filter: lokal.get('filter', null) || Object.fromEntries(KAT.map((k) => [k.id, true])),
     gewaehlt: null, marker: new Map(),
-    modus: 'fuss', daten: null, graphen: {}, klickZiel: null, punkte: { start: null, ziel: null },
+    modus: 'fuss', daten: null, graphen: {}, boxen: {}, grenze: null, klickZiel: null, punkte: { start: null, ziel: null },
     sb: null, user: null, neuPos: null, bearbeite: null, setzen: false,
   };
 
@@ -159,9 +159,9 @@ window.Karte = (function () {
 
   // Eigene Ebenen nach jedem Stilwechsel
   map.on('style.load', () => {
-    const g = CFG.gebiet;
-    const ring = [[g.w, g.s], [g.o, g.s], [g.o, g.n], [g.w, g.n], [g.w, g.s]];
-    map.addSource('gebiet', { type: 'geojson', data: { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]], ring] } } });
+    // Umrandung: Stadtgrenze München (außen abgedunkelt) – kommt einmal von OpenStreetMap und wird gespeichert
+    map.addSource('gebiet', { type: 'geojson', data: gebietDaten() });
+    grenzeLaden();
     map.addLayer({ id: 'gebiet-maske', type: 'fill', source: 'gebiet', paint: { 'fill-color': '#000', 'fill-opacity': 0.45 } });
     map.addLayer({ id: 'gebiet-rand', type: 'line', source: 'gebiet', paint: { 'line-color': ROT, 'line-width': 1.2, 'line-opacity': 0.55, 'line-dasharray': [4, 3] } });
     map.addSource('route', { type: 'geojson', data: leer() });
@@ -360,6 +360,41 @@ window.Karte = (function () {
     S.orte = data; sichern(); if (S.gewaehlt) waehle(S.gewaehlt);
   }
 
+  // ------------------------------------------------------------------ Stadtgrenze München
+  const GRENZE_KEY = 'grenze-muenchen-v1';
+  function gebietDaten() {
+    if (!S.grenze) return leer();
+    return { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]], S.grenze] } };
+  }
+  let grenzeLaeuft = null;
+  function grenzeLaden() {
+    if (S.grenze) { if (map.getSource('gebiet')) map.getSource('gebiet').setData(gebietDaten()); return Promise.resolve(S.grenze); }
+    if (grenzeLaeuft) return grenzeLaeuft;
+    grenzeLaeuft = (async () => {
+      let ring = (await idb.get(GRENZE_KEY)) || null;
+      if (!ring) {
+        const q = '[out:json][timeout:60];relation(' + CFG.grenzeRelation + ');out geom;';
+        for (const url of CFG.overpass) {
+          try {
+            const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+            if (!r.ok) continue;
+            const ringe = W.ringeAusRelation(await r.json());
+            if (ringe.length) { ring = W.vereinfache(ringe[0], 0.0003); break; }
+          } catch (e) { /* nächster Server */ }
+        }
+        if (ring) await idb.set(GRENZE_KEY, ring);
+      }
+      if (ring) { S.grenze = ring; if (map.getSource('gebiet')) map.getSource('gebiet').setData(gebietDaten()); }
+      return ring;
+    })().finally(() => { grenzeLaeuft = null; });
+    return grenzeLaeuft;
+  }
+  /** In München? Mit geladener Stadtgrenze genau, sonst über das Kartenrechteck. */
+  function inMuenchen(p) {
+    if (S.grenze) return W.imPolygon(S.grenze, p.lat, p.lon);
+    const m = CFG.muenchen; return p.lat >= m.s && p.lat <= m.n && p.lon >= m.w && p.lon <= m.o;
+  }
+
   // ------------------------------------------------------------------ Straßendaten & Wegfinder
   const DATEN_KEY = 'strassen-v2-' + Object.values(CFG.gebiet).join('_');
   let ladeLaeuft = null;
@@ -402,9 +437,47 @@ window.Karte = (function () {
   }
   const infoText = () => '';
   $('#knopf-daten').addEventListener('click', () => datenLaden(true).catch(() => {}));
-  function graph(modus) {
-    if (!S.graphen[modus]) S.graphen[modus] = W.baueGraph(S.daten, modus);
-    return S.graphen[modus];
+  function graph(modus, eintrag) {
+    const key = (eintrag ? eintrag.key : 'pasing') + ':' + modus;
+    if (!S.graphen[key]) S.graphen[key] = W.baueGraph(eintrag ? eintrag.daten : S.daten, modus);
+    return S.graphen[key];
+  }
+
+  // Außerhalb von Pasing-Obermenzing: Straßen rund um Start und Ziel live nachladen (einmal, dann gespeichert)
+  const BOXEN_KEY = 'strassen-boxen-v1', MAX_BOXEN = 6;
+  const boxName = (b) => [b.s, b.w, b.n, b.o].map((x) => x.toFixed(2)).join('_');
+  async function datenFuer(a, b) {
+    if (imGebiet(a) && imGebiet(b)) { await datenLaden(false); return null; }       // fertige Datei im Repo
+    if (!inMuenchen(a) || !inMuenchen(b)) throw new Error((inMuenchen(a) ? 'Ziel' : 'Start') + ' liegt außerhalb von München (rot gestrichelt)');
+    const box = W.routenBox(a, b);
+    if (!box) throw new Error('Strecke zu lang für den Wegfinder – höchstens etwa 8 km Luftlinie.');
+    const liste = (await idb.get(BOXEN_KEY)) || [];
+    const treffer = liste.find((x) => W.enthaelt(x.box, box));
+    if (treffer) {
+      if (S.boxen[treffer.key]) return S.boxen[treffer.key];
+      const c = await idb.get('strassen-box-' + treffer.key);
+      if (c) { S.boxen[treffer.key] = c; return c; }
+    }
+    const q = `[out:json][timeout:180];way["highway"]["area"!="yes"](${box.s},${box.w},${box.n},${box.o});(._;>;);out body qt;`;
+    let fehler = null;
+    for (const url of CFG.overpass) {
+      try {
+        datenInfo('Lade Straßen für diese Strecke von OpenStreetMap … (einmalig, bis zu 1 Minute)');
+        const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 120000);
+        const r = await fetch(url, { method: 'POST', signal: ctl.signal, body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+        clearTimeout(t);
+        if (!r.ok) throw new Error('Server ausgelastet (' + r.status + ')');
+        const eintrag = { key: boxName(box), box, daten: W.kompakt(await r.json()) };
+        await idb.set('strassen-box-' + eintrag.key, eintrag);
+        const neu = [{ key: eintrag.key, box }, ...liste.filter((x) => x.key !== eintrag.key)];
+        for (const alt of neu.slice(MAX_BOXEN)) await idb.set('strassen-box-' + alt.key, null);   // ältere Strecken vergessen
+        await idb.set(BOXEN_KEY, neu.slice(0, MAX_BOXEN));
+        S.boxen[eintrag.key] = eintrag; datenInfo('');
+        return eintrag;
+      } catch (e) { fehler = e; }
+    }
+    datenInfo('');
+    throw new Error('Straßen gerade nicht erreichbar' + (fehler && fehler.message ? ' (' + fehler.message + ')' : '') + ' – in ein paar Minuten erneut versuchen.');
   }
 
   $$('#modi button').forEach((b) => b.addEventListener('click', () => {
@@ -463,10 +536,10 @@ window.Karte = (function () {
   async function berechne() {
     const knopf = $('#knopf-route'); knopf.disabled = true; knopf.textContent = 'BERECHNE …';
     try {
-      await datenLaden(false);
       const [a, b] = await Promise.all([punkt('start'), punkt('ziel')]);
-      if (!imGebiet(a) || !imGebiet(b)) throw new Error((imGebiet(a) ? 'Ziel' : 'Start') + ' liegt außerhalb des Routing-Gebiets (rot gestrichelt)');
-      const g = graph(S.modus);
+      if (!imGebiet(a) || !imGebiet(b)) { knopf.textContent = 'LADE STRASSEN …'; await grenzeLaden(); }
+      const eintrag = await datenFuer(a, b);
+      const g = graph(S.modus, eintrag);
       const na = W.naechster(g, a.lat, a.lon), nb = W.naechster(g, b.lat, b.lon);
       if (!na || !nb) throw new Error('Kein passender Weg in der Nähe');
       const r = W.aStern(g, na.i, nb.i);

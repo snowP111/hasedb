@@ -224,7 +224,78 @@
     return r.meter / ((modus === 'rad' ? 15 : 5) / 3.6);
   }
 
-  const api = { distanz, kompakt, baueGraph, aStern, naechster, dauer, regel };
+  // ------------------------------------------------------------------ Stadtgrenze und Nachladen (seit v19)
+
+  /** Overpass-Relation mit „out geom“ → äußere Ringe [[lon,lat], …] (Wegstücke an den Enden zusammengesetzt). */
+  function ringeAusRelation(json) {
+    const rel = (json.elements || []).find((e) => e.type === 'relation');
+    if (!rel) return [];
+    const stuecke = rel.members.filter((m) => m.type === 'way' && (m.role === 'outer' || m.role === '') && m.geometry && m.geometry.length > 1)
+      .map((m) => m.geometry.map((p) => [p.lon, p.lat]));
+    const gleich = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+    const ringe = [];
+    while (stuecke.length) {
+      let ring = stuecke.shift();
+      let weiter = true;
+      while (weiter && !gleich(ring[0], ring[ring.length - 1])) {
+        weiter = false;
+        for (let i = 0; i < stuecke.length; i++) {
+          const s = stuecke[i], ende = ring[ring.length - 1];
+          if (gleich(s[0], ende)) ring = ring.concat(s.slice(1));
+          else if (gleich(s[s.length - 1], ende)) ring = ring.concat(s.slice(0, -1).reverse());
+          else continue;
+          stuecke.splice(i, 1); weiter = true; break;
+        }
+      }
+      if (ring.length >= 4 && gleich(ring[0], ring[ring.length - 1])) ringe.push(ring);
+    }
+    return ringe.sort((a, b) => b.length - a.length);
+  }
+
+  /** Linie vereinfachen (Douglas-Peucker, Toleranz in Grad). Erster und letzter Punkt bleiben. */
+  function vereinfache(punkte, tol) {
+    if (punkte.length < 3) return punkte.slice();
+    const behalten = new Uint8Array(punkte.length); behalten[0] = behalten[punkte.length - 1] = 1;
+    const stapel = [[0, punkte.length - 1]];
+    while (stapel.length) {
+      const [a, b] = stapel.pop(); let maxD = 0, idx = -1;
+      const [x1, y1] = punkte[a], [x2, y2] = punkte[b], dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
+      for (let i = a + 1; i < b; i++) {
+        const [x, y] = punkte[i];
+        const t = l2 ? Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / l2)) : 0;
+        const d = Math.hypot(x - (x1 + t * dx), y - (y1 + t * dy));
+        if (d > maxD) { maxD = d; idx = i; }
+      }
+      if (maxD > tol && idx > 0) { behalten[idx] = 1; stapel.push([a, idx], [idx, b]); }
+    }
+    return punkte.filter((_, i) => behalten[i]);
+  }
+
+  /** Liegt der Punkt im Ring? (Strahl-Methode) */
+  function imPolygon(ring, lat, lon) {
+    let innen = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) innen = !innen;
+    }
+    return innen;
+  }
+
+  /**
+   * Rechteck, für das Straßen nachgeladen werden: Start und Ziel plus Rand (mind. ~1 km), auf 0,01° gerundet
+   * (gleiche Strecken treffen so den Speicher). null, wenn die Strecke zu lang ist (Datenmenge fürs iPhone).
+   */
+  const MAX_FLAECHE = 0.012;   // Grad² ≈ 2× Pasing-Obermenzing, etwa 9 × 11 km
+  function routenBox(a, b) {
+    const rlat = Math.max(0.01, Math.abs(a.lat - b.lat) * 0.2), rlon = Math.max(0.015, Math.abs(a.lon - b.lon) * 0.2);
+    const ab = (x) => Math.floor(x * 100) / 100, auf = (x) => Math.ceil(x * 100) / 100;
+    const box = { s: ab(Math.min(a.lat, b.lat) - rlat), n: auf(Math.max(a.lat, b.lat) + rlat), w: ab(Math.min(a.lon, b.lon) - rlon), o: auf(Math.max(a.lon, b.lon) + rlon) };
+    box.s = +box.s.toFixed(2); box.n = +box.n.toFixed(2); box.w = +box.w.toFixed(2); box.o = +box.o.toFixed(2);
+    return (box.n - box.s) * (box.o - box.w) > MAX_FLAECHE ? null : box;
+  }
+  const enthaelt = (aussen, innen) => innen.s >= aussen.s && innen.n <= aussen.n && innen.w >= aussen.w && innen.o <= aussen.o;
+
+  const api = { distanz, kompakt, baueGraph, aStern, naechster, dauer, regel, ringeAusRelation, vereinfache, imPolygon, routenBox, enthaelt, MAX_FLAECHE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.Wegfinder = api;
 })(typeof window !== 'undefined' ? window : globalThis);

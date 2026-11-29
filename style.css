@@ -683,7 +683,7 @@ wa-tooltip::part(body) { border: 1px solid var(--line-strong); color: var(--text
 .konfetti i { position: absolute; top: 0; display: block; background: var(--accent); }
 .label.feier { color: var(--accent); }
 
-/* Hasenrennen: eine Bahn pro Person, Abstand = Serie */
+/* Serie: eine Bahn pro Person, Abstand = Serie */
 .rennen { margin: 8px 0 32px; }
 .bahn { display: grid; grid-template-columns: 96px 1fr 44px; align-items: end; gap: 12px; height: 56px; }
 .bahn + .bahn { margin-top: 4px; }
@@ -708,3 +708,15 @@ tr.leer td { padding-top: 24px; padding-bottom: 24px; }
 .keine-verbindung { padding-top: 16px; }
 .keine-verbindung .snoop-ruhe { width: 120px; border-bottom: 1px solid var(--line-strong); margin-bottom: 32px; }
 @media (prefers-reduced-motion: reduce) { .bahn-snoop { transition: none; } }
+
+/* Snoop-Zubehör (Profil) */
+.z-schwarz { fill: var(--bg); } .z-dunkel { fill: #45454d; } .z-mittel { fill: #8f8d87; } .z-hell { fill: #b9b5ad; }
+.snoop-wahl { display: grid; grid-template-columns: minmax(120px, 200px) 1fr; gap: 32px; align-items: end; }
+.snoop-vorschau { border-bottom: 1px solid var(--line-strong); padding: 0 16px; }
+.snoop-teile { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.snoop-teil { background: none; border: 1px solid var(--line); padding: 8px 4px 8px; cursor: pointer; color: var(--muted);
+  font: 600 9.5px/1.2 var(--sans); letter-spacing: .12em; text-transform: uppercase; min-height: 44px; }
+.snoop-teil .snoop { width: 48px; margin: 0 auto 6px; }
+.snoop-teil[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
+@media (hover: hover) { .snoop-teil:hover { border-color: var(--line-strong); color: var(--text); } }
+@media (max-width: 600px) { .snoop-wahl { grid-template-columns: 1fr; gap: 24px; } .snoop-vorschau { width: 150px; } }

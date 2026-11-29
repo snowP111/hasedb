@@ -69,5 +69,31 @@ check('Straßenliste vorhanden', r5 && r5.strassen.length > 0 && Math.abs(r5.str
 const t0 = Date.now(); const big = W.kompakt(raster(7)); for (let k = 0; k < 50; k++) W.baueGraph(big, 'auto');
 check('Graph bauen schnell', (Date.now() - t0) < 2000);
 
+
+// Stadtgrenze (v19): Wegstücke zusammensetzen, vereinfachen, Punkt im Polygon
+{
+  const g = (pts) => pts.map(([lon, lat]) => ({ lat, lon }));
+  const rel = { elements: [{ type: 'relation', id: 62428, members: [
+    { type: 'way', role: 'outer', geometry: g([[0, 0], [1, 0], [1, 1]]) },
+    { type: 'way', role: 'outer', geometry: g([[0, 1], [0, 0]]) },          // passt an den Anfang
+    { type: 'way', role: 'outer', geometry: g([[0, 1], [1, 1]]) },          // umgedreht
+    { type: 'node', role: 'admin_centre' },
+  ] }] };
+  const ringe = W.ringeAusRelation(rel);
+  check('Grenze: ein geschlossener Ring', ringe.length === 1 && ringe[0].length === 5);
+  check('Grenze: Punkt innen', W.imPolygon(ringe[0], 0.5, 0.5));
+  check('Grenze: Punkt außen', !W.imPolygon(ringe[0], 1.5, 0.5));
+  const linie = [[0, 0], [1, 0.0001], [2, 0], [3, 2], [4, 0]];
+  const v = W.vereinfache(linie, 0.01);
+  check('Vereinfachen: Knick bleibt, Rauschen fällt weg', v.length === 4 && v.some((p) => p[0] === 3) && !v.some((p) => p[0] === 1));
+  check('Leere Antwort: keine Ringe', W.ringeAusRelation({ elements: [] }).length === 0);
+  // Box zum Nachladen
+  const b1 = W.routenBox({ lat: 48.137, lon: 11.575 }, { lat: 48.155, lon: 11.59 });
+  check('Box: enthält Start und Ziel mit Rand', b1 && b1.s <= 48.127 && b1.n >= 48.165 && b1.w <= 11.56 && b1.o >= 11.605);
+  check('Box: auf 0,01° gerundet', b1 && [b1.s, b1.n, b1.w, b1.o].every((x) => Math.abs(x * 100 - Math.round(x * 100)) < 1e-9));
+  check('Box: quer durch München zu groß', W.routenBox({ lat: 48.06, lon: 11.36 }, { lat: 48.24, lon: 11.72 }) === null);
+  check('Box: enthält', W.enthaelt({ s: 48, n: 49, w: 11, o: 12 }, b1) && !W.enthaelt(b1, { s: 48, n: 49, w: 11, o: 12 }));
+}
+
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);
