@@ -115,7 +115,8 @@
     const fehler = h.error || r.error || t.error || p.error;
     if (fehler) {
       const umbau = /reviews|profile|user_id|gruppe|does not exist|schema cache/i.test(fehler.message);
-      meldung(umbau ? 'Datenbank noch nicht umgebaut – bitte supabase/umbau-gruppen.sql ausführen.' : 'Laden fehlgeschlagen: ' + fehler.message, 8000);
+      const netz = !navigator.onLine || /fetch|network|load failed|timeout/i.test(fehler.message);   // dann erklärt Snoop es selbst
+      if (!netz) meldung(umbau ? 'Datenbank noch nicht umgebaut – bitte supabase/umbau-gruppen.sql ausführen.' : 'Laden fehlgeschlagen: ' + fehler.message, 8000);
       return false;
     }
     const rev = new Map();
@@ -211,7 +212,8 @@
       if (i >= 10) snoopHoehe = Math.max(snoopHoehe, h);   // Snoop ragt über die letzten Säulen – er sitzt auf der höchsten, verdeckt also nie einen Wert
       return `<div class="v-tag ${art}${i === 13 ? ' heute' : ''}" title="${text}" aria-label="${text}"><div class="v-saeule"><i style="height:${h}%"></i></div><span>${WT_BUCHST[t.datum.getDay()]}</span></div>`;
     }).join('');
-    $('#start-smoke').innerHTML = `<div class="label">${esc(langesDatum(heute))}</div>
+    const fh = feierHeute();
+    $('#start-smoke').innerHTML = `<div class="label${fh ? ' feier' : ''}">${esc(fh ? feierText(fh) : langesDatum(heute))}</div>
       <h1 class="held"><span class="rot">${r.serie}</span> ${r.serie === 1 ? 'Tag' : 'Tage'}<br>rauchfrei.</h1>
       <p class="held-unter">${status} · Rekord ${r.rekord} ${r.rekord === 1 ? 'Tag' : 'Tage'}</p>
       <div class="verlauf" role="img" aria-label="Die letzten 14 Tage">${verlauf}</div>
@@ -229,6 +231,8 @@
     $('#start-smoke .v-tag.heute .v-saeule').appendChild(snoopSitz);
     snoopSitz.style.bottom = snoopHoehe + '%';
     window.Snoop.haltung(snoop, r.heute === undefined ? 'offen' : r.heute === 0 ? 'frei' : 'geraucht');
+    if (!navigator.onLine) window.Snoop.haltung(snoop, 'schlaf');
+    if (feierJetzt && Z.ansicht === 'start') { feierJetzt = null; snoopFreude = false; setTimeout(() => window.Snoop.feiern(snoop, $('#start-smoke')), 260); }
     if (snoopFreude) { snoopFreude = false; setTimeout(() => window.Snoop.hopp(snoop), 220); }
 
     // Sorten
@@ -261,6 +265,7 @@
     const f = Z.filter, num = (id) => { const v = parseFloat(String($(id).value).replace(',', '.')); return Number.isFinite(v) ? v : null; };
     f.name = $('#such-name').value; f.thcMin = num('#f-thc-min'); f.thcMax = num('#f-thc-max');
   }
+  const snoopSuche = window.Snoop.erzeuge({ ruhig: true });
   function zeichneSorten() {
     filterLesen();
     const f = Z.filter, s = L.statistik(Z.hases);
@@ -274,7 +279,10 @@
     $('#tabelle tbody').innerHTML = liste.length ? liste.map((h) => `<tr data-hase="${h.id}">
         <td>${esc(h.name)}</td><td class="zahl">${zahl(h.thc, 2)} %</td><td class="terp nur-breit">${esc(L.terpenListe(h.terpene).join(', '))}</td>
         <td><span class="etikett${h.bestrahlt ? ' ja' : ''}">${h.bestrahlt ? 'JA' : 'NEIN'}</span></td><td>${reviewKuerzel(h)}</td></tr>`).join('')
-      : `<tr class="leer"><td colspan="5">${Z.hases.length ? 'Kein Eintrag passt zu den Filtern.' : 'Noch keine Einträge – „+ Neuer Eintrag“.'}</td></tr>`;
+      : `<tr class="leer"><td colspan="5"><div class="leer-snoop"></div>${Z.hases.length ? 'Kein Eintrag passt zu den Filtern.' : 'Noch keine Einträge – „+ Neuer Eintrag“.'}</td></tr>`;
+    // Nichts gefunden: Snoop schnuppert suchend herum
+    const leer = $('#tabelle .leer-snoop');
+    if (leer) { leer.appendChild(snoopSuche); window.Snoop.haltung(snoopSuche, 'offen'); window.Snoop.schnuppern(snoopSuche, true); }
   }
   $('#such-name').addEventListener('input', zeichneSorten);
   $('#f-thc-min').addEventListener('input', zeichneSorten);
@@ -407,10 +415,29 @@
 
   // ------------------------------------------------------------------ Smoke-Counter
   async function setzeTag(k, n) {
+    const vorher = L.rauch(Z.tage[ich()] || {}, L.heute());
     const { error } = await sb.from('rauchtage').upsert({ user_id: ich(), datum: k, anzahl: Math.max(0, n) }, { onConflict: 'user_id,datum' });
-    if (error) { meldung('Nicht gespeichert: ' + error.message, 5000); return; }
-    (Z.tage[ich()] = Z.tage[ich()] || {})[k] = Math.max(0, n); zeichne();
+    if (error) { meldung(navigator.onLine ? 'Nicht gespeichert: ' + error.message : 'Keine Verbindung – nicht gespeichert.', 5000); return; }
+    (Z.tage[ich()] = Z.tage[ich()] || {})[k] = Math.max(0, n);
+    pruefeFeier(vorher);
+    zeichne();
   }
+  // Meilenstein oder neuer Rekord: Snoop feiert – einmal pro Tag und Person (gemerkt im Browser)
+  const FEIER_KEY = () => 'hasezaehler.feier.' + ich();
+  function feierHeute() {
+    try { const f = JSON.parse(localStorage.getItem(FEIER_KEY()) || 'null'); return f && f.datum === L.iso(L.heute()) ? f : null; } catch (e) { return null; }
+  }
+  let feierJetzt = null;
+  function pruefeFeier(vorher) {
+    const nachher = L.rauch(Z.tage[ich()] || {}, L.heute());
+    const f = L.feier(vorher.serie, nachher.serie, vorher.rekord);
+    const schon = feierHeute();
+    if (!f || (schon && schon.tage >= f.tage)) return;
+    try { localStorage.setItem(FEIER_KEY(), JSON.stringify({ ...f, datum: L.iso(L.heute()) })); } catch (e) { /* egal */ }
+    feierJetzt = f;
+    if (Z.ansicht !== 'start') meldung(f.art === 'rekord' ? `Neuer Rekord: ${f.tage} Tage rauchfrei.` : `${f.tage} Tage rauchfrei.`, 4000);
+  }
+  const feierText = (f) => (f.art === 'rekord' ? 'NEUER REKORD' : `MEILENSTEIN · ${f.tage} TAGE`);
   async function entferneTag(k) {
     const { error } = await sb.from('rauchtage').delete().eq('user_id', ich()).eq('datum', k);
     if (error) { meldung('Nicht entfernt: ' + error.message, 5000); return; }
@@ -466,6 +493,7 @@
     ({ plus: () => setzeTag(Z.tag, (a || 0) + 1), minus: () => setzeTag(Z.tag, Math.max(0, (a || 0) - 1)), frei: () => setzeTag(Z.tag, 0), weg: () => entferneTag(Z.tag) })[b.dataset.ed]();
   });
 
+  const renner = new Map();   // Person → Snoop im Hasenrennen (bleibt erhalten, damit er weiterläuft statt neu zu starten)
   function zeichneVergleich() {
     const ps = personen(), el = $('#vergleich');
     if (ps.length < 2) {
@@ -488,7 +516,12 @@
     const andere = ps.filter((p) => p !== ich());
     if (!andere.includes(Z.vglMit)) Z.vglMit = andere[0];
     const zwei = [ich(), Z.vglMit], idx = zwei.map((p) => ps.indexOf(p));
-    el.innerHTML = `<div class="box-kopf"><span>VERGLEICH</span><wa-radio-group id="vgl-n" label="Zeitraum" orientation="horizontal" value="${n}">${[7, 30, 90].map((x) => `<wa-radio appearance="button" value="${x}">${x} Tage</wa-radio>`).join('')}</wa-radio-group></div>
+    // Hasenrennen: jede Person ein Snoop auf ihrer Bahn, Abstand = aktuelle Serie (nur der eigene hat die rote Nase)
+    const maxSerie = Math.max(1, ...v.serien);
+    const rennReihe = ps.map((p, i) => i).sort((a, b) => v.serien[b] - v.serien[a] || name(ps[a]).localeCompare(name(ps[b]), 'de'));
+    const rennen = `<div class="box-kopf"><span>HASENRENNEN · SERIE</span></div><div class="rennen" role="img" aria-label="${esc(rennReihe.map((i) => `${name(ps[i])} ${v.serien[i]} Tage`).join(', '))}">${rennReihe.map((i) =>
+      `<div class="bahn${ps[i] === ich() ? ' ich' : ''}"><span class="bahn-name">${esc(name(ps[i]))}</span><div class="bahn-spur" data-renner="${esc(ps[i])}" data-anteil="${v.serien[i] / maxSerie}"></div><span class="bahn-wert">${v.serien[i]}</span></div>`).join('')}</div>`;
+    el.innerHTML = rennen + `<div class="box-kopf"><span>VERGLEICH</span><wa-radio-group id="vgl-n" label="Zeitraum" orientation="horizontal" value="${n}">${[7, 30, 90].map((x) => `<wa-radio appearance="button" value="${x}">${x} Tage</wa-radio>`).join('')}</wa-radio-group></div>
       <table class="vgl-tabelle rangliste"><thead><tr><th></th>${SP.map((s) => `<th><button data-vs="${s.k}" class="${s === sp ? 'aktiv' : ''}">${s.t}</button></th>`).join('')}</tr></thead><tbody>
       ${reihe.map((i, platz) => `<tr class="${ps[i] === ich() ? 'ich' : ''}"><td><span class="platz">${platz + 1}</span>${esc(name(ps[i]))}<small>${v.eingetragen[i]} / ${n} eingetragen</small></td>${SP.map((s, k) => `<td class="${bester[k][i] ? 'besser' : ''}">${s.f(s.w[i])}</td>`).join('')}</tr>`).join('')}
       </tbody></table>
@@ -503,6 +536,20 @@
       (i) => `${tg(v.tage[i])}: ` + zwei.map((p, k) => `${name(p)} ${wert(v.tage[i].werte[idx[k]])}`).join(', '), { labels: 6 });
     saeulen($('#vgl-woche'), WT_KURZ, idx.map((j) => ({ daten: v.wochentage[j] })),
       (i) => `${WT[(i + 1) % 7]}: ` + zwei.map((p, k) => `${name(p)} ${v.wochentage[idx[k]][i]}×`).join(', '));
+    el.querySelectorAll('[data-renner]').forEach((spur) => {
+      const p = spur.dataset.renner, r = v.serien[ps.indexOf(p)], t = Z.tage[p] || {}, heute = t[L.iso(L.heute())];
+      let w = renner.get(p);
+      if (!w) {
+        w = document.createElement('div'); w.className = 'bahn-snoop'; w.style.left = '0px';
+        const sv = window.Snoop.erzeuge({ ruhig: true }); if (p !== ich()) sv.classList.add('fremd');
+        w.appendChild(sv); renner.set(p, w);
+      }
+      spur.appendChild(w);
+      const sv = w.firstChild, fremd = sv.classList.contains('fremd');
+      window.Snoop.haltung(sv, heute === undefined ? 'offen' : heute === 0 ? 'frei' : 'geraucht');
+      sv.classList.toggle('fremd', fremd);
+      requestAnimationFrame(() => requestAnimationFrame(() => { w.style.left = `calc((100% - ${w.offsetWidth}px) * ${spur.dataset.anteil})`; }));
+    });
     $('#vgl-n').addEventListener('change', (e) => { Z.vglTage = +e.target.closest('wa-radio-group').value; zeichneVergleich(); });
     el.querySelector('thead').onclick = (e) => { const b = e.target.closest('[data-vs]'); if (!b) return; Z.vglSort = b.dataset.vs; zeichneVergleich(); };
     $('#vgl-mit').onclick = (e) => { const b = e.target.closest('[data-p]'); if (!b) return; Z.vglMit = b.dataset.p; zeichneVergleich(); };
@@ -535,18 +582,42 @@
   }
 
   // ------------------------------------------------------------------ Anmeldung & Start
+  // Anmeldung: Snoop sitzt auf dem E-Mail-Feld und hält sich beim Passwort die Augen zu
+  const snoopLogin = window.Snoop.erzeuge();
+  $('#login-snoop').appendChild(snoopLogin);
+  window.Snoop.haltung(snoopLogin, 'offen');
+  $('#login-pw').addEventListener('focus', () => window.Snoop.haltung(snoopLogin, 'augen-zu'));
+  $('#login-pw').addEventListener('blur', () => window.Snoop.haltung(snoopLogin, 'offen'));
   $('#login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('#login-fehler').textContent = '';
     const { data, error } = await sb.auth.signInWithPassword({ email: $('#login-mail').value.trim(), password: $('#login-pw').value });
-    if (error) { $('#login-fehler').textContent = 'Anmeldung fehlgeschlagen: ' + error.message; return; }
+    if (error) { $('#login-fehler').textContent = 'Anmeldung fehlgeschlagen: ' + error.message; window.Snoop.haltung(snoopLogin, 'geraucht'); setTimeout(() => window.Snoop.haltung(snoopLogin, 'offen'), 1600); return; }
+    window.Snoop.haltung(snoopLogin, 'frei'); window.Snoop.hopp(snoopLogin);
     starten(data.user);
   });
+  /** Laden fehlgeschlagen (meist offline): Snoop schläft auf der Linie, ein Knopf versucht es erneut. */
+  function keineVerbindung() {
+    Z.ansicht = 'start';
+    $$('.ansicht').forEach((x) => { x.hidden = x.id !== 'ansicht-start'; });
+    $('#start-sorten').innerHTML = '';
+    $('#start-smoke').innerHTML = `<div class="keine-verbindung"><div class="snoop-ruhe"></div>
+      <div class="label">${navigator.onLine ? 'Laden fehlgeschlagen' : 'Offline'}</div>
+      <h1 class="held">Keine<br>Verbindung.</h1>
+      <p class="held-unter">Snoop schläft, bis die Daten wieder erreichbar sind.</p>
+      <div class="start-aktion"><button class="knopf voll" id="erneut">ERNEUT VERSUCHEN</button></div></div>`;
+    const sv = window.Snoop.erzeuge({ ruhig: true });
+    window.Snoop.haltung(sv, 'schlaf');
+    $('#start-smoke .snoop-ruhe').appendChild(sv);
+    $('#erneut').addEventListener('click', async () => { if (await laden()) { zeichne(); window.Snoop.hopp(snoop); } else meldung('Immer noch keine Verbindung.'); });
+  }
+  window.addEventListener('offline', () => { window.Snoop.haltung(snoop, 'schlaf'); meldung('Offline – Snoop schläft, bis die Verbindung zurück ist.', 4000); });
+  window.addEventListener('online', () => { if (Z.user) neuZeichnen().then(() => window.Snoop.hopp(snoop)); });
   async function starten(user) {
     Z.user = user;
     $('#login').hidden = true; $('#app').hidden = false;
     const ok = await laden();
-    if (ok) zeichne();
+    if (ok) zeichne(); else keineVerbindung();
     window.Snoop.ladeEnde();
     if (ok && !Z.profile[ich()]) fragNachName();
   }

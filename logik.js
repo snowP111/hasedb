@@ -139,7 +139,18 @@
     return { tage, summen, rauchfrei, eingetragen, serien: r.map((x) => x.serie), rekorde: r.map((x) => x.rekord), wochentage: r.map((x) => x.proWochentag()) };
   }
 
-  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich };
+  // Meilensteine für Snoop: 3, 7, 14, 30, 50, 100, danach alle 50 Tage; neuer Rekord ab 3 Tagen
+  const MEILENSTEINE = [3, 7, 14, 30, 50, 100];
+  const istMeilenstein = (n) => MEILENSTEINE.includes(n) || (n > 100 && n % 50 === 0);
+  /** Was ist beim Wechsel von serieVorher auf serieNachher zu feiern? null | { art: 'rekord' | 'meilenstein', tage } */
+  function feier(serieVorher, serieNachher, rekordVorher) {
+    if (!(serieNachher > serieVorher)) return null;
+    if (serieNachher > rekordVorher && serieNachher >= 3 && rekordVorher > 0) return { art: 'rekord', tage: serieNachher };
+    if (istMeilenstein(serieNachher)) return { art: 'meilenstein', tage: serieNachher };
+    return null;
+  }
+
+  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, feier, istMeilenstein };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.Logik = api;
 })(typeof window !== 'undefined' ? window : globalThis);

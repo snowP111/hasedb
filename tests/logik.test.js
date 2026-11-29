@@ -64,5 +64,15 @@ eq('Vergleich 4: rauchfrei', v4.rauchfrei, [4, 1, 0, 1]);
 eq('Vergleich 4: eingetragen', v4.eingetragen, [5, 2, 0, 1]);
 eq('Vergleich 4: Werte je Tag', v4.tage[0].werte.length, 4);
 
+// Snoop feiert
+eq('Feier: Meilenstein 7', L.feier(6, 7, 10), { art: 'meilenstein', tage: 7 });
+eq('Feier: neuer Rekord', L.feier(11, 12, 11), { art: 'rekord', tage: 12 });
+eq('Feier: Rekord schlägt Meilenstein', L.feier(6, 7, 6), { art: 'rekord', tage: 7 });
+eq('Feier: erster Rekord ohne Vorgeschichte zählt nicht', L.feier(0, 1, 0), null);
+eq('Feier: nichts', L.feier(4, 5, 9), null);
+eq('Feier: Serie sinkt', L.feier(7, 0, 7), null);
+eq('Feier: 150 ist Meilenstein', L.istMeilenstein(150), true);
+eq('Feier: 60 nicht', L.istMeilenstein(60), false);
+
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);
