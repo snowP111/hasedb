@@ -600,3 +600,68 @@ wa-tooltip::part(body) { border: 1px solid var(--line-strong); color: var(--text
   .start-aktion .knopf.voll { letter-spacing: .1em; padding-inline: 12px; }
   .start-aktion .knopf:not(.voll) { min-width: 56px; }
 }
+
+/* ---------- Snoop (Maskottchen, Leitmotiv) ---------- */
+.snoop { display: block; width: 100%; height: auto; overflow: visible; }
+.snoop * { transform-box: fill-box; }
+.sn-fell { fill: var(--text); }
+.sn-fell-2 { fill: #b9b5ad; }
+.sn-innen { fill: #d6d1c8; }
+.sn-schwarz { fill: var(--bg); }
+.sn-nase { fill: var(--accent); transform-origin: 0% 50%; }
+.sn-ganz { transform-origin: 50% 100%; animation: sn-atmen 4s ease-in-out infinite; }
+.sn-kopf { transform-origin: 20% 100%; transition: transform .35s ease; }
+.sn-ohr { transform-origin: 50% 100%; transition: transform .35s ease; }
+.sn-auge { transform-origin: 50% 50%; transition: transform .08s linear; }
+@keyframes sn-atmen { 50% { transform: scaleY(1.018); } }
+
+/* Haltung je nach Tag (Klasse am SVG) */
+.snoop.h-frei .sn-ganz { transform: scaleY(1.03); }
+.snoop.h-offen .sn-ohr-vorn { transform: rotate(14deg); }
+.snoop.h-offen .sn-kopf { transform: rotate(-4deg); }
+.snoop.h-geraucht .sn-ohr-vorn { transform: rotate(-62deg); }
+.snoop.h-geraucht .sn-ohr-hinten { transform: rotate(-70deg); }
+.snoop.h-geraucht .sn-kopf { transform: rotate(5deg); }
+
+/* kurze Reaktionen */
+.snoop.blinzeln .sn-auge { transform: scaleY(.1); }
+.snoop.r-nase .sn-nase { animation: sn-nase .16s ease-in-out 4; }
+.snoop.r-ohr .sn-ohr-vorn { animation: sn-ohr .3s ease-in-out 2; }
+.snoop.r-hopp .sn-ganz { animation: sn-hopp .55s cubic-bezier(.3,.7,.4,1); }
+@keyframes sn-nase { 50% { transform: scaleY(.55) translateX(-1px); } }
+@keyframes sn-ohr { 50% { transform: rotate(-16deg); } }
+@keyframes sn-hopp { 0% { transform: scale(1.04, .92); } 35% { transform: translateY(-30%) scale(.96, 1.06); } 70% { transform: translateY(0) scale(1.06, .9); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .snoop *, .snoop .sn-ganz { animation: none !important; transition: none !important; } }
+
+/* Snoop auf der heutigen Säule (blickt nach links, auf die vergangenen Tage) */
+.v-saeule { position: relative; }
+.snoop-sitz {
+  position: absolute; right: -2px; bottom: 0; z-index: 1; width: 92px; padding: 0; margin: 0 0 1px;
+  background: none; border: 0; cursor: pointer; transition: bottom .2s; -webkit-tap-highlight-color: transparent;
+}
+.snoop-sitz .snoop { transform: scaleX(-1); }
+.verlauf { margin-top: 128px; }
+@media (max-width: 820px) { .snoop-sitz { width: 68px; } .verlauf { margin-top: 96px; } }
+@media (prefers-reduced-motion: reduce) { .snoop-sitz { transition: none; } }
+
+/* ---------- Ladebildschirm ---------- */
+.lade { position: fixed; inset: 0; z-index: 1000; background: var(--bg); padding: calc(env(safe-area-inset-top) + 18px) 24px 0; }
+.lade .marke { font-size: 22px; }
+.lade-mitte { position: absolute; left: 24px; right: 24px; top: 56%; }
+.lade-bau { height: 180px; margin-top: -180px; overflow: hidden; }
+.lade-snoop { width: 180px; height: 180px; display: flex; align-items: flex-end; animation: lade-auftauchen .7s .15s cubic-bezier(.2,.8,.2,1) both; }
+.lade-linie { height: 1px; background: var(--line-strong); }
+.lade-linie i { display: block; height: 2px; margin-top: -.5px; width: 0; background: var(--accent); animation: lade-fort 2.6s .2s cubic-bezier(.1,.6,.2,1) forwards; }
+.lade-text { margin-top: 16px; }
+.lade.fertig .lade-linie i { animation: none; width: 100%; transition: width .25s ease-out; }
+.lade.fertig .lade-bau { overflow: visible; }
+.lade.weg { animation: lade-weg .5s cubic-bezier(.7,0,.3,1) forwards; }
+@keyframes lade-auftauchen { from { transform: translateY(102%); } }
+@keyframes lade-fort { to { width: 82%; } }
+@keyframes lade-weg { to { clip-path: inset(0 0 100% 0); } }
+@media (min-width: 821px) { .lade { padding: 18px 48px 0; } .lade-mitte { left: 48px; right: 48px; } .lade-bau { height: 240px; margin-top: -240px; } .lade-snoop { width: 240px; height: 240px; } }
+@media (prefers-reduced-motion: reduce) { .lade-snoop, .lade-linie i { animation: none; } .lade-linie i { width: 60%; } }
+
+/* Wortmarke „Hasezähler.“ bleibt in einer Zeile (seit Umbenennung 29.11.) */
+.login-feld .headline { white-space: nowrap; font-size: clamp(44px, 12.5vw, 96px); }
+@media (max-width: 600px) { .login { padding: 24px 8px; } }

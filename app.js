@@ -1,4 +1,4 @@
-/* HaseDB – Web-App für Mac und iPhone, mehrere Personen in Gruppen.
+/* Hasezähler (früher HaseDB) – Web-App für Mac und iPhone, mehrere Personen in Gruppen.
  * Sorten je Gruppe (Lucas + patong teilen eine Liste) mit Reviews je Person, Statistik,
  * Smoke-Counter je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, profile, orte). Logik ohne Oberfläche: logik.js */
@@ -188,6 +188,13 @@
   // Zwei klar getrennte Teile: oben/links der Smoke-Counter als große Aussage mit Verlauf und einer Hauptaktion,
   // unten/rechts die Sorten mit einer Kennzahl, kleiner THC-Grafik und den neuesten Einträgen.
   const WT_BUCHST = ['S', 'M', 'D', 'M', 'D', 'F', 'S'];
+  // Snoop sitzt auf der Säule von heute – ein einziges Element, das bei jedem Neuzeichnen umzieht (Animationen laufen weiter)
+  const snoopSitz = document.createElement('button');
+  snoopSitz.className = 'snoop-sitz'; snoopSitz.type = 'button'; snoopSitz.setAttribute('aria-label', 'Snoop');
+  const snoop = window.Snoop.erzeuge();
+  snoopSitz.appendChild(snoop);
+  snoopSitz.addEventListener('click', () => window.Snoop.hopp(snoop));
+  let snoopFreude = false;
   function zeichneStart() {
     const heute = L.heute(), r = L.rauch(Z.tage[ich()] || {}, heute);
     const status = r.heute === undefined ? 'Heute noch offen' : r.heute === 0 ? 'Heute rauchfrei' : `Heute ${r.heute}× geraucht`;
@@ -196,10 +203,12 @@
     const platz = 1 + serien.filter((x) => x > r.serie).length;
     // Verlauf der letzten 14 Tage: rauchfrei = weißer Block, geraucht = rote Säule (Höhe = Anzahl), offen = Linie
     const t14 = r.letzteTage(14), max = Math.max(1, ...t14.map((t) => t.anzahl || 0));
+    let snoopHoehe = 0;
     const verlauf = t14.map((t, i) => {
       const art = t.anzahl === null ? 'offen' : t.anzahl === 0 ? 'frei' : 'geraucht';
       const h = art === 'geraucht' ? Math.max(18, Math.round(100 * t.anzahl / max)) : art === 'frei' ? 100 : 0;
       const text = `${t.datum.getDate()}.${t.datum.getMonth() + 1}.: ${art === 'offen' ? 'nicht eingetragen' : art === 'frei' ? 'rauchfrei' : t.anzahl + '× geraucht'}`;
+      if (i >= 10) snoopHoehe = Math.max(snoopHoehe, h);   // Snoop ragt über die letzten Säulen – er sitzt auf der höchsten, verdeckt also nie einen Wert
       return `<div class="v-tag ${art}${i === 13 ? ' heute' : ''}" title="${text}" aria-label="${text}"><div class="v-saeule"><i style="height:${h}%"></i></div><span>${WT_BUCHST[t.datum.getDay()]}</span></div>`;
     }).join('');
     $('#start-smoke').innerHTML = `<div class="label">${esc(langesDatum(heute))}</div>
@@ -215,6 +224,12 @@
         <button class="textlink" data-geh="smoke">Kalender</button>
         ${ps.length > 1 ? `<button class="textlink" data-geh="smoke" data-ziel="vergleich">Platz ${platz} von ${ps.length}</button>` : ''}
       </div>`;
+
+    // Snoop zieht auf die heutige Säule; Haltung = Lage des Tages
+    $('#start-smoke .v-tag.heute .v-saeule').appendChild(snoopSitz);
+    snoopSitz.style.bottom = snoopHoehe + '%';
+    window.Snoop.haltung(snoop, r.heute === undefined ? 'offen' : r.heute === 0 ? 'frei' : 'geraucht');
+    if (snoopFreude) { snoopFreude = false; setTimeout(() => window.Snoop.hopp(snoop), 220); }
 
     // Sorten
     const s = L.statistik(Z.hases), neu = Z.hases.slice().sort((a, b) => b.id - a.id).slice(0, 3);
@@ -235,8 +250,8 @@
     const sm = e.target.closest('[data-smoke]');
     if (sm) {
       const k = L.iso(L.heute()), jetzt = (Z.tage[ich()] || {})[k];
-      if (sm.dataset.smoke === 'frei') setzeTag(k, 0);
-      if (sm.dataset.smoke === 'plus') setzeTag(k, (jetzt || 0) + 1);
+      if (sm.dataset.smoke === 'frei') { snoopFreude = true; setzeTag(k, 0); }
+      if (sm.dataset.smoke === 'plus') { window.Snoop.ohr(snoop); setzeTag(k, (jetzt || 0) + 1); }
       if (sm.dataset.smoke === 'minus' && jetzt > 0) setzeTag(k, jetzt - 1);
     }
   });
@@ -530,15 +545,15 @@
   async function starten(user) {
     Z.user = user;
     $('#login').hidden = true; $('#app').hidden = false;
-    if (await laden()) {
-      zeichne();
-      if (!Z.profile[ich()]) fragNachName();
-    }
+    const ok = await laden();
+    if (ok) zeichne();
+    window.Snoop.ladeEnde();
+    if (ok && !Z.profile[ich()]) fragNachName();
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Z.user) neuZeichnen(); });
   (async () => {
     const { data } = await sb.auth.getSession();
-    if (data.session) starten(data.session.user); else $('#login').hidden = false;
+    if (data.session) starten(data.session.user); else { $('#login').hidden = false; window.Snoop.ladeEnde(); }
   })();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   window.__hase = { Z, zeigeAnsicht, laden, zeichne };
