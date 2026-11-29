@@ -27,6 +27,7 @@
     const o = optionen || {};
     const svg = vorlage.cloneNode(true);
     svg.removeAttribute('class'); svg.setAttribute('class', 'snoop');
+    svg.querySelectorAll('.sn-zubehoer').forEach((g) => g.remove());   // Zubehör setzt jeder Platz selbst
     let weg = 0;
     const lebt = () => { if (svg.isConnected) { weg = 0; return true; } weg++; return weg < 12; };
     const blinzeln = () => {
@@ -51,6 +52,32 @@
     if (!o.ruhig) setTimeout(regen, 4000);
     return svg;
   }
+
+  // ------------------------------------------------------------ Zubehör (jede Person wählt im Profil eins)
+  // Nur Schwarz, Grau und Warmgrau – die rote Nase bleibt das einzige rote Element.
+  const ZUBEHOER = {
+    zylinder: { name: 'Zylinder', ebene: 'kopf', svg: '<rect class="z-dunkel" x="136" y="53" width="46" height="7"/><rect class="z-dunkel" x="143" y="14" width="32" height="40"/><rect class="z-hell" x="143" y="44" width="32" height="5"/>' },
+    muetze: { name: 'Mütze', ebene: 'kopf', svg: '<rect class="z-mittel" x="100" y="40" width="74" height="18"/><rect class="z-hell" x="98" y="54" width="80" height="9"/><rect class="z-hell" x="158" y="30" width="11" height="11"/>' },
+    krone: { name: 'Krone', ebene: 'kopf', svg: '<polygon class="z-hell" points="140,60 140,36 149,47 158,28 167,47 176,36 176,60"/>' },
+    brille: { name: 'Sonnenbrille', ebene: 'kopf', svg: '<rect class="z-schwarz" x="133" y="71" width="27" height="15"/><rect class="z-schwarz" x="104" y="74" width="30" height="4"/>' },
+    schal: { name: 'Schal', ebene: 'koerper', svg: '<rect class="z-mittel" x="90" y="110" width="40" height="13"/><rect class="z-mittel" x="96" y="120" width="13" height="38"/><rect class="z-dunkel" x="96" y="134" width="13" height="3"/><rect class="z-dunkel" x="96" y="144" width="13" height="3"/>' },
+    fliege: { name: 'Fliege', ebene: 'koerper', svg: '<polygon class="z-schwarz" points="100,114 112,121 100,128"/><polygon class="z-schwarz" points="124,114 112,121 124,128"/><rect class="z-schwarz" x="109" y="118" width="6" height="6"/>' },
+  };
+  /** Zubehör setzen (null/'' = ohne). Kopf-Teile bewegen sich mit dem Kopf, Schal und Fliege mit dem Körper. */
+  function zubehoer(svg, key) {
+    if (!svg) return;
+    svg.querySelectorAll('.sn-zubehoer').forEach((g) => g.remove());
+    const z = ZUBEHOER[key];
+    if (!z) return;
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'sn-zubehoer');
+    g.innerHTML = z.svg;
+    if (z.ebene === 'kopf') svg.querySelector('.sn-kopf').appendChild(g);
+    else svg.querySelector('.sn-ganz').insertBefore(g, svg.querySelector('.sn-kopf'));
+  }
+  const EIGEN_KEY = 'hasezaehler.snoop';
+  const eigenesZubehoer = () => { try { return localStorage.getItem(EIGEN_KEY) || ''; } catch (e) { return ''; } };
+  const merkeZubehoer = (k) => { try { localStorage.setItem(EIGEN_KEY, k || ''); } catch (e) { /* egal */ } };
 
   const HALTUNGEN = ['h-frei', 'h-offen', 'h-geraucht', 'h-schlaf', 'h-augen-zu'];
   /** Haltung setzen: frei · offen · geraucht · schlaf · augen-zu (null = keine) */
@@ -108,5 +135,8 @@
     }, warten);
   }
 
-  window.Snoop = { erzeuge, haltung, hopp, schnuppern, feiern, konfetti, ohr: (svg) => einmal(svg, 'r-ohr', 650), ladeEnde };
+  // Ladebildschirm zeigt gleich den eigenen Snoop (aus dem letzten Besuch auf diesem Gerät)
+  zubehoer(vorlage, eigenesZubehoer());
+
+  window.Snoop = { erzeuge, haltung, hopp, schnuppern, feiern, konfetti, zubehoer, ZUBEHOER, eigenesZubehoer, merkeZubehoer, ohr: (svg) => einmal(svg, 'r-ohr', 650), ladeEnde };
 })();

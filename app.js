@@ -106,11 +106,12 @@
 
   // ------------------------------------------------------------------ Laden
   async function laden() {
-    const [h, r, t, p] = await Promise.all([
+    const [h, r, t, p, zb] = await Promise.all([
       sb.from('hases').select('id,name,thc,terpene,bestrahlt').order('id'),
       sb.from('reviews').select('hase_id,user_id,text,geaendert'),
       sb.from('rauchtage').select('user_id,datum,anzahl'),
       sb.from('profile').select('user_id,name,gruppe'),
+      sb.from('profile').select('user_id,snoop'),           // Snoop-Zubehör – Spalte gibt es erst mit umbau-snoop.sql
     ]);
     const fehler = h.error || r.error || t.error || p.error;
     if (fehler) {
@@ -126,6 +127,10 @@
     for (const x of t.data) { (Z.tage[x.user_id] = Z.tage[x.user_id] || {})[x.datum] = x.anzahl; }
     Z.profile = {}; Z.gruppe = {};
     for (const x of p.data) { Z.profile[x.user_id] = x.name; Z.gruppe[x.user_id] = x.gruppe; }
+    Z.snoopSpalte = !zb.error;
+    Z.zubehoer = {};
+    if (!zb.error) for (const x of zb.data) Z.zubehoer[x.user_id] = x.snoop || '';
+    if (Z.snoopSpalte && Z.zubehoer[ich()] !== undefined) window.Snoop.merkeZubehoer(Z.zubehoer[ich()]);
     return true;
   }
   async function neuZeichnen() { if (await laden()) zeichne(); }
@@ -188,6 +193,8 @@
   // ------------------------------------------------------------------ Übersicht
   // Zwei klar getrennte Teile: oben/links der Smoke-Counter als große Aussage mit Verlauf und einer Hauptaktion,
   // unten/rechts die Sorten mit einer Kennzahl, kleiner THC-Grafik und den neuesten Einträgen.
+  /** Zubehör einer Person (eigenes notfalls aus dem Gerät, falls die Spalte noch fehlt). */
+  const zubehoerVon = (p) => (Z.zubehoer && Z.zubehoer[p] !== undefined ? Z.zubehoer[p] : p === ich() ? window.Snoop.eigenesZubehoer() : '');
   const WT_BUCHST = ['S', 'M', 'D', 'M', 'D', 'F', 'S'];
   // Snoop sitzt auf der Säule von heute – ein einziges Element, das bei jedem Neuzeichnen umzieht (Animationen laufen weiter)
   const snoopSitz = document.createElement('button');
@@ -231,6 +238,7 @@
     $('#start-smoke .v-tag.heute .v-saeule').appendChild(snoopSitz);
     snoopSitz.style.bottom = snoopHoehe + '%';
     window.Snoop.haltung(snoop, r.heute === undefined ? 'offen' : r.heute === 0 ? 'frei' : 'geraucht');
+    window.Snoop.zubehoer(snoop, zubehoerVon(ich()));
     if (!navigator.onLine) window.Snoop.haltung(snoop, 'schlaf');
     if (feierJetzt && Z.ansicht === 'start') { feierJetzt = null; snoopFreude = false; setTimeout(() => window.Snoop.feiern(snoop, $('#start-smoke')), 260); }
     if (snoopFreude) { snoopFreude = false; setTimeout(() => window.Snoop.hopp(snoop), 220); }
@@ -493,7 +501,7 @@
     ({ plus: () => setzeTag(Z.tag, (a || 0) + 1), minus: () => setzeTag(Z.tag, Math.max(0, (a || 0) - 1)), frei: () => setzeTag(Z.tag, 0), weg: () => entferneTag(Z.tag) })[b.dataset.ed]();
   });
 
-  const renner = new Map();   // Person → Snoop im Hasenrennen (bleibt erhalten, damit er weiterläuft statt neu zu starten)
+  const renner = new Map();   // Person → Snoop in der Serie (bleibt erhalten, damit er weiterläuft statt neu zu starten)
   function zeichneVergleich() {
     const ps = personen(), el = $('#vergleich');
     if (ps.length < 2) {
@@ -516,10 +524,10 @@
     const andere = ps.filter((p) => p !== ich());
     if (!andere.includes(Z.vglMit)) Z.vglMit = andere[0];
     const zwei = [ich(), Z.vglMit], idx = zwei.map((p) => ps.indexOf(p));
-    // Hasenrennen: jede Person ein Snoop auf ihrer Bahn, Abstand = aktuelle Serie (nur der eigene hat die rote Nase)
+    // Serie: jede Person ein Snoop auf ihrer Bahn, Abstand = aktuelle Serie (nur der eigene hat die rote Nase)
     const maxSerie = Math.max(1, ...v.serien);
     const rennReihe = ps.map((p, i) => i).sort((a, b) => v.serien[b] - v.serien[a] || name(ps[a]).localeCompare(name(ps[b]), 'de'));
-    const rennen = `<div class="box-kopf"><span>HASENRENNEN · SERIE</span></div><div class="rennen" role="img" aria-label="${esc(rennReihe.map((i) => `${name(ps[i])} ${v.serien[i]} Tage`).join(', '))}">${rennReihe.map((i) =>
+    const rennen = `<div class="box-kopf"><span>SERIE</span></div><div class="rennen" role="img" aria-label="${esc(rennReihe.map((i) => `${name(ps[i])} ${v.serien[i]} Tage`).join(', '))}">${rennReihe.map((i) =>
       `<div class="bahn${ps[i] === ich() ? ' ich' : ''}"><span class="bahn-name">${esc(name(ps[i]))}</span><div class="bahn-spur" data-renner="${esc(ps[i])}" data-anteil="${v.serien[i] / maxSerie}"></div><span class="bahn-wert">${v.serien[i]}</span></div>`).join('')}</div>`;
     el.innerHTML = rennen + `<div class="box-kopf"><span>VERGLEICH</span><wa-radio-group id="vgl-n" label="Zeitraum" orientation="horizontal" value="${n}">${[7, 30, 90].map((x) => `<wa-radio appearance="button" value="${x}">${x} Tage</wa-radio>`).join('')}</wa-radio-group></div>
       <table class="vgl-tabelle rangliste"><thead><tr><th></th>${SP.map((s) => `<th><button data-vs="${s.k}" class="${s === sp ? 'aktiv' : ''}">${s.t}</button></th>`).join('')}</tr></thead><tbody>
@@ -548,6 +556,7 @@
       const sv = w.firstChild, fremd = sv.classList.contains('fremd');
       window.Snoop.haltung(sv, heute === undefined ? 'offen' : heute === 0 ? 'frei' : 'geraucht');
       sv.classList.toggle('fremd', fremd);
+      window.Snoop.zubehoer(sv, zubehoerVon(p));
       requestAnimationFrame(() => requestAnimationFrame(() => { w.style.left = `calc((100% - ${w.offsetWidth}px) * ${spur.dataset.anteil})`; }));
     });
     $('#vgl-n').addEventListener('change', (e) => { Z.vglTage = +e.target.closest('wa-radio-group').value; zeichneVergleich(); });
@@ -556,7 +565,33 @@
   }
 
   // ------------------------------------------------------------------ Einstellungen
+  // Dein Snoop: Zubehör wählen – gilt sofort auf Startseite, Serie, Anmeldung und Ladebildschirm
+  const snoopVorschau = window.Snoop.erzeuge();
+  $('#snoop-vorschau').appendChild(snoopVorschau);
+  window.Snoop.haltung(snoopVorschau, 'frei');
+  const snoopTeile = [['', 'Ohne'], ...Object.entries(window.Snoop.ZUBEHOER).map(([k, z]) => [k, z.name])];
+  $('#snoop-teile').innerHTML = snoopTeile.map(([k, n]) => `<button type="button" class="snoop-teil" data-zub="${k}" aria-pressed="false"><span class="mini"></span>${esc(n)}</button>`).join('');
+  $$('#snoop-teile .snoop-teil').forEach((b) => {
+    const sv = window.Snoop.erzeuge({ ruhig: true }); window.Snoop.haltung(sv, 'frei'); window.Snoop.zubehoer(sv, b.dataset.zub);
+    b.querySelector('.mini').replaceWith(sv);
+  });
+  function zeigeSnoopWahl() {
+    const k = zubehoerVon(ich());
+    window.Snoop.zubehoer(snoopVorschau, k);
+    $$('#snoop-teile .snoop-teil').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.zub === k)));
+  }
+  $('#snoop-teile').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-zub]'); if (!b) return;
+    const k = b.dataset.zub;
+    window.Snoop.merkeZubehoer(k);
+    (Z.zubehoer = Z.zubehoer || {})[ich()] = k;
+    zeigeSnoopWahl(); window.Snoop.hopp(snoopVorschau); window.Snoop.zubehoer(snoopLogin, k);
+    if (!Z.snoopSpalte) { meldung('Nur auf diesem Gerät gespeichert – für alle sichtbar nach supabase/umbau-snoop.sql.', 5000); return; }
+    const { error } = await sb.from('profile').upsert({ user_id: ich(), name: name(ich()), snoop: k || null, geaendert: new Date().toISOString() }, { onConflict: 'user_id' });
+    if (error) meldung('Snoop nicht gespeichert: ' + error.message, 5000);
+  });
   function zeichneEinstellungen() {
+    zeigeSnoopWahl();
     $('#profil-name').value = name(ich());
     $('#profil-mail').textContent = 'Angemeldet als ' + (Z.user.email || '');
     try { $('#opt-3d').checked = JSON.parse(localStorage.getItem('hasedb.karte.3d') ?? 'true'); } catch (e) { /* Standard */ }
@@ -586,6 +621,7 @@
   const snoopLogin = window.Snoop.erzeuge();
   $('#login-snoop').appendChild(snoopLogin);
   window.Snoop.haltung(snoopLogin, 'offen');
+  window.Snoop.zubehoer(snoopLogin, window.Snoop.eigenesZubehoer());
   $('#login-pw').addEventListener('focus', () => window.Snoop.haltung(snoopLogin, 'augen-zu'));
   $('#login-pw').addEventListener('blur', () => window.Snoop.haltung(snoopLogin, 'offen'));
   $('#login-form').addEventListener('submit', async (e) => {
