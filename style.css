@@ -720,3 +720,131 @@ tr.leer td { padding-top: 24px; padding-bottom: 24px; }
 .snoop-teil[aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
 @media (hover: hover) { .snoop-teil:hover { border-color: var(--line-strong); color: var(--text); } }
 @media (max-width: 600px) { .snoop-wahl { grid-template-columns: 1fr; gap: 24px; } .snoop-vorschau { width: 150px; } }
+
+/* =====================================================================
+   Lucas OS · Glas (v20, Skill „dark-swiss-webapp“ Abschnitt 5a)
+   Wallpaper, schwebende Glasfenster, dezent runde Ecken, Dock am iPhone.
+   ===================================================================== */
+:root {
+  --g-flaeche: rgba(18, 18, 22, .56); --g-flaeche-stark: rgba(24, 24, 29, .82);
+  --g-hell: rgba(255, 255, 255, .05); --g-hell-2: rgba(255, 255, 255, .09); --g-hell-3: rgba(255, 255, 255, .14);
+  --g-rand: rgba(255, 255, 255, .08); --g-rand-hell: rgba(255, 255, 255, .15);
+  --g-blur: blur(30px) saturate(150%); --g-schatten: 0 24px 64px rgba(0, 0, 0, .45); --g-licht: inset 0 1px 0 rgba(255, 255, 255, .06);
+  --r-fenster: 14px; --r-karte: 12px; --r-knopf: 8px; --r-klein: 6px;
+  /* Haarlinien auf Glas: hell-transparent statt grau */
+  --line: rgba(255, 255, 255, .08); --line-strong: rgba(255, 255, 255, .15); --surface-2: rgba(255, 255, 255, .06);
+  --dock-h: 64px; --dock-abstand: calc(var(--safe-b) + 8px);
+}
+
+/* Wallpaper: Bild Schwarz-Weiß, stark weichgezeichnet, roter Schein oben rechts */
+html { background: var(--bg); }
+body { background: transparent; }
+body::before { content: ""; position: fixed; inset: -80px; z-index: -2; background: #09090a url(bilder/wallpaper.jpg) center / cover; filter: grayscale(1) brightness(.85) contrast(1.1) blur(56px); }
+body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(55% 45% at 100% 0%, rgba(232, 37, 59, .26), transparent 70%), radial-gradient(40% 40% at 0% 100%, rgba(232, 37, 59, .10), transparent 70%), rgba(9, 9, 10, .18); }
+
+/* Glas-Bausteine */
+.glas, .kopf::before, .start-smoke, .start-sorten, .ansicht.fenster, .login-feld {
+  background: var(--g-flaeche); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+  border: 1px solid var(--g-rand); border-radius: var(--r-fenster); box-shadow: var(--g-schatten), var(--g-licht);
+}
+
+/* Systemleiste: schwebt; die Glasfläche liegt auf ::before, damit die Reiterleiste (fest unten am iPhone) nicht eingefangen wird */
+.kopf { top: calc(var(--safe-t) + 12px); left: 12px; right: 12px; height: 56px; padding: 0 12px 0 20px; background: none; border: 0; }
+.kopf::before { content: ""; position: absolute; inset: 0; z-index: -1; }
+.kopf > .marke, .kopf > .profil-knopf { position: relative; }
+.reiter { height: auto; padding: 4px; gap: 2px; background: var(--g-hell); border: 1px solid var(--g-rand); border-radius: 11px; }
+.reiter button { height: 34px; padding: 0 18px; margin: 0; border: 1px solid transparent; border-radius: var(--r-knopf); font-size: 14px; transition: color .15s, background .15s; }
+@media (hover: hover) { .reiter button:hover { background: var(--g-hell-2); } }
+.reiter button.aktiv { background: var(--g-hell-3); border-color: var(--g-rand-hell); }
+.profil-knopf { border-radius: var(--r-knopf); background: var(--g-hell); border-color: var(--g-rand-hell); }
+main { top: calc(var(--safe-t) + 80px); }
+
+/* Seiten = ein Glasfenster; Startseite = zwei getrennte Fenster */
+.ansicht { margin: 12px auto 48px; }
+.ansicht.fenster { width: calc(100% - 24px); max-width: 1200px; padding: 40px 48px 56px; }
+#ansicht-start { padding: 12px 48px 48px; margin-top: 0; }
+.start { gap: 16px; align-items: start; }
+.start-smoke { padding: 40px 48px; }
+.start-sorten { padding: 40px; border-left: 1px solid var(--g-rand); }
+
+/* Snoop sitzt neben der Serie in der Headline, auf der Grundlinie, Blick zur Zahl */
+.held { margin-top: .42em; }
+.snoop-platz { display: inline-block; position: relative; width: 1.05em; height: .72em; margin-left: .12em; vertical-align: baseline; }
+.snoop-platz .snoop-sitz { left: 0; right: auto; bottom: -.02em; width: 1.05em; margin: 0; }
+.verlauf { margin-top: 48px; }
+.v-saeule i { border-radius: 4px 4px 0 0; }
+
+/* Knöpfe und Felder: Glas, Radius 8; Hauptknopf rot mit leichtem Schein */
+.knopf { border-radius: var(--r-knopf); background: var(--g-hell); border-color: var(--g-rand-hell); }
+@media (hover: hover) { .knopf:hover { background: var(--g-hell-2); border-color: var(--g-rand-hell); } }
+.knopf.voll { background: var(--accent); border-color: var(--accent); box-shadow: 0 6px 18px rgba(var(--accent-rgb), .35); }
+.knopf:disabled, .start-aktion .knopf.voll:disabled { background: transparent; border-color: var(--g-rand); box-shadow: none; }
+.eingabe, select { border-radius: var(--r-knopf); background: rgba(0, 0, 0, .28); }
+.klein, .chips button, .kuerzel, .etikett { border-radius: var(--r-klein); }
+.modi { border-radius: var(--r-knopf); overflow: hidden; }
+
+/* Kennzahlen und Kalender */
+.kennzahl .k-wert { margin-top: 12px; }
+.kal-tag { border-radius: var(--r-klein); }
+.editor-datum { font-size: 28px; font-weight: 500; letter-spacing: -.01em; margin: 0 0 8px; }
+.stepper .zaehler { font-size: 56px; }
+.tabelle tbody tr:hover { background: var(--g-hell); }
+.balken-zeile .bb { border-radius: 2px; overflow: hidden; }
+.balken-zeile .bb i.grau { background: var(--muted); }
+
+/* Karte: Felder und Knöpfe schweben als Glas über der Karte */
+.feld, .nav-leiste, .kompass, .standort-knopf, .meldung {
+  background: var(--g-flaeche-stark); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+  border: 1px solid var(--g-rand); box-shadow: var(--g-schatten), var(--g-licht);
+}
+.feld { border-radius: var(--r-fenster); }
+.feld.rechts { border-top: 1px solid var(--g-rand); }
+.feld.links .unterreiter { border-radius: var(--r-fenster) var(--r-fenster) 0 0; }
+.nav-leiste, .meldung { border-radius: var(--r-karte); border-left: 1px solid var(--g-rand); }
+.nav-info b::before, .meldung::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--accent); border-radius: 2px; }
+.kompass, .standort-knopf { border-radius: var(--r-karte); }
+.kompass { background: var(--g-flaeche-stark); }
+.ansicht-karte { margin: 0; }
+#karte-map { background: transparent; }
+
+/* Drawer und Dialoge: Glas, Radius 14 */
+html.wa-dark {
+  --wa-border-radius-s: 6px; --wa-border-radius-m: 8px; --wa-border-radius-l: 14px; --wa-border-radius-pill: 999px;
+  --wa-shadow-l: var(--g-schatten); --wa-color-surface-raised: var(--g-flaeche-stark); --wa-color-surface-border: var(--g-rand);
+  --wa-color-overlay-modal: rgb(0 0 0 / .5);
+}
+wa-drawer::part(dialog), wa-dialog::part(dialog) { background: var(--g-flaeche-stark); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); border: 1px solid var(--g-rand); box-shadow: var(--g-schatten), var(--g-licht); }
+wa-dialog::part(dialog) { border-radius: var(--r-fenster); }
+wa-drawer[placement="end"]::part(dialog) { border-radius: var(--r-fenster) 0 0 var(--r-fenster); }
+wa-drawer[placement="bottom"]::part(dialog) { border-radius: var(--r-fenster) var(--r-fenster) 0 0; border-width: 1px 0 0; border-top: 1px solid var(--g-rand-hell); }
+wa-radio[appearance="button"] { border-color: var(--g-rand-hell); }
+wa-radio[appearance="button"][aria-checked="true"] { background: var(--g-hell-3); box-shadow: none; }
+wa-switch::part(control) { border-radius: 999px; }
+wa-switch::part(thumb) { border-radius: 50%; }
+
+/* Anmeldung und Ladebildschirm auf dem Wallpaper */
+.login-feld { padding: 40px 32px 32px; width: 460px; }
+.lade { background: rgba(9, 9, 10, .55); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+
+/* ---------- iPhone: schwebende Leiste oben, Dock unten ---------- */
+@media (max-width: 820px) {
+  :root { --tab-h: 0px; }
+  .kopf { top: calc(var(--safe-t) + 8px); left: 10px; right: 10px; height: 52px; padding: 0 8px 0 16px; }
+  main { top: calc(var(--safe-t) + 68px); bottom: 0; }
+  .ansicht { margin: 0 auto; }
+  .ansicht.fenster { width: calc(100% - 20px); margin: 8px auto calc(var(--dock-h) + var(--dock-abstand) + 24px); padding: 24px 20px 32px; }
+  #ansicht-start { padding: 8px 10px calc(var(--dock-h) + var(--dock-abstand) + 24px); }
+  .start-smoke, .start-sorten { padding: 24px 20px; }
+  .start-sorten { margin-top: 0; border-top: 1px solid var(--g-rand); }
+  .verlauf { margin-top: 36px; }
+  .snoop-platz, .snoop-platz .snoop-sitz { width: 1.15em; }
+  .reiter { left: 16px; right: 16px; bottom: var(--dock-abstand); height: var(--dock-h); padding: 6px; border-radius: 18px; border: 1px solid var(--g-rand);
+    background: var(--g-flaeche-stark); -webkit-backdrop-filter: blur(40px) saturate(160%); backdrop-filter: blur(40px) saturate(160%); box-shadow: var(--g-schatten), var(--g-licht); }
+  .reiter button { min-width: 0; height: 100%; margin: 0; border: 1px solid transparent; border-radius: 12px; font-size: 9px; letter-spacing: .1em; gap: 3px; }
+  .reiter button.aktiv { background: var(--g-hell-3); border-color: var(--g-rand-hell); }
+  .login-feld { padding: 32px 16px 24px; }
+  /* Karte: Felder über dem Dock */
+  .feld.links, .feld.rechts { left: 10px; right: 10px; bottom: calc(var(--dock-h) + var(--dock-abstand) + 10px); }
+}
+.login-feld .headline { font-size: clamp(44px, 11vw, 72px); margin-bottom: 64px; }

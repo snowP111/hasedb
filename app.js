@@ -43,7 +43,7 @@
     D.font.family = css('--sans'); D.font.size = 11; D.color = css('--muted'); D.borderColor = css('--line');
     D.plugins.legend.display = false;
     Object.assign(D.plugins.tooltip, { backgroundColor: css('--surface-2'), borderColor: css('--line-strong'), borderWidth: 1, cornerRadius: 0, titleColor: css('--text'), bodyColor: css('--text'), padding: 10, displayColors: false, caretSize: 0 });
-    D.elements.bar.borderRadius = 0;
+    D.elements.bar.borderRadius = { topLeft: 4, topRight: 4 };
     D.animation.duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 250;
   }
   const diagramme = new Map();
@@ -54,9 +54,11 @@
     if (!window.Chart) { el.innerHTML = '<p class="leise">Diagramm nicht geladen.</p>'; return; }
     el.innerHTML = '<div class="diagramm"><canvas></canvas></div>';
     const farben = opts.farbe ? [opts.farbe] : [css('--accent'), css('--text')];
+    // Eine Reihe: grau, nur der höchste Wert rot (Rot markiert, es füllt nicht). Zwei Reihen: du rot, Vergleich weiß.
+    const spitze = (d) => { const i = d.indexOf(Math.max(...d)); return d.map((x, j) => (x > 0 && j === i ? css('--accent') : css('--muted'))); };
     diagramme.set(el.id, new Chart(el.querySelector('canvas'), {
       type: 'bar',
-      data: { labels, datasets: reihen.map((r, k) => ({ data: r.daten, backgroundColor: farben[k] || css('--muted'), hoverBackgroundColor: opts.farbe ? css('--text') : k ? '#fff' : css('--accent-hell'), barPercentage: reihen.length > 1 ? 0.9 : 0.72, categoryPercentage: 0.8 })) },
+      data: { labels, datasets: reihen.map((r, k) => ({ data: r.daten, backgroundColor: !opts.farbe && reihen.length === 1 ? spitze(r.daten) : farben[k] || css('--muted'), hoverBackgroundColor: opts.farbe || reihen.length === 1 ? css('--text') : k ? '#fff' : css('--accent-hell'), barPercentage: reihen.length > 1 ? 0.9 : 0.72, categoryPercentage: 0.8 })) },
       options: {
         responsive: true, maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
@@ -180,14 +182,14 @@
   }
 
   // ------------------------------------------------------------------ Bausteine
-  const kz = (titel, wert, unter, rot) => `<div class="kennzahl${rot ? ' rot' : ''}"><div class="k-titel">${esc(titel)}</div><div class="k-wert">${esc(wert)}</div><div class="k-unter">${esc(unter || '')}</div></div>`;
+  const kz = (titel, wert, rot) => `<div class="kennzahl${rot ? ' rot' : ''}"><div class="k-titel">${esc(titel)}</div><div class="k-wert">${esc(wert)}</div></div>`;
   function reviewKuerzel(h) {
     return h.reviews.map((r) => `<span class="kuerzel${r.user_id === ich() ? ' ich' : ''}" title="${esc(name(r.user_id))}">${esc(kuerzel(r.user_id))}</span>`).join('') || '<span class="leise">–</span>';
   }
-  function balken(werte, fmt, weiss) {
-    const max = Math.max(1e-9, ...werte.map((x) => x.wert));
+  function balken(werte, fmt) {
+    const max = Math.max(1e-9, ...werte.map((x) => x.wert)), erster = werte.findIndex((x) => x.wert === max);
     if (!werte.length) return '<p class="leise">Noch keine Daten.</p>';
-    return '<div class="balken">' + werte.map((x) => `<div class="balken-zeile" title="${esc(x.tip || '')}"><span class="bn">${esc(x.name)}</span><span class="bb"><i class="${weiss ? 'weiss' : ''}" style="width:${(100 * x.wert / max).toFixed(1)}%"></i></span><span class="bw">${esc(fmt ? fmt(x.wert) : x.wert)}</span></div>`).join('') + '</div>';
+    return '<div class="balken">' + werte.map((x, j) => `<div class="balken-zeile" title="${esc(x.tip || '')}"><span class="bn">${esc(x.name)}</span><span class="bb"><i class="${j === erster ? '' : 'grau'}" style="width:${(100 * x.wert / max).toFixed(1)}%"></i></span><span class="bw">${esc(fmt ? fmt(x.wert) : x.wert)}</span></div>`).join('') + '</div>';
   }
 
   // ------------------------------------------------------------------ Übersicht
@@ -196,7 +198,7 @@
   /** Zubehör einer Person (eigenes notfalls aus dem Gerät, falls die Spalte noch fehlt). */
   const zubehoerVon = (p) => (Z.zubehoer && Z.zubehoer[p] !== undefined ? Z.zubehoer[p] : p === ich() ? window.Snoop.eigenesZubehoer() : '');
   const WT_BUCHST = ['S', 'M', 'D', 'M', 'D', 'F', 'S'];
-  // Snoop sitzt auf der Säule von heute – ein einziges Element, das bei jedem Neuzeichnen umzieht (Animationen laufen weiter)
+  // Snoop sitzt neben der Serie in der Headline – ein einziges Element, das bei jedem Neuzeichnen umzieht (Animationen laufen weiter)
   const snoopSitz = document.createElement('button');
   snoopSitz.className = 'snoop-sitz'; snoopSitz.type = 'button'; snoopSitz.setAttribute('aria-label', 'Snoop');
   const snoop = window.Snoop.erzeuge();
@@ -211,17 +213,15 @@
     const platz = 1 + serien.filter((x) => x > r.serie).length;
     // Verlauf der letzten 14 Tage: rauchfrei = weißer Block, geraucht = rote Säule (Höhe = Anzahl), offen = Linie
     const t14 = r.letzteTage(14), max = Math.max(1, ...t14.map((t) => t.anzahl || 0));
-    let snoopHoehe = 0;
     const verlauf = t14.map((t, i) => {
       const art = t.anzahl === null ? 'offen' : t.anzahl === 0 ? 'frei' : 'geraucht';
       const h = art === 'geraucht' ? Math.max(18, Math.round(100 * t.anzahl / max)) : art === 'frei' ? 100 : 0;
       const text = `${t.datum.getDate()}.${t.datum.getMonth() + 1}.: ${art === 'offen' ? 'nicht eingetragen' : art === 'frei' ? 'rauchfrei' : t.anzahl + '× geraucht'}`;
-      if (i >= 10) snoopHoehe = Math.max(snoopHoehe, h);   // Snoop ragt über die letzten Säulen – er sitzt auf der höchsten, verdeckt also nie einen Wert
       return `<div class="v-tag ${art}${i === 13 ? ' heute' : ''}" title="${text}" aria-label="${text}"><div class="v-saeule"><i style="height:${h}%"></i></div><span>${WT_BUCHST[t.datum.getDay()]}</span></div>`;
     }).join('');
     const fh = feierHeute();
     $('#start-smoke').innerHTML = `<div class="label${fh ? ' feier' : ''}">${esc(fh ? feierText(fh) : langesDatum(heute))}</div>
-      <h1 class="held"><span class="rot">${r.serie}</span> ${r.serie === 1 ? 'Tag' : 'Tage'}<br>rauchfrei.</h1>
+      <h1 class="held"><span class="rot">${r.serie}</span> ${r.serie === 1 ? 'Tag' : 'Tage'}<span class="snoop-platz"></span><br>rauchfrei.</h1>
       <p class="held-unter">${status} · Rekord ${r.rekord} ${r.rekord === 1 ? 'Tag' : 'Tage'}</p>
       <div class="verlauf" role="img" aria-label="Die letzten 14 Tage">${verlauf}</div>
       <div class="start-aktion">
@@ -234,9 +234,8 @@
         ${ps.length > 1 ? `<button class="textlink" data-geh="smoke" data-ziel="vergleich">Platz ${platz} von ${ps.length}</button>` : ''}
       </div>`;
 
-    // Snoop zieht auf die heutige Säule; Haltung = Lage des Tages
-    $('#start-smoke .v-tag.heute .v-saeule').appendChild(snoopSitz);
-    snoopSitz.style.bottom = snoopHoehe + '%';
+    // Snoop sitzt in der Headline neben der Serie und schaut zur Zahl; Haltung = Lage des Tages
+    $('#start-smoke .snoop-platz').appendChild(snoopSitz);
     window.Snoop.haltung(snoop, r.heute === undefined ? 'offen' : r.heute === 0 ? 'frei' : 'geraucht');
     window.Snoop.zubehoer(snoop, zubehoerVon(ich()));
     if (!navigator.onLine) window.Snoop.haltung(snoop, 'schlaf');
@@ -337,7 +336,6 @@
     blatt(h.name, `<div class="detail-werte"><div><span>THC</span><b>${zahl(h.thc, 2)} %</b></div><div><span>BESTRAHLT</span><b>${h.bestrahlt ? 'Ja' : 'Nein'}</b></div></div>
       <label class="beschr">TERPENE</label>
       <div class="detail-terp">${L.terpenListe(h.terpene).map((t) => `<span class="etikett">${esc(t)}</span>`).join('') || '<span class="leise">–</span>'}</div>
-      <div class="detail-orig">Originaleingabe: ${esc(h.terpene)}</div>
       <label class="beschr">REVIEWS</label>${reviews}
       <div class="knopfreihe"><button class="knopf" data-aktion="bearbeiten">BEARBEITEN</button><button class="knopf gefahr" data-aktion="loeschen">LÖSCHEN</button></div>`);
     const inhalt = $('#blatt-inhalt');
@@ -405,10 +403,10 @@
   function zeichneStatistik() {
     const s = L.statistik(Z.hases);
     $('#stat-kennzahlen').innerHTML =
-      kz('EINTRÄGE', s.anzahl, s.mitReview + ' mit Review') +
-      kz('Ø THC', s.leer ? '–' : zahl(s.schnitt) + ' %', s.leer ? '' : 'Median ' + zahl(s.median) + ' %') +
-      kz('THC-SPANNE', s.leer ? '–' : `${zahl(s.min)} – ${zahl(s.max)}`, 'Prozent THC') +
-      kz('VERSCHIEDENE TERPENE', s.terpene.length, s.terpene.length ? 'am häufigsten: ' + s.terpene[0].name : '');
+      kz('SORTEN', s.anzahl) +
+      kz('Ø THC', s.leer ? '–' : zahl(s.schnitt) + ' %', true) +
+      kz('THC VON – BIS', s.leer ? '–' : `${zahl(s.min, 0)}–${zahl(s.max, 0)} %`) +
+      kz('TERPENE', s.terpene.length);
     const v = L.thcVerteilung(Z.hases, 2);
     if (v.length) saeulen($('#stat-verteilung'), v.map((x) => x.name), [{ daten: v.map((x) => x.wert) }], (i) => `${v[i].name} % THC: ${v[i].wert} ${v[i].wert === 1 ? 'Eintrag' : 'Einträge'}`);
     else $('#stat-verteilung').innerHTML = '<p class="leise">Noch keine Daten.</p>';
@@ -418,7 +416,7 @@
       { name: 'Bestrahlt', wert: s.bestrahlt, tip: `${s.bestrahlt} von ${s.anzahl}` },
       { name: 'Nicht bestrahlt', wert: s.anzahl - s.bestrahlt, tip: `${s.anzahl - s.bestrahlt} von ${s.anzahl}` },
     ], (w) => Math.round(100 * w / ges) + ' %');
-    $('#stat-top').innerHTML = balken(s.top.map((t) => ({ name: t.name, wert: t.wert })), (w) => zahl(w) + ' %', true);
+    $('#stat-top').innerHTML = balken(s.top.map((t) => ({ name: t.name, wert: t.wert })), (w) => zahl(w) + ' %');
   }
 
   // ------------------------------------------------------------------ Smoke-Counter
@@ -461,10 +459,10 @@
     if (!Z.tag) Z.tag = hIso;
     const m = r.monat(heute.getFullYear(), heute.getMonth());
     $('#smoke-kennzahlen').innerHTML =
-      kz('AKTUELLE SERIE', `${r.serie} ${r.serie === 1 ? 'Tag' : 'Tage'}`, r.heuteEingetragen ? 'rauchfrei in Folge' : 'heute noch offen', true) +
-      kz('LÄNGSTE SERIE', `${r.rekord} ${r.rekord === 1 ? 'Tag' : 'Tage'}`, 'Rekord') +
-      kz('DIESER MONAT', `${m.rauchfrei} / ${m.geraucht}`, `rauchfrei / geraucht · ${m.einheiten}× insgesamt${m.offen ? ' · ' + m.offen + ' offen' : ''}`) +
-      kz('Ø PRO RAUCHTAG', r.schnittProRauchtag ? zahl(r.schnittProRauchtag) + '×' : '–', r.eingetragen + ' Tage eingetragen');
+      kz('SERIE', `${r.serie} ${r.serie === 1 ? 'Tag' : 'Tage'}`, true) +
+      kz('REKORD', `${r.rekord} ${r.rekord === 1 ? 'Tag' : 'Tage'}`) +
+      kz(`RAUCHFREI IM ${MONATE[heute.getMonth()].toUpperCase()}`, `${m.rauchfrei} ${m.rauchfrei === 1 ? 'Tag' : 'Tage'}`) +
+      kz('Ø PRO RAUCHTAG', r.schnittProRauchtag ? zahl(r.schnittProRauchtag) + '×' : '–');
     // Kalender
     const j = Z.monat.getFullYear(), mo = Z.monat.getMonth();
     $('#kal-titel').textContent = `${MONATE[mo]} ${j}`.toUpperCase();
@@ -480,12 +478,9 @@
     $('#kalender').innerHTML = k;
     // Editor
     const a = tage[Z.tag], dat = L.ausIso(Z.tag);
-    $('#tag-editor').innerHTML = `<div class="box-kopf"><span>AUSGEWÄHLTER TAG</span></div>
-      <div class="editor-datum">${langesDatum(dat)}${Z.tag === hIso ? ' (heute)' : ''}</div>
-      <div class="leise">${a === undefined ? 'NICHT EINGETRAGEN' : a === 0 ? 'RAUCHFREI' : a + '× GERAUCHT'}</div>
-      <label class="beschr">WIE OFT GERAUCHT?</label>
+    $('#tag-editor').innerHTML = `<div class="editor-datum">${Z.tag === hIso ? 'Heute' : langesDatum(dat)}</div>
       <div class="stepper"><button class="knopf" data-ed="minus" ${a > 0 ? '' : 'disabled'}>−</button><span class="zaehler">${a === undefined ? '–' : a}</span><button class="knopf" data-ed="plus">+</button></div>
-      <div class="editor-knoepfe"><button class="knopf" data-ed="frei" ${a === 0 ? 'disabled' : ''}>RAUCHFREI ✓</button><button class="knopf gefahr" data-ed="weg" ${a === undefined ? 'disabled' : ''}>EINTRAG ENTFERNEN</button></div>`;
+      <div class="editor-knoepfe"><button class="knopf" data-ed="frei" ${a === 0 ? 'disabled' : ''}>RAUCHFREI</button><button class="knopf gefahr" data-ed="weg" ${a === undefined ? 'disabled' : ''}>ENTFERNEN</button></div>`;
     // Diagramme
     const t30 = r.letzteTage(30), tag = (t) => `${t.datum.getDate()}.${t.datum.getMonth() + 1}.`;
     saeulen($('#smoke-30'), t30.map(tag), [{ daten: t30.map((t) => (t.anzahl > 0 ? t.anzahl : 0)) }],
