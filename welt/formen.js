@@ -107,7 +107,7 @@ export function raum(r, f, { serie = 0, sorten = 9 }) {
       const q = Math.ceil(m / 2), zeile = (z, by, w, auf) => { for (let i = 0; i < z; i++) a.push((auf ? an : glasIn)(x + (i - (z - 1) / 2) * Math.min(w, 34 * g), by, g, ...(auf ? [glas(0.5 + (i % 3) * 0.15, i)] : [0.5 + (i % 4) * 0.12, i]))); };
       a.push(brett(x, o + h * 0.5, b * 0.6)); zeile(m - q, o + h * 0.5, b * 0.54 / Math.max(1, m - q), true); zeile(q, f, b * 0.72 / q, false); return a.join(''); }
     // Wohnzimmer: Sessel, Tisch und ein kleiner Kalender an der Wand
-    default: { const g = Math.min(h / 165, b / 160), kx = x + b * 0.27, ky = o + h * 0.33;
+    default: { const g = Math.min(h / 165, b / 160), kx = x + b * 0.27, ky = o + h * 0.29;
       const wimpel = serie >= 7 ? Array.from({ length: 7 }, (_, i) => { const t = (i + 0.5) / 7, wx = x - b * 0.25 + t * b * 0.5, wy = o + h * 0.17 + Math.sin(t * 3.14) * 10 * g; return `<path d="M${n(wx - 6 * g)} ${n(wy)}h${n(12 * g)}l-${n(4.500 * g)} ${n(11 * g)}q-${n(1.500 * g)} ${n(2.500 * g)}-${n(3 * g)} 0z" fill="${u(['creme', 'rose', 'dunkel'][i % 3])}"/>`; }).join('') : '';
       const kalender = an(kx, ky, g * 1.06, `${R(-15, 1, 30, 34, 6.500, '#70503b', 'opacity=".28"')}${R(-15, -1, 30, 34, 6.500, u('creme'))}<path d="M-15 8V5.500a6.500 6.500 0 0 1 6.500-6.500h17A6.500 6.500 0 0 1 15 5.500V8z" fill="${u('braun')}"/>${R(-8, -4, 3.400, 8, 1.700, '#58402f')}${R(4.600, -4, 3.400, 8, 1.700, '#58402f')}${Array.from({ length: 12 }, (_, i) => E(-9 + (i % 4) * 6, 14 + ((i / 4) | 0) * 6.500, 2, 2, i === 9 ? '#96694c' : '#d2b093')).join('')}`);
       return `${wimpel}${kalender}${E(x, f + 1, b * 0.36, h * 0.062, '#c99879')}${E(x, f + 1, b * 0.27, h * 0.044, '#ead8c3')}

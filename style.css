@@ -177,7 +177,7 @@ html.wa-dark {
 wa-dialog:not(:defined), wa-drawer:not(:defined) { display: none; } wa-switch:not(:defined), wa-radio-group:not(:defined) { visibility: hidden; }
 wa-drawer, wa-dialog { --spacing: 20px; --show-duration: 340ms; --hide-duration: 240ms; } wa-drawer { --size: 480px; } wa-dialog { --width: 440px; --show-duration: 200ms; --hide-duration: 160ms; }
 :is(wa-drawer, wa-dialog)::part(dialog) { background: var(--erde); border: 0; box-shadow: var(--weich); color: var(--text); animation-timing-function: var(--lade); } wa-dialog::part(dialog) { border-radius: 36px; }
-wa-drawer[placement="end"]::part(dialog) { border-radius: 36px 0 0 36px; } wa-drawer[placement="bottom"] { --size: auto; } wa-drawer[placement="bottom"]::part(dialog) { max-height: calc(100dvh - var(--safe-t) - 24px); border-radius: 36px 36px 0 0; }
+wa-drawer[placement="end"]::part(dialog) { border-radius: 36px 0 0 36px; } wa-drawer[placement="bottom"] { --size: auto; } wa-drawer[placement="bottom"]::part(dialog) { margin-bottom: calc(100dvh - var(--hoch)); max-height: calc(100dvh - var(--safe-t) - 24px); border-radius: 36px 36px 0 0; }
 :is(wa-drawer, wa-dialog)::part(title) { font: 700 26px/1.15 var(--titel); letter-spacing: -.015em; overflow-wrap: anywhere; } :is(wa-drawer, wa-dialog)::part(close-button__button) { width: 44px; height: 44px; border-radius: 22px; background: var(--erde-2); color: var(--text); } :is(wa-drawer, wa-dialog)::part(body) { overscroll-behavior: contain; padding-top: 8px; }
 wa-drawer::part(body) { padding-bottom: calc(24px + var(--safe-b)); } wa-drawer::part(footer) { padding-bottom: calc(16px + var(--safe-b)); } [slot="footer"].knopfreihe { margin: 0; width: 100%; } #bestaetigen p { color: var(--text-2); }
 .zwei-felder { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 14px; margin-top: 22px; } .von-bis { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; }
@@ -214,7 +214,7 @@ wa-switch { display: flex; align-items: center; width: fit-content; min-height: 
 @media (max-width: 820px) {
   .nur-mac { display: none; }
   .kammer .leiste { flex-wrap: wrap; } .kammer .leiste .eingabe { flex: 1 1 160px; }
-  wa-dialog::part(dialog) { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 36px 36px 0 0; padding-bottom: var(--safe-b); }
+  wa-dialog::part(dialog) { width: 100%; max-width: 100%; margin: auto 0 calc(100dvh - var(--hoch)); border-radius: 36px 36px 0 0; padding-bottom: var(--safe-b); }
 }
 @media (max-width: 380px) { .kapsel { padding-left: 16px; } .kapsel .zaehler, .kapsel .knopf { margin-left: 11px; } .oben .zahlen { grid-template-columns: 1fr 1fr; } .knopf { padding-inline: 16px; } }
 @media (hover: hover) and (pointer: fine) {

@@ -1,47 +1,42 @@
-# Gestaltung: Der Bau
+# Gestaltung: HaseBau
 
-Die App ist ein Schnitt durch die Erde. Oben ist Luft, dann die Grasnarbe, darunter Erde mit eingegrabenen Kammern.
-Rauchfreie Tage graben Snoops Gang tiefer, Rauchtage liegen als Hügel obendrauf. Snoop sitzt dort, wo der Tag steht.
-Dunkel, warm, ruhig. Alle Werte stehen als Variablen oben in `style.css`; andere Dateien lesen sie von dort.
+Grundlage ist das App-Icon `icons/icon.svg`. Alles soll aussehen, als käme es von derselben Hand: wenige, große, weiche, runde Formen. Prüffrage für jede neue Fläche: neben das Icon legen.
 
-## Farben
-| Variable | Wert | Wofür |
-|---|---|---|
-| `--grund` | `#1a1310` | Luft, Navigation, Kammern, Felder |
-| `--erde` | `#2a201a` | Fläche unter der Grasnarbe, Blätter, Dialoge |
-| `--akzent` | `#a9cde0` | nur Hauptknopf, aktiver Reiter, wichtigster Wert, laufende Serie |
-| `--text`, `--text-2` | `#f1e8dc`, `#b3a294` | Text, Nebentext (beide mindestens 4,5:1) |
-| `--rand`, `--rand-feld`, `--narbe` | `#46372d`, `#806b5b`, `#6b5443` | Linien, Rahmen von Feldern und Knöpfen, Grasnarbe |
-| `--druck` | `#392c24` | gedrückt, überfahren, gewählt |
-| `--daten`, `--daten-leise` | `#8c7869`, `#5a473b` | Diagramme, alte Gänge |
-| `--fehler` | `#ff7a6b` | nur Fehler und Löschen |
-| `--nase` | `#e5483a` | nur Snoops Nase |
+## Stil
+- Keine Umrisslinien, keine Fototexturen, kein Rauschen, keine harten Schatten.
+- Tiefe entsteht durch sanfte Verläufe, überlappende Ebenen und wenige große, weiche Schatten.
+- Unter der Erde bleibt es ruhig: höchstens 3 Steine und 2 Möhren oder Rüben am iPhone (Mac 4 und 3). Freie Erde darf leer sein, nichts als Ersatz hinzufügen.
 
-Kartenfarben heißen `--k-…` und werden in `karte.js` über `farbe('…')` gelesen. `theme-color`, Manifest und Icon wiederholen `--grund`.
+## Farben (`:root` in `style.css`, Zeichnungen in `welt/formen.js`)
+| Rolle | Wert |
+|---|---|
+| Grund, Erde (Flächen), zwei Stufen darüber | `#2c1e17`, `#38281f`, `#48342a`, `#5d4434` |
+| Creme (Text, Gewähltes) und zweiter Text | `#fdf6ea`, `#d3bda8` |
+| Rosé, warme Brauntöne (Zeichnung, Diagramme) | `#dbb199`, `#b98a66`, `#70503b` |
+| Akzent zum Bedienen, nur dafür | `#a9cde0` |
+| Rot: nur Snoops Nase, Fehler, Löschen | `#e5483a`, als Text `#ff9385` |
 
-## Formen
-- Rundungen: `--r-1` 10 (klein), `--r-2` 14 (Knopf, Feld), `--r-3` 22 (Kammer, Blatt, Navigation). Kreise für Orte und Höhlen.
-- Abstände: `--a-1` 8, `--a-2` 16, `--a-3` 24, `--a-4` 40.
-- Schrift: Bricolage Grotesque (`--titel`) für Titel und große Zahlen, Figtree (`--schrift`) für den Rest. Beide lokal in `schriften/`.
-- Bewegung: `--zeit` 160 ms mit `--kurve`. Drücken verkleinert leicht. „Weniger Bewegung“ schaltet alles ab.
+Text mindestens 4,5:1. Text steht nie auf einer Zeichnung, sondern auf einer Fläche.
 
-## Regeln
-- Ein Titel, dann Inhalt. Keine Erklärtexte, normale Schreibung, keine Großbuchstaben-Etiketten.
-- Höchstens ein Hauptknopf (`.knopf.voll`) je Ansicht. Eine Sache, ein Knopf.
-- Gewählt heißt `--druck` plus heller Rand, nicht Akzent.
-- Rot und Grün sind Zustände. Zustände nie nur über Farbe zeigen (Kalender: Haken oder Zahl).
-- Diagramme gedeckt, nur der höchste Wert trägt den Akzent. Im Vergleich: du Akzent, andere gedeckt.
-- Ziele mindestens 44 px, Eingabefelder 16 px Schrift (sonst zoomt iOS).
-- Kein Leuchten, keine Verläufe, kein Glas. Schatten nur an Schwebendem.
-- Nichts lädt von außen außer Datenbank, Kartenkacheln und Straßendaten.
+## Snoop
+Eine Figur für alles (`F.snoopSvg` / `F.snoopIn`): Kopf, Ohren, Augen und Nase genau wie im Icon, dazu ein runder Körper. Haltungen: offen, frei, geraucht, feiert, schlaf (keine Verbindung), augen-zu (Passwort). Andere Personen haben keine rote Nase (`.fremd`). `snoop.js` hält ihn lebendig.
 
-## Aufteilung
-- Mac: Schacht links (`.schacht`), unter 1100 px schmal mit Symbolen. Inhalt nutzt die ganze Breite.
-- iPhone (bis 820 px): schwebende Leiste unten, `.haupt` darüber am Daumen, Blätter und Dialoge von unten.
+## Der Bau (Startseite)
+- `welt/plan.js` ordnet zu, `welt/szene.js` zeichnet, `welt/hohl.js` verschmilzt Räume und Gänge zu einer Kontur, `welt/welt.js` setzt Trefferflächen und bewegt die Ebenen.
+- Rauchtag = weicher Erdhügel auf der Wiese, rauchfrei = kleine Kammer, kein Eintrag = nichts. Ein Tipp zeigt Tag und Anzahl. Kein Vorwurf: Der Bau ist auch nach vielen Rauchtagen warm und eingerichtet.
+- Vier große Räume führen zu den Reitern: Vorratskammer → Sorten, Wohnzimmer (Kalender) → Smoke, Kartenzimmer → Karte, Schlafzimmer (Garderobe) → Profil. Keine Beschriftung, keine Pfeile, aber ein Name für VoiceOver.
+- Trefferflächen: mindestens 44 px, nichts überlappt. `tests/welt.test.mjs` prüft das auf acht Bildschirmgrößen.
+- Darüber liegen nur Kapsel, Tab-Leiste und, solange heute offen ist, „Heute rauchfrei“ als Sprechblase.
 
-## Bausteine in `style.css`
-- Seite: `.ansicht` > `.himmel` (Titel, Hauptknopf) + `.erde` (Inhalt); `.kammer`, `.kammern`, `.raster.zwei`, `.box-kopf`
-- Bedienen: `.knopf` (`.voll`, `.gefahr`, `.loeschen`), `.knopfreihe`, `.klein`, `.textlink`, `.eingabe`, `.beschr`, `.chips`, `.modi`
-- Zeigen: `.kennzahlen`, `.tabelle`, `.liste-zeilen`/`.zeile`, `.balken`, `.diagramm`, `.etikett`, `.kuerzel`, `.meldung`
-- Leitbild: `.schnitt` (14 Tage; Gang zeichnet `zeichneGang()` in `app.js`), `.hoehle` (Kreis mit Snoop), `.bahn` (Serie)
-- Karte: `.feld`, `.mk`, `.nav-leiste`. Web Awesome wird unter `html.wa-dark` auf die Variablen gelegt.
+## Seiten zum Arbeiten
+- Oben ein Kopfbild aus derselben Welt (`kopfbild`), darunter eine ruhige Platte ohne Textur. Keine sichtbaren Seitentitel, die Ansicht heißt nur für VoiceOver.
+- Unten schwebt nur die Tab-Leiste (am Mac oben). Höchstens ein blauer Hauptknopf je Ansicht. Ziele mindestens 44 px.
+- Felder und Knöpfe sind rahmenlose, runde Flächen. Gewählt = Creme, Hauptaktion = Blau.
+
+## Bewegung
+- Rückmeldung 140 ms, kleine Übergänge 160 bis 220 ms, aus einem Raum heraus 340 ms, Kurve `cubic-bezier(.23,1,.32,1)`. Die Tab-Leiste wechselt ohne Animation.
+- Von selbst bewegt sich wenig: alle 2 bis 5 Sekunden ein Blinzeln, ein Ohr oder etwas Gras, dazu glimmen die vier Raumlampen. Im Hintergrund ruht alles.
+- „Weniger Bewegung“: keine Bewegung, nur Farbe und Deckkraft.
+
+## Maße
+Handy-Grenze 820 px. `--hoch` ist die Höhe der App (Homescreen-App am iPhone: Bildschirmhöhe), darum kein `position: fixed` und kein `height: 100%` für feste Leisten.
