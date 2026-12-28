@@ -98,7 +98,8 @@ export class Welt {
       const d = (x0 - e.clientX) / c.clientWidth; this.blick = Math.max(-0.2, Math.min(0.2, b0 + 0.3 * Math.tanh(d * 1.2))); this.kamera(); if (!this.laeuft) this.zeichne(); this.beiBlick?.();
     });
     flaeche.addEventListener('click', (e) => { if (zieht) { e.stopPropagation(); zieht = false; } }, true);
-    const los = () => { if (x0 === null) return; x0 = null; if (!zieht) return; if (ruhig()) { this.blick = 0; this.kamera(); this.zeichne(); this.beiBlick?.(); return; } let vor = performance.now(); this.feder = true; const f = (t) => { if (!this.feder) return; const dt = Math.min(0.033, (t - vor) / 1000); vor = t; v += (-120 * this.blick - 20 * v) * dt; this.blick += v * dt; if (Math.abs(this.blick) < 0.0006 && Math.abs(v) < 0.004) { this.blick = 0; this.feder = false; } this.kamera(); this.zeichne(); this.beiBlick?.(); if (this.feder) requestAnimationFrame(f); }; requestAnimationFrame(f); };
+    const los = () => { if (x0 === null) return; x0 = null; if (!zieht) return; if (ruhig()) { this.blick = 0; this.kamera(); this.zeichne(); this.beiBlick?.(); return; } let vor = performance.now(); this.feder = true; const f = (t) => { if (!this.feder) return; const n = Math.min(16, Math.max(1, Math.ceil((t - vor) / 16))), dt = Math.min(0.016, (t - vor) / 1000 / n); vor = t; for (let i = 0; i < n; i++) { v += (-120 * this.blick - 20 * v) * dt; this.blick += v * dt; }   // in Teilschritten: gleich schnell, auch wenn Bilder ausfallen
+      if (Math.abs(this.blick) < 0.0006 && Math.abs(v) < 0.004) { this.blick = 0; this.feder = false; } this.kamera(); this.zeichne(); this.beiBlick?.(); if (this.feder) requestAnimationFrame(f); }; requestAnimationFrame(f); };
     flaeche.addEventListener('pointerup', los); flaeche.addEventListener('pointercancel', los);
   }
   // --- Bewegung nur, wenn sich etwas bewegt
