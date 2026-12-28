@@ -1,14 +1,14 @@
 {
-  "name": "Hasenbau",
-  "short_name": "Hasenbau",
+  "name": "HaseBau",
+  "short_name": "HaseBau",
   "description": "Sorten, Reviews, Smoke-Counter und Karte",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#1a1310",
-  "theme_color": "#1a1310",
+  "background_color": "#33231b",
+  "theme_color": "#33231b",
   "icons": [
-    { "src": "icons/icon-192.png?v=3", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png?v=3", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/apple-touch-icon.png?v=3", "sizes": "180x180", "type": "image/png" }
+    { "src": "icons/icon-192.png?v=4", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png?v=4", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/apple-touch-icon.png?v=4", "sizes": "180x180", "type": "image/png" }
   ]
 }

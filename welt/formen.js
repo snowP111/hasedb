@@ -39,28 +39,29 @@ export const ZUBEHOER = {
   schal: ['hals', `${R(300, 470, 62, 132, 30, u('braun'), 'transform="rotate(-8 330 480)"')}${R(134, 440, 244, 74, 37, u('rose'))}`],
   fliege: ['hals', `<path d="M256 496c-24-24-54-34-70-28-12 5-12 51 0 56 16 6 46-4 70-28zM256 496c24-24 54-34 70-28 12 5 12 51 0 56-16 6-46-4-70-28z" fill="${u('nacht')}"/>${E(256, 496, 19, 21, u('rose'))}`],
 };
-const ohr = (s, w) => `<g transform="rotate(${w} ${s ? 306 : 206} 262)"><g class="ohr" style="transform-origin:${s ? 306 : 206}px 262px"><path d="${OHR[s]}" fill="url(#fell)"/><path d="${OHR_INNEN[s]}" fill="#dbb199"/></g></g>`;
-const kopf = (augen, ohren, zeug) => `${ohr(0, ohren[0])}${ohr(1, ohren[1])}<path d="${KOPF}" fill="url(#fell)"/><g class="augen" style="transform-origin:256px 338px">${AUGEN[augen]}</g><ellipse cx="256" cy="382" rx="32" ry="24" fill="#e5483a"/>${zeug?.[0] === 'kopf' ? zeug[1] : ''}`;
+const ohr = (s, w) => `<g transform="rotate(${w} ${s ? 306 : 206} 262)"><g class="sn-ohr" style="transform-origin:${s ? 306 : 206}px 262px"><path d="${OHR[s]}" fill="url(#fell)"/><path d="${OHR_INNEN[s]}" fill="#dbb199"/></g></g>`;
+const kopf = (augen, ohren, zeug) => `${ohr(0, ohren[0])}${ohr(1, ohren[1])}<path d="${KOPF}" fill="url(#fell)"/><g class="sn-augen" style="transform-origin:256px 338px">${AUGEN[augen]}</g><ellipse class="sn-nase" cx="256" cy="382" rx="32" ry="24" fill="#e5483a"/>${zeug?.[0] === 'kopf' ? zeug[1] : ''}`;
 const RUMPF = 'M256 420C344 420 398 500 416 590C432 682 364 728 256 728C148 728 80 682 96 590C114 500 168 420 256 420Z';
 const pfote = (x, y, w, rx = 34, ry = 58) => E(x, y, rx, ry, u('pfote'), `transform="rotate(${w} ${x} ${y})"`);
 const fuss = (x) => E(x, 712, 70, 37, u('pfote'));
 const kinn = `<ellipse cx="256" cy="486" rx="136" ry="46" fill="url(#schatten)" opacity=".62"/>`;
 const TASSE = `${R(300, 590, 46, 40, 20, 'none', 'stroke="#c99879" stroke-width="15"')}${R(206, 566, 116, 98, 34, u('rose'))}${E(264, 574, 50, 13, '#70503b')}`;
-/** Haltung → { box, bild }. box = [x, y, breite, höhe] im Maß des Icons (512). */
+/** Haltung (offen, frei, geraucht, feiert, schlaf, augen-zu) → { box, bild } im Maß des Icons (512). */
 export function snoop(haltung = 'offen', zeugName = '') {
   const z = ZUBEHOER[zeugName], hals = z?.[0] === 'hals' ? z[1] : '';
   const sitz = (arme) => `${E(420, 664, 46, 44, u('creme'))}<path d="${RUMPF}" fill="url(#rumpf)"/>${E(256, 622, 104, 88, '#fdf6ea', 'opacity=".55"')}${kinn}${fuss(162)}${fuss(350)}${arme}${hals}`;
   switch (haltung) {
-    case 'frei': return { box: [36, 28, 440, 726], bild: `${sitz(pfote(176, 586, -22) + pfote(336, 586, 22))}<g class="kopf">${kopf('froh', [0, 0], z)}</g>` };
-    case 'geraucht': return { box: [10, 60, 492, 694], bild: `${sitz(TASSE + pfote(184, 606, -56, 34, 54) + pfote(342, 612, 56, 34, 54))}<g class="kopf" transform="rotate(-3 256 460)">${kopf('auf', [-30, 34], z)}</g>` };
-    case 'feiert': return { box: [0, 0, 512, 754], bild: `${pfote(78, 508, -40, 38, 84)}${pfote(434, 508, 40, 38, 84)}${sitz('')}<g class="kopf">${kopf('froh', [-9, 9], z)}</g>` };
-    case 'schlaf': return { box: [-50, 262, 740, 484], bild: `${E(646, 616, 44, 42, u('creme'))}<path d="M300 716C210 600 300 462 440 462C576 462 660 552 660 640C660 704 616 732 540 732C440 732 360 730 300 716Z" fill="url(#rumpf)"/>${E(456, 706, 82, 34, u('pfote'))}${E(400, 610, 120, 120, 'url(#schatten)', 'opacity=".5"')}<g class="kopf" transform="translate(0 244)">${ohr(1, 74)}${ohr(0, -58)}<path d="${KOPF}" fill="url(#fell)"/><g class="augen" style="transform-origin:256px 338px">${AUGEN.zu}</g><ellipse cx="256" cy="382" rx="32" ry="24" fill="#e5483a"/>${z?.[0] === 'kopf' ? z[1] : ''}</g>${hals ? `<g transform="translate(0 214)">${zeugName === 'schal' ? R(140, 470, 232, 44, 22, u('rose')) : ''}</g>` : ''}` };
-    default: return { box: [20, 28, 480, 726], bild: `${sitz(pfote(188, 604, -14) + pfote(324, 604, 14))}<g class="kopf" transform="rotate(5 256 460)">${kopf('auf', [-3, 24], z)}</g>` };
+    case 'frei': return { box: [36, 28, 440, 726], bild: `${sitz(pfote(176, 586, -22) + pfote(336, 586, 22))}<g><g class="sn-kopf">${kopf('froh', [0, 0], z)}</g></g>` };
+    case 'geraucht': return { box: [10, 60, 492, 694], bild: `${sitz(TASSE + pfote(184, 606, -56, 34, 54) + pfote(342, 612, 56, 34, 54))}<g transform="rotate(-3 256 460)"><g class="sn-kopf">${kopf('auf', [-30, 34], z)}</g></g>` };
+    case 'feiert': return { box: [0, 0, 512, 754], bild: `${pfote(78, 508, -40, 38, 84)}${pfote(434, 508, 40, 38, 84)}${sitz('')}<g><g class="sn-kopf">${kopf('froh', [-9, 9], z)}</g></g>` };
+    case 'schlaf': return { box: [-50, 262, 740, 484], bild: `${E(646, 616, 44, 42, u('creme'))}<path d="M300 716C210 600 300 462 440 462C576 462 660 552 660 640C660 704 616 732 540 732C440 732 360 730 300 716Z" fill="url(#rumpf)"/>${E(456, 706, 82, 34, u('pfote'))}${E(400, 610, 120, 120, 'url(#schatten)', 'opacity=".5"')}<g class="sn-kopf" transform="translate(0 244)">${ohr(1, 74)}${ohr(0, -58)}<path d="${KOPF}" fill="url(#fell)"/><g class="sn-augen" style="transform-origin:256px 338px">${AUGEN.zu}</g><ellipse class="sn-nase" cx="256" cy="382" rx="32" ry="24" fill="#e5483a"/>${z?.[0] === 'kopf' ? z[1] : ''}</g>${hals ? `<g transform="translate(0 214)">${zeugName === 'schal' ? R(140, 470, 232, 44, 22, u('rose')) : ''}</g>` : ''}` };
+    case 'augen-zu': return { box: [16, 28, 480, 726], bild: `${sitz('')}<g class="sn-kopf">${kopf('zu', [-8, 8], z)}</g>${[[176, 14], [336, -14]].map(([x, w]) => `<g opacity=".5" fill="#b9977b"><ellipse cx="${x}" cy="384" rx="51" ry="77" transform="rotate(${w} ${x} 384)"/></g><ellipse cx="${x}" cy="370" rx="47" ry="74" transform="rotate(${w} ${x} 370)" fill="url(#creme)"/><g fill="#dcc3a8"><rect x="${x - 17}" y="306" width="7" height="26" rx="3.500" transform="rotate(${w} ${x} 370)"/><rect x="${x + 10}" y="306" width="7" height="26" rx="3.500" transform="rotate(${w} ${x} 370)"/></g>`).join('')}` };
+    default: return { box: [20, 28, 480, 726], bild: `${sitz(pfote(188, 604, -14) + pfote(324, 604, 14))}<g transform="rotate(5 256 460)"><g class="sn-kopf">${kopf('auf', [-3, 24], z)}</g></g>` };
   }
 }
-export const snoopSvg = (h, z, extra = '') => { const s = snoop(h, z); return `<svg class="snoop h-${h}" viewBox="${s.box.join(' ')}" aria-hidden="true" ${extra}>${s.bild}</svg>`; };
+export const snoopSvg = (h, z) => `<svg class="snoop h-${h}" viewBox="${h === 'schlaf' ? '-50 262 740 492' : '0 0 512 754'}" aria-hidden="true">${snoop(h, z).bild}</svg>`;
 /** Snoop in eine Szene setzen: Füße bei (x, y), Höhe in Einheiten */
-export const snoopIn = (h, z, x, y, hoehe) => { const s = snoop(h, z), f = hoehe / 726; return `${schatten(x, y, 150 * f, 34 * f)}<g class="snoop h-${h}"><g transform="translate(${n(x - 256 * f)} ${n(y - 742 * f)}) scale(${f.toFixed(4)})">${s.bild}</g></g>`; };
+export const snoopIn = (h, z, x, y, hoehe) => { const s = snoop(h, z), f = hoehe / 726; return `${schatten(x, y, 150 * f, 34 * f)}<g class="snoop h-${h}"><g transform="translate(${n(x - (h === 'schlaf' ? 330 : 256) * f)} ${n(y - 742 * f)}) scale(${f.toFixed(4)})">${s.bild}</g></g>`; };
 
 // ------------------------------------------------------------------ Räume: dieselbe Kurve wie Snoops Kopf
 export const kammer = (x, y, b, h) => { const X = (v) => n(x + (v - 256) / 360 * b), Y = (v) => n(y + (v - 341) / 274 * h); return `M${X(256)} ${Y(204)}C${X(340)} ${Y(204)} ${X(392)} ${Y(250)} ${X(408)} ${Y(316)}C${X(414)} ${Y(340)} ${X(436)} ${Y(362)} ${X(436)} ${Y(396)}C${X(436)} ${Y(452)} ${X(350)} ${Y(478)} ${X(256)} ${Y(478)}C${X(162)} ${Y(478)} ${X(76)} ${Y(452)} ${X(76)} ${Y(396)}C${X(76)} ${Y(362)} ${X(98)} ${Y(340)} ${X(104)} ${Y(316)}C${X(120)} ${Y(250)} ${X(172)} ${Y(204)} ${X(256)} ${Y(204)}Z`; };
@@ -83,25 +84,38 @@ export const glasIn = (x, y, s, f, t) => schatten(x, y, 13 * s, 3 * s) + an(x, y
 export const lampe = (x, oben, y, s = 1) => `${R(x - 1.1, oben, 2.200, y - oben, 1, '#70503b')}<path d="M${n(x - 9 * s)} ${n(y + 5 * s)}c0-${n(8 * s)} ${n(4 * s)}-${n(12 * s)} ${n(9 * s)}-${n(12 * s)}s${n(9 * s)} ${n(4 * s)} ${n(9 * s)} ${n(12 * s)}z" fill="${u('creme')}"/>${E(x, y + 6 * s, 4.800 * s, 4 * s, '#fff1d2')}`;
 const brett = (x, y, b) => `${R(x - b / 2, y + 3, b, 5, 2.500, '#70503b', 'opacity=".35"')}${R(x - b / 2, y, b, 5, 2.500, u('dunkel'))}`;
 
-/** Einrichtung der festen Räume. x/f = Mitte und Boden, b/h = Größe; schaetze = Serie (lange Serien schmücken aus). */
+const hut = (name, x, y, s, my) => `<g transform="translate(${n(x)} ${n(y)}) scale(${n(s * 1000) / 1000}) translate(-256 -${my})">${ZUBEHOER[name][1]}</g>`;
+/** Einrichtung der vier großen Räume. f = Boden, serie = lange Serien schmücken aus, sorten = Gläser in der Vorratskammer. */
 export function raum(r, f, { serie = 0, sorten = 9 }) {
-  const { x, y, b, h } = r, o = y - h / 2, s = h / 120;
+  const { x, y, b, h } = r, o = y - h / 2, s = Math.min(h / 120, b / 92);
   switch (r.n) {
-    case 'schlaf': return `${an(x + b * 0.02, f, s * 1.05, `${schatten(0, 1, 44, 8)}${R(-40, -40, 12, 40, 6, u('dunkel'))}${R(28, -24, 11, 24, 5.500, u('dunkel'))}${R(-36, -17, 70, 13, 6, u('braun'))}${E(-20, -22, 13, 8, u('creme'))}<path d="M-11-15c0-13 10-17 22-17s22 6 22 17v3h-44z" fill="${u('rose')}"/>${R(-11, -18, 44, 7, 3.500, '#fdf6ea', 'opacity=".6"')}`)}${E(x + b * 0.13, o + h * 0.42, 11 * s, 11 * s, u('creme'))}${E(x + b * 0.13 + 4 * s, o + h * 0.42 - 2.500 * s, 8.500 * s, 8.500 * s, '#cc9a70')}`;
-    case 'kueche': return `${brett(x - 2 * s, o + h * 0.42, 50 * s)}${an(x - 16 * s, o + h * 0.42, s * 0.6, glas(0.8, 1))}${an(x - 1 * s, o + h * 0.42, s * 0.6, DINGE.krug())}${an(x + 14 * s, o + h * 0.42, s * 0.6, glas(0.6, 0))}
-      ${an(x - 6 * s, f, s * 1.05, `${schatten(0, 1, 34, 7)}${R(-27, -30, 54, 30, 11, u('dunkel'))}${R(-13, -22, 26, 16, 8, '#fbdcae')}${R(-13, -22, 26, 16, 8, u('schein'))}${E(-4, -8, 6, 4.500, '#dd9a6a')}${E(4, -9, 5, 6, '#f3b57f')}${R(-15, -46, 30, 18, 8, u('rose'))}${R(-18, -47, 36, 6, 3, u('braun'))}<g class="dampf">${E(-4, -56, 4, 5, '#fdf6ea', 'opacity=".5"')}${E(4, -63, 3.500, 4.500, '#fdf6ea', 'opacity=".32"')}</g>`)}`;
-    case 'keller': { const flach = h < 90, m = Math.max(1, Math.min(flach ? 7 : 9, sorten)), g = flach ? h / 62 : s * 0.95, a = [];
-      if (flach) { for (let i = 0; i < m; i++) a.push(glasIn(x - b * 0.33 + i * b * 0.66 / (m - 1 || 1), f - (i % 2) * 2, g, 0.45 + ((i * 7) % 5) * 0.11, i)); return a.join(''); }
-      const q = Math.ceil(m / 2); a.push(brett(x, o + h * 0.5, b * 0.56)); for (let i = 0; i < m; i++) { const ob = i >= q; a.push((ob ? an : glasIn)(x - b * (ob ? 0.2 : 0.3) + (ob ? (i - q) * b * 0.4 / (m - q - 1 || 1) : i * b * 0.6 / (q - 1 || 1)), ob ? o + h * 0.5 : f, g * 0.85, ...(ob ? [glas(0.5 + (i % 3) * 0.15, i)] : [0.5 + (i % 4) * 0.12, i]))); } return a.join(''); }
-    case 'lese': return `${brett(x, o + h * 0.44, 58 * s)}${[0, 1, 2, 3, 4, 5].map((i) => R(x - 25 * s + i * 8 * s, o + h * 0.44 - (15 + (i % 3) * 3) * s, 7 * s, (15 + (i % 3) * 3) * s, 2.500 * s, u(['rose', 'creme', 'dunkel', 'braun'][i % 4]))).join('')}${ding('buecher', x - 18 * s, f, s)}${ding('topf', x + 20 * s, f, s * 1.1)}`;
-    default: { const g = h / 165;   // Stube: Sessel, Tisch, Regal; mit langer Serie kommen Wimpel, Bild und Pokale dazu
-      const wimpel = serie >= 7 ? Array.from({ length: 7 }, (_, i) => { const t = (i + 0.5) / 7, wx = x - b * 0.27 + t * b * 0.54, wy = o + h * 0.2 + Math.sin(t * 3.14) * 11 * g; return `<path d="M${n(wx - 6 * g)} ${n(wy)}h${n(12 * g)}l-${n(4.500 * g)} ${n(11 * g)}q-${n(1.500 * g)} ${n(2.500 * g)}-${n(3 * g)} 0z" fill="${u(['creme', 'rose', 'dunkel'][i % 3])}"/>`; }).join('') : '';
-      const bild = `${R(x + b * 0.17, o + h * 0.36, 30 * g, 26 * g, 8 * g, u('dunkel'))}${R(x + b * 0.17 + 4 * g, o + h * 0.36 + 4 * g, 22 * g, 18 * g, 5 * g, '#ead8c3')}<path d="M${n(x + b * 0.17 + 5 * g)} ${n(o + h * 0.36 + 21 * g)}q${n(6 * g)}-${n(12 * g)} ${n(11 * g)}-${n(4 * g)}q${n(4 * g)}-${n(5 * g)} ${n(9 * g)} ${n(4 * g)}z" fill="#9d8f5f"/>`;
-      return `${wimpel}${bild}${E(x, f + 1, b * 0.36, h * 0.062, '#c99879')}${E(x, f + 1, b * 0.27, h * 0.044, '#ead8c3')}
+    // Schlafzimmer: Bett, darüber die Garderobe mit Snoops Hüten und Schal
+    case 'schlaf': { const w = o + h * 0.27, t = s;
+      return `${an(x, w, t, `${R(21, 0, 10, 37, 5, u('dunkel'))}${R(13, 1, 11, 29, 5.500, u('braun'))}${R(-35, -3, 70, 6.500, 3.250, u('dunkel'))}${R(11, -7, 22, 12, 6, u('braun'))}${[-20, 1].map((q) => E(q, 0, 3, 3, u('creme'))).join('')}`)}
+      ${hut('zylinder', x - 21 * t, w + 15 * t, 0.146 * t, 160)}${hut('muetze', x + 0.5 * t, w + 13 * t, 0.086 * t, 190)}
+      ${an(x + b * 0.01, f, s * 1.02, `${schatten(0, 1, 44, 8)}${R(-40, -32, 12, 32, 6, u('dunkel'))}${R(28, -21, 11, 21, 5.500, u('dunkel'))}${R(-36, -15, 70, 11, 5.500, u('braun'))}${E(-20, -19, 13, 7, u('creme'))}<path d="M-11-13c0-10 10-13 22-13s22 4 22 13v3h-44z" fill="${u('rose')}"/>${R(-11, -16, 44, 6.500, 3.250, '#fdf6ea', 'opacity=".6"')}`)}`; }
+    // Kartenzimmer: gefaltete Landkarte an der Wand, Rucksack auf dem Boden
+    case 'karte': { const w = o + h * 0.2, t = s * 1.060;
+      return `${an(x - 3 * t, w, t, `<g opacity=".25" transform="translate(0 2.500)"><path d="M-31 3Q-31-1-27 0L-11 4 11-1 27 3Q31 4 31 7V37Q31 41 27 40L11 36-11 41-27 37Q-31 36-31 33Z" fill="#58402f"/></g><path d="M-31 3Q-31-1-27 0L-11 4 11-1 27 3Q31 4 31 7V37Q31 41 27 40L11 36-11 41-27 37Q-31 36-31 33Z" fill="${u('creme')}"/><path d="M-11 4 11-1V36L-11 41Z" fill="#dcc3a8" opacity=".7"/>
+        <path d="M-31 23Q-21 15-11 20V41L-27 37Q-31 36-31 33Z" fill="#a89a63"/><path d="M11 9Q21 8 31 15V7Q31 4 27 3L11-1Z" fill="#a89a63"/>
+        <path d="M-21 26Q-10 17-3 24T12 19" fill="none" stroke="#70503b" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.100 5.500"/><path d="M15 24c-6-6-8.500-9-8.500-13a8.500 8.500 0 0 1 17 0c0 4-2.500 7-8.500 13z" fill="#83604a"/>${E(15, 11, 3.200, 3.200, '#fdf6ea')}`)}
+      ${an(x + 13 * t, f, s * 0.900, `${schatten(0, 1, 27, 6)}${R(-16, -45, 32, 10, 5, u('rose'))}${E(-16, -40, 3.600, 5, '#c99879')}${R(-24, -23, 11, 20, 5.500, u('dunkel'))}${R(13, -23, 11, 20, 5.500, u('dunkel'))}${R(-18, -37, 36, 37, 13, u('braun'))}<path d="M-18-25c0-8 6-12 18-12s18 4 18 12c0 5-7 7-18 7s-18-2-18-7z" fill="${u('dunkel')}"/>${R(-12, -14, 24, 11, 5, u('rose'))}${R(-3, -23, 6, 10, 3, u('creme'))}`)}`; }
+    // Vorratskammer: Regal mit Gläsern
+    case 'keller': { const flach = h < 100, m = Math.max(1, Math.min(flach ? 6 : 9, sorten || 1)), g = flach ? Math.min(h / 66, b * 0.76 / m / 21) : s * 0.92, a = [];
+      if (!sorten) return flach ? glasIn(x, f, h / 66 * 0.8, 0, 0) : `${brett(x, o + h * 0.5, b * 0.6)}${glasIn(x, f, g, 0, 0)}`;
+      if (flach) { for (let i = 0; i < m; i++) a.push(glasIn(x + (i - (m - 1) / 2) * Math.min(24 * g, b * 0.76 / m), f, g * 0.92, 0.45 + ((i * 7) % 5) * 0.11, i)); return a.join(''); }
+      const q = Math.ceil(m / 2), zeile = (z, by, w, auf) => { for (let i = 0; i < z; i++) a.push((auf ? an : glasIn)(x + (i - (z - 1) / 2) * Math.min(w, 34 * g), by, g, ...(auf ? [glas(0.5 + (i % 3) * 0.15, i)] : [0.5 + (i % 4) * 0.12, i]))); };
+      a.push(brett(x, o + h * 0.5, b * 0.6)); zeile(m - q, o + h * 0.5, b * 0.54 / Math.max(1, m - q), true); zeile(q, f, b * 0.72 / q, false); return a.join(''); }
+    // Wohnzimmer: Sessel, Tisch und ein kleiner Kalender an der Wand
+    default: { const g = Math.min(h / 165, b / 160), kx = x + b * 0.27, ky = o + h * 0.33;
+      const wimpel = serie >= 7 ? Array.from({ length: 7 }, (_, i) => { const t = (i + 0.5) / 7, wx = x - b * 0.25 + t * b * 0.5, wy = o + h * 0.17 + Math.sin(t * 3.14) * 10 * g; return `<path d="M${n(wx - 6 * g)} ${n(wy)}h${n(12 * g)}l-${n(4.500 * g)} ${n(11 * g)}q-${n(1.500 * g)} ${n(2.500 * g)}-${n(3 * g)} 0z" fill="${u(['creme', 'rose', 'dunkel'][i % 3])}"/>`; }).join('') : '';
+      const kalender = an(kx, ky, g * 1.06, `${R(-15, 1, 30, 34, 6.500, '#70503b', 'opacity=".28"')}${R(-15, -1, 30, 34, 6.500, u('creme'))}<path d="M-15 8V5.500a6.500 6.500 0 0 1 6.500-6.500h17A6.500 6.500 0 0 1 15 5.500V8z" fill="${u('braun')}"/>${R(-8, -4, 3.400, 8, 1.700, '#58402f')}${R(4.600, -4, 3.400, 8, 1.700, '#58402f')}${Array.from({ length: 12 }, (_, i) => E(-9 + (i % 4) * 6, 14 + ((i / 4) | 0) * 6.500, 2, 2, i === 9 ? '#96694c' : '#d2b093')).join('')}`);
+      return `${wimpel}${kalender}${E(x, f + 1, b * 0.36, h * 0.062, '#c99879')}${E(x, f + 1, b * 0.27, h * 0.044, '#ead8c3')}
       ${an(x - b * 0.27, f - 1, g * 1.15, `${schatten(0, 1, 27, 6)}${R(-22, -50, 40, 48, 18, u('rose'))}${R(-26, -27, 14, 27, 7, u('braun'))}${R(8, -27, 14, 27, 7, u('braun'))}${E(-2, -13, 14, 8, u('creme'))}`)}
       ${an(x + b * 0.29, f - 1, g * 1.1, `${schatten(0, 1, 18, 5)}${R(-3.500, -20, 7, 20, 3, u('dunkel'))}${R(-18, -24, 36, 7, 3.500, u('braun'))}`)}${an(x + b * 0.29 - 5 * g, f - 27 * g, g * 0.8, serie >= 30 ? DINGE.topf() : DINGE.tee())}${serie >= 100 ? an(x + b * 0.29 + 10 * g, f - 27 * g, g * 0.62, `<path d="M-10-26h20c0 12-3 17-10 17s-10-5-10-17z" fill="${u('goldig')}"/>${R(-2.500, -11, 5, 8, 2, u('goldig'))}${R(-8, -5, 16, 5, 2.500, u('dunkel'))}`) : ''}`; }
   }
 }
+export const garderobe = (x, y, t) => `${R(x - 62 * t, y - 3 * t, 124 * t, 8 * t, 4 * t, u('dunkel'))}${hut('zylinder', x - 42 * t, y + 13 * t, 0.17 * t, 160)}${hut('muetze', x + 2 * t, y + 13 * t, 0.13 * t, 190)}${R(x + 36 * t, y - 4 * t, 24 * t, 13 * t, 6.500 * t, u('rose'))}${R(x + 37 * t, y, 13 * t, 48 * t, 6 * t, u('rose'))}${R(x + 47 * t, y, 11 * t, 36 * t, 5.500 * t, u('braun'))}`;
 
 // ------------------------------------------------------------------ Wiese
 export const bueschel = (x, y, s, t = 0) => `<g class="gras" style="transform-origin:${n(x)}px ${n(y)}px"><g transform="translate(${n(x)} ${n(y)}) scale(${n(s)})" fill="${u(t ? 'oliv2' : 'oliv')}"><path d="M-2 1C-7-1-13-6-14-11c0-2.500 3-3 5-1.400C-5-9-2-4 1 1z"/><path d="M2 1C7-1 12-5 13.500-9.500c.4-2.500-2.500-3.200-4.600-1.700C5-8 2-4-1 1z"/><path d="M-2.500 1C-6-6-7-13-5-18c1.200-2.600 4.400-2.200 5 .5C1.500-11 2-5 2.500 1z"/></g></g>`;
@@ -116,7 +130,8 @@ export function huegel(x, y, g, anzahl, alt, seed) {
   return `${schatten(x, y + 3 * g, w * 1.35 * g, 6 * g, 0.8)}<g transform="translate(${n(x)} ${n(y)}) scale(${n(g)})">${pl.map(kuppe).join('')}${E(-w * 0.95, 4, 2.200, 1.700, '#8a6046')}${E(w, 5, 1.800, 1.400, '#8a6046')}</g>${alt ? (r() < 0.5 ? blume(x + 1, y + oben * g + 3, 0.62 * g) : bueschel(x + 1, y + oben * g + 3, 0.5 * g)) : ''}`;
 }
 export const stein = (x, y, s, w = 0) => `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(w)}) scale(${n(s)})"><path d="M-14 3c-1-9 6-13 14-13s15 5 14 13c-1 6-7 7-14 7s-13-1-14-7z" fill="${u('stein')}"/>${E(-4, -4, 5, 2.200, '#c9b09c', 'opacity=".55"')}</g>`;
-export const wurzel = (x, y, l, w, d = 1) => `<path d="M${n(x - w)} ${n(y)}C${n(x - w * 0.5)} ${n(y + l * 0.4)} ${n(x + d * l * 0.16 - w * 0.5)} ${n(y + l * 0.55)} ${n(x + d * l * 0.12)} ${n(y + l)}C${n(x + d * l * 0.24 + w * 0.3)} ${n(y + l * 0.6)} ${n(x + w * 0.9)} ${n(y + l * 0.4)} ${n(x + w)} ${n(y)}Z" fill="#a67c5e"/>`;
+export const moehre = (x, y, s) => `<g transform="translate(${n(x)} ${n(y)}) scale(${n(s)})"><path d="M-8-10c0-7 16-7 16 0 0 11-4 27-8 27s-8-16-8-27z" fill="url(#moehre)"/><path d="M-4-3h6M-1 4h5" stroke="#c27a4f" stroke-width="1.600" stroke-linecap="round"/></g>`;
+export const ruebe = (x, y, s) => `<g transform="translate(${n(x)} ${n(y)}) scale(${n(s)})"><path d="M0-15c2 5 11 7 11 15 0 7-5 10-11 10S-11 7-11 0c0-8 9-10 11-15z" fill="url(#creme)"/><path d="M-3-8c-4 4-5 11-2 16" stroke="#d2b496" stroke-width="1.700" fill="none" stroke-linecap="round"/></g>`;
 
 // ------------------------------------------------------------------ Symbole: gefüllte, runde Formen in zwei Tönen (h = heller Teil)
 const sym = (i) => `<svg class="sym" viewBox="0 0 24 24" aria-hidden="true">${i}</svg>`;
@@ -130,6 +145,11 @@ export const SYMBOL = {
   minus: sym('<rect x="3.500" y="9.800" width="17" height="4.400" rx="2.200"/>'),
   suche: sym('<path fill-rule="evenodd" d="M10.500 2.800a7.700 7.700 0 1 0 0 15.400 7.700 7.700 0 0 0 0-15.400zm0 3.600a4.100 4.100 0 1 1 0 8.200 4.100 4.100 0 0 1 0-8.200z"/><rect x="14.300" y="16.300" width="8.200" height="4" rx="2" transform="rotate(45 16 17)"/>'),
   filter: sym('<rect class="h" x="2.500" y="5.400" width="19" height="3.200" rx="1.600"/><rect class="h" x="2.500" y="15.400" width="19" height="3.200" rx="1.600"/><circle cx="8.500" cy="7" r="3.600"/><circle cx="15.500" cy="17" r="3.600"/>'),
+  zu: sym('<rect x="2.500" y="9.900" width="19" height="4.200" rx="2.100" transform="rotate(45 12 12)"/><rect x="2.500" y="9.900" width="19" height="4.200" rx="2.100" transform="rotate(-45 12 12)"/>'),
+  statistik: sym('<rect class="h" x="2.500" y="11" width="5.200" height="10.500" rx="2.600"/><rect x="9.400" y="3" width="5.200" height="18.500" rx="2.600"/><rect class="h" x="16.300" y="7.500" width="5.200" height="14" rx="2.600"/>'),
+  unten: sym('<path d="M4.400 8.800a2.200 2.200 0 0 1 3.100 0l4.500 4.500 4.500-4.500a2.200 2.200 0 0 1 3.100 3.100l-6 6a2.200 2.200 0 0 1-3.200 0l-6-6a2.200 2.200 0 0 1 0-3.100z"/>'),
+  ziel: sym('<path fill-rule="evenodd" d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm0 3.400a4.600 4.600 0 1 1 0 9.200 4.600 4.600 0 0 1 0-9.200z"/><rect x="10.500" y="1" width="3" height="5" rx="1.500"/><rect x="10.500" y="18" width="3" height="5" rx="1.500"/><rect x="1" y="10.500" width="5" height="3" rx="1.500"/><rect x="18" y="10.500" width="5" height="3" rx="1.500"/>'),
+  zielAn: sym('<path fill-rule="evenodd" d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm0 2.800a5.200 5.200 0 1 1 0 10.400 5.200 5.200 0 0 1 0-10.400z"/><circle cx="12" cy="12" r="3.400"/><rect x="10.500" y="1" width="3" height="5" rx="1.500"/><rect x="10.500" y="18" width="3" height="5" rx="1.500"/><rect x="1" y="10.500" width="5" height="3" rx="1.500"/><rect x="18" y="10.500" width="5" height="3" rx="1.500"/>'),
   links: sym('<path d="M15.200 4.400a2.200 2.200 0 0 1 0 3.100L10.700 12l4.500 4.500a2.200 2.200 0 0 1-3.100 3.100l-6-6a2.200 2.200 0 0 1 0-3.200l6-6a2.200 2.200 0 0 1 3.100 0z"/>'),
   rechts: sym('<path d="M8.800 4.400a2.200 2.200 0 0 0 0 3.100l4.500 4.500-4.500 4.500a2.200 2.200 0 0 0 3.100 3.100l6-6a2.200 2.200 0 0 0 0-3.200l-6-6a2.200 2.200 0 0 0-3.100 0z"/>'),
 };
