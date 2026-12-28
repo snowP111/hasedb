@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a1310">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>HaseBau – Entwurf</title>
+<link rel="icon" href="icons/entwurf-icon.svg">
+<!-- Entwurf mit erfundenen Daten. Kein Teil der App, keine Datenbank. Ansichten: ?a=alltag|serie|leer|offen|sorten|snoop|icon -->
+<style>
+@font-face { font-family: "Bricolage Grotesque"; src: url(schriften/bricolage-grotesque.woff2) format("woff2"); font-weight: 200 800; }
+@font-face { font-family: Figtree; src: url(schriften/figtree.woff2) format("woff2"); font-weight: 300 900; }
+:root {
+  --grund: #1a1310; --erde: #241a15; --erde-2: #33261e; --akzent: #a9cde0; --auf-akzent: #1a1310; --text: #f1e8dc; --text-2: #bfae9f; --rand: rgb(241 232 220 / .1); --linie: #3a2c24;
+  --schatten: 0 1px 0 rgb(255 240 220 / .07) inset, 0 10px 30px rgb(8 5 3 / .5), 0 2px 6px rgb(8 5 3 / .35);
+  --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --seite: 16px;
+  --raus: cubic-bezier(.23, 1, .32, 1); --hoch: 100dvh; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+/* Volle Höhe: In der Homescreen-App misst WebKit 100 % und position:fixed ohne die Statusleiste. Darum trägt .app die Höhe selbst (--hoch, siehe Skript). */
+html, body { margin: 0; height: var(--hoch); overflow: hidden; background: var(--grund); color: var(--text); font: 400 16px/1.45 Figtree, system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+button, input { font: inherit; color: inherit; border: 0; background: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+button { cursor: pointer; padding: 0; } [hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; } ::selection { background: var(--akzent); color: var(--auf-akzent); }
+.app { position: absolute; inset: 0 0 auto; height: var(--hoch); overflow: hidden; isolation: isolate; }
+.app > section { position: absolute; inset: 0; }
+svg.i { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+/* Welt */
+#welt { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; opacity: 0; transition: opacity 420ms var(--raus); }
+#welt.da { opacity: 1; }
+#buehne { position: absolute; inset: 0; touch-action: none; } #buehne .tag { touch-action: none; }
+.tag { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 22px; }
+.fahne { position: absolute; z-index: 2; left: 0; top: 0; padding: 7px 13px; border-radius: 16px; background: var(--text); color: var(--grund); font-weight: 600; font-size: 15px; line-height: 1.25; white-space: nowrap; pointer-events: none; box-shadow: 0 6px 18px rgb(8 5 3 / .45); opacity: 0; visibility: hidden; transform-origin: 50% 100%; transform: translate(var(--x), var(--y)) translate(-50%, calc(-100% - 10px)) scale(.95); transition: opacity 140ms var(--raus), transform 140ms var(--raus), visibility 140ms; }
+.fahne.auf { opacity: 1; visibility: visible; transform: translate(var(--x), var(--y)) translate(-50%, calc(-100% - 10px)); }
+.fahne::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 12px; height: 12px; margin-left: calc(var(--spitze, 0px) - 6px); border-radius: 0 0 3px; background: inherit; transform: rotate(45deg); }
+
+/* Kapsel */
+.kapsel { position: absolute; z-index: 3; top: calc(var(--safe-t) + 6px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; height: 52px; padding: 0 4px 0 20px; border-radius: 26px; background: #211813; border: 1px solid var(--rand); box-shadow: var(--schatten); white-space: nowrap; font-weight: 500; }
+.kapsel b { font: 700 25px/1 "Bricolage Grotesque", Figtree, sans-serif; letter-spacing: -.02em; margin-right: 7px; }
+.kapsel.laeuft b { color: var(--akzent); }
+.zaehler { display: flex; align-items: center; margin-left: 14px; padding-left: 4px; box-shadow: -1px 0 0 var(--linie); }
+.zaehler button { min-width: 46px; height: 44px; border-radius: 22px; font-weight: 600; font-size: 17px; transition: transform 140ms var(--raus), background 140ms ease; }
+.zaehler button:active { transform: scale(.94); background: var(--erde-2); } .zaehler button:disabled { color: #7c6b5e; cursor: default; transform: none; background: none; }
+.zaehler output { min-width: 26px; text-align: center; font: 700 21px/1 "Bricolage Grotesque", Figtree, sans-serif; transition: transform 160ms var(--raus), opacity 160ms var(--raus); }
+@starting-style { .zaehler output i { opacity: 0; transform: translateY(8px); } }
+.zaehler output i { display: inline-block; font-style: normal; transition: opacity 180ms var(--raus), transform 180ms var(--raus); }
+
+/* Tab-Leiste */
+.reiter { position: absolute; z-index: 5; left: 50%; bottom: max(12px, calc(var(--safe-b) - 12px)); transform: translateX(-50%); width: min(calc(100% - 28px), 420px); height: 64px; padding: 5px; display: flex; border-radius: 32px; background: #211813; border: 1px solid var(--rand); box-shadow: var(--schatten); }
+.reiter button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 27px; color: var(--text-2); font-size: 12px; font-weight: 500; line-height: 1.2; transition: transform 140ms var(--raus), color 140ms ease, background 140ms ease; }
+.reiter button:active { transform: scale(.95); } .reiter .aktiv { color: var(--akzent); background: var(--erde-2); }
+
+/* Sorten */
+#sorten { overflow-y: auto; overscroll-behavior: contain; background: var(--grund); padding-bottom: calc(max(12px, var(--safe-b) - 12px) + 64px + 20px); }
+.kopf { position: relative; height: calc(var(--safe-t) + 176px); background: var(--grund); } .kopf img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; display: block; }
+#boden { position: absolute; z-index: 4; inset: auto 0 0; height: calc(max(12px, var(--safe-b) - 12px) + 92px); background: linear-gradient(transparent, var(--erde) 42%); pointer-events: none; }
+.rund { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 24px; background: var(--erde-2); transition: transform 140ms var(--raus); } .rund:active { transform: scale(.94); }
+.plus { position: absolute; z-index: 2; right: var(--seite); top: calc(var(--safe-t) + 6px); background: var(--akzent); color: var(--auf-akzent); box-shadow: 0 4px 14px rgb(8 5 3 / .45); } .plus svg { stroke-width: 2.3; }
+.platte { position: relative; margin-top: -26px; border-radius: 26px 26px 0 0; background: var(--erde); min-height: 100%; box-shadow: 0 1px 0 rgb(255 226 190 / .16) inset, 0 -12px 24px rgb(8 5 3 / .4); padding: 14px var(--seite) 0; }
+.suche { display: flex; gap: 10px; position: sticky; top: calc(var(--safe-t) + 8px); z-index: 1; } .suche label { flex: 1; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-radius: 24px; background: #372a22; color: var(--text-2); } .suche input { flex: 1; min-width: 0; outline: 0; font-size: 17px; color: var(--text); } .suche input::placeholder { color: var(--text-2); opacity: 1; } .suche label:focus-within { box-shadow: 0 0 0 2px var(--text); }
+.suche .i { width: 20px; height: 20px; }
+.liste { list-style: none; margin: 8px 0 0; padding: 0; } .liste button { width: 100%; min-height: 66px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 14px; text-align: left; border-bottom: 1px solid var(--linie); }
+.liste button:active { background: var(--erde-2); box-shadow: 0 0 0 8px var(--erde-2); border-radius: 6px; } .liste li:last-child button { border: 0; }
+.liste b { display: block; font-weight: 600; font-size: 17px; line-height: 1.3; } .liste small { font-size: 14px; color: var(--text-2); } .liste .w { font-size: 17px; font-weight: 500; text-align: right; } .liste .w small { display: block; height: 20px; }
+
+/* Blätter nur für den Entwurf */
+.blatt { background: radial-gradient(120% 60% at 50% 30%, #4a362a, #1f1612 80%); } .blatt canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .blatt span { position: absolute; transform: translateX(-50%); font-weight: 500; font-size: 15px; color: var(--text); white-space: nowrap; }
+.ikon-blatt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 44px; background: #2a201a; } .ikon-blatt img { display: block; border-radius: 22.4%; } .ikon-reihe { display: flex; align-items: flex-end; gap: 26px; } .ikon-hell { background: #e9e3da; padding: 22px 30px; border-radius: 28px; }
+.verz { padding: calc(var(--safe-t) + 40px) 24px; overflow: auto; } .verz a { display: block; padding: 14px 0; color: var(--text); font-size: 18px; border-bottom: 1px solid var(--linie); text-decoration: none; }
+
+/* Nur für Bilder: Statusleiste und Home-Balken des iPhone 13 */
+.geraet { --safe-t: 47px; --safe-b: 34px; } .geraet .app::before { content: "9:41"; position: absolute; z-index: 9; left: 34px; top: 14px; font: 600 16px/1.2 -apple-system, Figtree, sans-serif; } .geraet .app::after { content: ""; position: absolute; z-index: 9; left: 50%; bottom: 8px; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: rgb(255 255 255 / .75); }
+
+@media (min-width: 900px) {
+  .reiter { bottom: auto; top: 20px; height: 56px; width: 520px; border-radius: 28px; } .reiter button { flex-direction: row; gap: 8px; font-size: 15px; border-radius: 23px; } .reiter svg.i { width: 19px; height: 19px; }
+  #boden { display: none; }
+  .kapsel { left: 24px; top: 20px; height: 56px; border-radius: 28px; transform: none; }
+}
+@media (hover: hover) and (pointer: fine) { .zaehler button:not(:disabled):hover, .reiter button:not(.aktiv):hover { background: var(--erde-2); } }
+@media (prefers-reduced-motion: reduce) { .fahne, .zaehler output i, #welt, button { transition-property: opacity, visibility !important; } .fahne { transform: translate(var(--x), var(--y)) translate(-50%, calc(-100% - 10px)); } }
+</style>
+</head>
+<body>
+<div class="app">
+  <section id="start" hidden>
+    <div id="buehne"><canvas id="welt" role="img" aria-label="Snoops Bau und Wiese, die letzten 14 Tage"></canvas>
+    <div id="tage" role="group" aria-label="Die letzten 14 Tage"></div></div>
+    <div class="fahne" id="fahne" role="status"></div>
+    <div class="kapsel" id="kapsel"><b id="serie"></b><span id="serie-t"></span>
+      <div class="zaehler" role="group" aria-label="Heute geraucht"><button id="minus" aria-label="Eins weniger">−1</button><output id="heute"></output><button id="plus" aria-label="Einmal geraucht">+1</button></div></div>
+  </section>
+  <section id="sorten" hidden>
+    <div class="kopf"><img src="welt/vorrat.webp" alt="" width="1170" height="670"><button class="rund plus" aria-label="Neue Sorte"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></div>
+    <div class="platte"><div class="suche"><label><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><path d="m21 21-4.6-4.6"/></svg><input type="search" placeholder="Suchen" aria-label="Sorte suchen"></label><button class="rund" aria-label="Filter und Sortierung" data-i="sliders-horizontal"></button></div><ul class="liste" id="liste"></ul></div>
+  </section>
+  <section id="snoop" class="blatt" hidden><canvas id="snoop-c"></canvas></section>
+  <section id="icon" class="ikon-blatt" hidden></section>
+  <section id="verz" class="verz" hidden></section>
+  <div id="boden" hidden></div>
+  <nav class="reiter" id="reiter" aria-label="Ansichten" hidden></nav>
+</div>
+<script src="vendor/lucide/lucide-auswahl.js"></script>
+<script src="logik.js"></script>
+<script type="module">
+const $ = (s) => document.querySelector(s), q = new URLSearchParams(location.search), a = q.get('a') || 'verz', L = window.Logik;
+if (q.has('geraet')) document.documentElement.classList.add('geraet');
+// Homescreen-App am iPhone: Bildschirmhöhe direkt nehmen, WebKit meldet sie dort um die Statusleiste zu klein
+if (navigator.standalone) { const setz = () => { const s = innerWidth < innerHeight ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); document.documentElement.style.setProperty('--hoch', s + 'px'); }; setz(); addEventListener('resize', setz); }
+
+const REITER = [['start', 'house', 'Start'], ['sorten', 'leaf', 'Sorten'], ['smoke', 'cigarette', 'Smoke'], ['karte', 'map', 'Karte'], ['profil', '', 'Profil']];
+const person = '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.2"/><path d="M4.5 20.5c.9-3.9 3.9-5.9 7.5-5.9s6.600 2 7.500 5.900"/></svg>';
+const bild = (n) => (n ? `<i data-lucide="${n}" class="i"></i>` : person);
+const FAELLE = { // von vor 13 Tagen bis heute
+  alltag: [0, 2, 1, 3, 2, 4, 1, 2, 3, 1, 2, 5, 2, 3], serie: Array(140).fill(0), leer: [], offen: [1, 2, 0, 0, 1, null, 3, 0, 0, 0, 0, 0, 0, null],
+};
+const heute = L.heute(), tage = {}; const f = FAELLE[a] || FAELLE.alltag; f.forEach((n, i) => { if (n !== null) tage[L.iso(L.plusTage(heute, i - f.length + 1))] = n; });
+const letzte = (r) => { let l = 0; return r.letzteTage(400).map((t) => { l = t.anzahl === 0 ? l + 1 : 0; return { ...t, lauf: l }; }).slice(-14); };
+const zeige = (id) => { document.querySelectorAll('.app > section').forEach((s) => { s.hidden = s.id !== id; }); $('#reiter').hidden = !['start', 'sorten'].includes(id); $('#boden').hidden = id !== 'sorten'; $('#reiter').innerHTML = REITER.map(([k, i, t]) => `<button data-k="${k}" class="${k === id ? 'aktiv' : ''}" ${k === id ? 'aria-current="page"' : ''}>${bild(i)}<span>${t}</span></button>`).join(''); window.lucide?.createIcons({ attrs: { class: 'i', 'aria-hidden': 'true' } }); };
+const fertig = () => { window.fertig = true; };
+
+if (FAELLE[a]) {
+  zeige('start');
+  const kapsel = () => { const r = L.rauch(tage, heute), h = r.heute; $('#serie').textContent = r.serie; $('#serie-t').textContent = `${r.serie === 1 ? 'Tag' : 'Tage'} rauchfrei`; $('#kapsel').classList.toggle('laeuft', r.serie > 0); $('#heute').innerHTML = `<i>${h === undefined ? '–' : h}</i>`; $('#heute').setAttribute('aria-label', h === undefined ? 'noch offen' : h + '×'); $('#minus').disabled = !(h > 0); return letzte(r); };
+  let t14 = kapsel();                                   // Zahlen zuerst, die Welt danach
+  const t0 = performance.now(); const { Welt } = await import('./welt/welt.js'); const w = new Welt($('#welt')); w.dpr = +q.get('dpr') || 2; window.w = w;
+  const WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'], MO = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'];
+  const text = (t) => `${WT[t.datum.getDay()]}, ${t.datum.getDate()}. ${MO[t.datum.getMonth()]} · ${t.anzahl === null ? 'kein Eintrag' : t.anzahl === 0 ? 'rauchfrei' : t.anzahl + '×'}`;
+  let auf = -1; const setze = () => { [...$('#tage').children].forEach((b, i) => { const p = w.punkt(w.p.orte[i]); b.style.left = p.x + 'px'; b.style.top = p.y + 'px'; }); if (auf >= 0) { const o = w.p.orte[auf], p = w.punkt(o), halb = $('#fahne').offsetWidth / 2, x = Math.min(innerWidth - halb - 12, Math.max(halb + 12, p.x)); $('#fahne').style.setProperty('--x', x + 'px'); $('#fahne').style.setProperty('--spitze', Math.max(-halb + 24, Math.min(halb - 24, p.x - x)) + 'px'); $('#fahne').style.setProperty('--y', p.y - (o.art === 'frei' ? 18 : 16) + 'px'); } };
+  const fahne = (i) => { auf = i === auf ? -1 : i; if (auf >= 0) { $('#fahne').textContent = text(t14[auf]); setze(); } $('#fahne').classList.toggle('auf', auf >= 0); };
+  const baue = () => { w.zeige(t14, q.get('z') || 'zylinder'); $('#tage').innerHTML = t14.map((t) => `<button class="tag" aria-label="${text(t)}"></button>`).join(''); [...$('#tage').children].forEach((b, i) => b.addEventListener('click', () => fahne(i))); setze(); };
+  baue(); $('#welt').classList.add('da'); w.beiBlick = setze; w.ziehen($('#buehne')); if (!q.has('geraet')) w.leben(); $('#welt').addEventListener('click', () => { if (auf >= 0) fahne(auf); });
+  let wart; const aendern = (d) => { const k = L.iso(heute), n = (tage[k] || 0) + d; if (n < 0) return; tage[k] = n; t14 = kapsel(); clearTimeout(wart); wart = setTimeout(() => { baue(); w.hopp(); }, 260); };
+  $('#plus').onclick = () => aendern(1); $('#minus').onclick = () => aendern(-1); addEventListener('resize', () => { if ((innerWidth > innerHeight) !== w.breit) baue(); else w.groesse(); setze(); });
+  if (q.has('tag')) fahne(+q.get('tag')); window.messung = { start: Math.round(performance.now() - t0), hang: Math.round(w.hang.ms), dreiecke: w.r.info.render.triangles, aufrufe: w.r.info.render.calls }; fertig();
+} else if (a === 'sorten') {
+  zeige('sorten');
+  const S = [['Amnesia Haze', 19.35, 'Limonen, Myrcen', ''], ['Blue Dream', 27.45, 'Myrcen, Pinen', ''], ['Gelato 41', 20.7, 'Caryophyllen, Limonen', 'K'], ['Lava Cake', 18, 'Limonen, Linalool · bestrahlt', 'A K'], ['Northern Lights', 24.75, 'Myrcen, Caryophyllen', ''], ['OG Kush', 26.1, 'Myrcen, Limonen · bestrahlt', ''], ['Wedding Cake', 22.05, 'Limonen, Humulen · bestrahlt', 'A'], ['White Widow', 23.4, 'Pinen, Myrcen', ''], ['Zkittlez', 28.8, 'Linalool, Humulen', 'K']];
+  $('#liste').innerHTML = S.map(([n, t, p, r]) => `<li><button><span><b>${n}</b><small>${p}</small></span><span class="w">${t.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} %<small>${r ? r.split(' ').length + (r.length > 1 ? ' Reviews' : ' Review') : ''}</small></span></button></li>`).join('');
+  $('[data-i]').innerHTML = bild('sliders-horizontal'); window.lucide?.createIcons({ attrs: { class: 'i', 'aria-hidden': 'true' } }); fertig();
+} else if (a === 'snoop') {
+  zeige('snoop'); const { Welt } = await import('./welt/welt.js'), c = $('#snoop-c'), w = new Welt(c); w.dpr = +q.get('dpr') || 2;
+  const l = [{ h: 'offen', n: 'offen', x: 105, y: 212, s: 0.94, dreh: 0.12 }, { h: 'frei', n: 'rauchfrei', x: 285, y: 212, s: 0.94, dreh: -0.12 }, { h: 'geraucht', n: 'geraucht', x: 105, y: 414, s: 0.94, dreh: 0.2 }, { h: 'feiert', n: 'feiert', x: 285, y: 414, s: 0.86, dreh: -0.1 }, { h: 'schlaf', n: 'schläft', x: 195, y: 532, s: 0.94, dreh: -0.45 },
+    ...['zylinder', 'muetze', 'krone', 'brille', 'schal', 'fliege'].map((z, i) => ({ h: ['frei', 'offen', 'frei', 'offen', 'geraucht', 'offen'][i], z, x: 75 + (i % 3) * 120, y: i < 3 ? 686 : 800, s: 0.62, dreh: 0.15 - (i % 3) * 0.15 }))];
+  w.blatt(l); l.filter((e) => e.n).forEach((e) => { const s = document.createElement('span'); s.textContent = e.n; s.style.left = e.x + 'px'; s.style.top = e.y + 27 + 'px'; $('#snoop').append(s); }); fertig();
+} else if (a === 'vorrat') { // erzeugt welt/vorrat.webp
+  zeige('start'); $('#kapsel').remove(); $('#reiter').hidden = true; const { Welt } = await import('./welt/welt.js'), w = new Welt($('#welt')); $('#welt').style.transition = 'none'; $('#welt').classList.add('da'); w.dpr = +q.get('dpr') || 3; w.vorrat(9, 'zylinder'); window.webp = $('#welt').toDataURL('image/webp', 0.86); fertig();
+} else if (a === 'icon') {
+  zeige('icon'); const i = (g) => `<img src="icons/entwurf-icon.svg" width="${g}" height="${g}" alt="Icon in ${g} Pixel">`; $('#icon').innerHTML = i(290) + `<div class="ikon-reihe">${i(120)}${i(60)}${i(40)}</div><div class="ikon-reihe ikon-hell">${i(60)}${i(40)}</div>`; setTimeout(fertig, 200);
+} else { zeige('verz'); $('#verz').innerHTML = [['alltag', 'Echter Alltag: 13 Rauchtage, heute 3×'], ['serie', '140 Tage rauchfrei'], ['leer', 'Ganz leer'], ['offen', 'Heute noch offen'], ['snoop', 'Snoop'], ['icon', 'Icon'], ['sorten', 'Sorten']].map(([k, t]) => `<a href="?a=${k}">${t}</a>`).join(''); fertig(); }
+$('#reiter').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b?.dataset.k === 'sorten') location.search = '?a=sorten'; else if (b?.dataset.k === 'start') location.search = '?a=alltag'; });
+</script>
+</body>
+</html>
