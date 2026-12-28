@@ -3,146 +3,111 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1a1310">
+<meta name="theme-color" content="#33231b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Hasenbau">
-<title>Hasenbau</title>
-<link rel="manifest" href="manifest.webmanifest?v=3">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=3">
-<link rel="icon" type="image/png" href="icons/icon-192.png?v=3">
+<meta name="apple-mobile-web-app-title" content="HaseBau">
+<title>HaseBau</title>
+<link rel="manifest" href="manifest.webmanifest?v=4">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=4">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=4">
 <link rel="preload" href="schriften/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="schriften/figtree.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
 <!-- Web Awesome (Dialog, Drawer, Schalter, Auswahl): nur Theme + Loader, lokal in vendor/ -->
 <link rel="stylesheet" href="vendor/webawesome/styles/themes/default.css">
 <script type="module" src="vendor/webawesome/webawesome.loader.js" data-webawesome="vendor/webawesome/"></script>
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
+<!-- Homescreen-App am iPhone: WebKit meldet die Höhe dort um die Statusleiste zu klein, darunter blieb ein leerer Streifen.
+     Darum die Bildschirmhöhe direkt nehmen (--hoch), noch vor dem ersten Bild. -->
+<script>if (navigator.standalone) { const setz = () => { const q = innerWidth > innerHeight, s = q ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); document.documentElement.style.setProperty('--hoch', s + 'px'); }; setz(); addEventListener('resize', setz); }</script>
 </head>
 <body>
 
-<!-- ============================== Ladebildschirm: Snoop kommt aus dem Bau, darunter gräbt sich der Gang voran -->
-<div class="lade" id="lade" role="status" aria-label="Hasenbau lädt">
-  <div class="marke">Hasenbau</div>
-  <div class="lade-mitte">
-    <div class="lade-bau"><div class="lade-snoop">
-<svg class="snoop" viewBox="0 0 200 200" aria-hidden="true">
-  <g class="sn-ganz">
-    <g class="sn-ohr sn-ohr-hinten"><rect class="sn-fell-2" x="104" y="6" width="16" height="64"/></g>
-    <rect class="sn-fell" x="20" y="150" width="14" height="14"/>
-    <polygon class="sn-fell sn-koerper" points="30,200 30,140 62,108 122,108 122,200"/>
-    <rect class="sn-fell" x="130" y="182" width="30" height="18"/>
-    <g class="sn-kopf">
-      <polygon class="sn-fell" points="100,60 156,60 178,82 178,112 100,112"/>
-      <g class="sn-auge"><rect class="sn-schwarz" x="140" y="74" width="10" height="13"/><rect class="sn-fell" x="141" y="75" width="4" height="4"/></g>
-      <rect class="sn-nase" x="172" y="84" width="10" height="9"/>
-      <g class="sn-ohr sn-ohr-vorn"><rect class="sn-fell" x="120" y="0" width="18" height="68"/><rect class="sn-innen" x="126" y="10" width="6" height="50"/></g>
-    </g>
-  </g>
-</svg>
-    </div></div>
-  </div>
-  <div class="lade-erde"><div class="lade-gang"><i></i></div></div>
+<!-- ============================== Ladebildschirm: Snoop aus dem Icon, sofort da -->
+<div class="lade" id="lade" role="status" aria-label="HaseBau lädt">
+  <div class="lade-snoop"><svg viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="lade-fell" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="500"><stop offset="0" stop-color="#fdf6ea"/><stop offset="1" stop-color="#ead8c3"/></linearGradient></defs><g fill="url(#lade-fell)"><path d="M176 268C128 214 98 128 118 70c12-34 52-38 74-4 30 46 46 120 44 184z"/><path d="M336 268c48-54 78-140 58-198-12-34-52-38-74-4-30 46-46 120-44 184z"/></g><g fill="#dbb199"><path d="M184 236c-28-40-48-100-39-143 5-19 20-19 30-1 21 37 34 92 34 140z"/><path d="M328 236c28-40 48-100 39-143-5-19-20-19-30-1-21 37-34 92-34 140z"/></g><path fill="url(#lade-fell)" d="M256 204C340 204 392 250 408 316C414 340 436 362 436 396C436 452 350 478 256 478C162 478 76 452 76 396C76 362 98 340 104 316C120 250 172 204 256 204Z"/><g fill="#1a100c"><ellipse cx="184" cy="338" rx="26" ry="31"/><ellipse cx="328" cy="338" rx="26" ry="31"/></g><g fill="#fff"><circle cx="193" cy="326" r="9"/><circle cx="337" cy="326" r="9"/></g><ellipse cx="256" cy="382" rx="32" ry="24" fill="#e5483a"/></svg></div>
+  <div class="lade-weg"><i></i></div>
 </div>
 
 <!-- ============================== Anmeldung -->
 <div class="login" id="login" hidden>
-  <div class="himmel"><h1>Hasenbau</h1><div class="login-snoop" id="login-snoop" aria-hidden="true"></div></div>
-  <div class="erde">
-    <form class="login-feld" id="login-form">
-      <label class="beschr" for="login-mail">E-Mail</label>
-      <input class="eingabe" id="login-mail" type="email" autocomplete="username" required>
-      <label class="beschr" for="login-pw">Passwort</label>
-      <input class="eingabe" id="login-pw" type="password" autocomplete="current-password" required>
-      <p class="fehler" id="login-fehler" role="alert"></p>
-      <button class="knopf voll" type="submit">Anmelden</button>
-    </form>
-  </div>
+  <div class="kopf"><h1>HaseBau</h1><div class="kopf-bild" id="login-bild"></div><div class="kopf-snoop" id="login-snoop" aria-hidden="true"></div></div>
+  <form class="platte" id="login-form">
+    <label class="beschr" for="login-mail">E-Mail</label>
+    <input class="eingabe" id="login-mail" type="email" autocomplete="username" required>
+    <label class="beschr" for="login-pw">Passwort</label>
+    <input class="eingabe" id="login-pw" type="password" autocomplete="current-password" required>
+    <p class="fehler" id="login-fehler" role="alert"></p>
+    <button class="knopf voll" type="submit">Anmelden</button>
+  </form>
 </div>
 
 <!-- ============================== App -->
 <div id="app" hidden>
-<!-- Navigation: Schacht links am Mac, schwebende Leiste unten am iPhone -->
-<header class="schacht">
-  <div class="marke">Hasenbau</div>
-  <nav class="reiter" id="reiter" aria-label="Ansichten">
-    <button data-ansicht="start" class="aktiv"><i data-lucide="house"></i><span>Start</span></button>
-    <button data-ansicht="sorten"><i data-lucide="leaf"></i><span>Sorten</span></button>
-    <button data-ansicht="smoke"><i data-lucide="cigarette"></i><span>Smoke</span></button>
-    <button data-ansicht="karte"><i data-lucide="map"></i><span>Karte</span></button>
-    <button data-ansicht="einstellungen"><b class="kuerzel" id="profil-kuerzel"></b><span>Profil</span></button>
-  </nav>
-</header>
-
 <main>
-  <!-- Übersicht -->
-  <section class="ansicht" id="ansicht-start">
-    <!-- Smoke: Headline über der Grasnarbe, darunter der Schnitt durch die letzten 14 Tage -->
-    <div id="start-smoke"></div>
-    <!-- Sorten und Statistik als Kammern darunter -->
-    <div class="erde kammern zwei" id="start-sorten"></div>
+  <!-- Start: Snoops Bau füllt den Bildschirm -->
+  <section class="ansicht" id="ansicht-start" tabindex="-1" aria-label="Start">
+    <div class="buehne" id="buehne"><div id="welt" role="img" aria-label="Snoops Bau und Wiese"></div><div id="tasten"></div></div>
+    <div class="fahne" id="fahne" role="status"></div>
+    <button class="sagt" id="start-frei" hidden>Heute rauchfrei</button>
+    <div class="kapsel" id="kapsel"><span class="serie"><b id="serie"></b><span id="serie-t"></span></span>
+      <div class="zaehler" role="group" aria-label="Heute geraucht"><button data-smoke="minus" aria-label="Eins weniger">−1</button><output id="start-heute"></output><button data-smoke="plus" aria-label="Einmal geraucht">+1</button></div></div>
+    <div class="kapsel" id="getrennt" hidden><span id="getrennt-t">Keine Verbindung</span><button class="knopf voll" id="erneut">Erneut versuchen</button></div>
   </section>
 
   <!-- Sorten -->
-  <section class="ansicht" id="ansicht-sorten" hidden>
-    <div class="himmel"><h1>Sorten</h1><button class="knopf voll haupt" id="sorte-neu">Neue Sorte</button></div>
-    <div class="erde">
-    <div class="leiste">
-      <input class="eingabe" id="such-name" type="search" placeholder="Name suchen …" autocomplete="off">
-      <button class="knopf mit-ikon" id="filter-auf"><i data-lucide="sliders-horizontal"></i><span>Filter</span></button>
-    </div>
-    <div class="treffer leise" id="treffer"></div>
-    <div class="kammer"><table class="tabelle" id="tabelle">
-      <thead><tr>
-        <th data-sort="name">Name</th><th data-sort="thc" class="zahl">THC</th><th class="nur-breit">Terpene</th>
-        <th data-sort="bestrahlt">Bestrahlt</th><th>Reviews</th>
-      </tr></thead>
-      <tbody></tbody>
-    </table></div>
+  <section class="ansicht werk" id="ansicht-sorten" tabindex="-1" aria-label="Sorten" hidden>
+    <div class="kopf"><div class="kopf-bild" id="sorten-bild"></div>
+      <div class="kopf-knoepfe"><button class="rund" data-geh="statistik" aria-label="Statistik" data-s="statistik"></button><button class="rund akzent" id="sorte-neu" aria-label="Neue Sorte" data-s="plus"></button></div></div>
+    <div class="platte">
+      <div class="suche"><label><span data-s="suche"></span><input id="such-name" type="search" placeholder="Suchen" aria-label="Sorte suchen" autocomplete="off"></label>
+        <button class="rund" id="filter-auf" aria-label="Filter und Sortierung" data-s="filter"></button></div>
+      <p class="treffer" id="treffer" role="status"></p>
+      <ul class="sorten" id="sorten-liste"></ul>
     </div>
   </section>
 
   <!-- Statistik -->
-  <section class="ansicht" id="ansicht-statistik" hidden>
-    <div class="himmel"><button class="zurueck" data-geh="start" aria-label="Zurück zum Start"><i data-lucide="arrow-left"></i></button><h1>Statistik</h1></div>
-    <div class="erde kammern">
-    <div class="kammer kennzahlen" id="stat-kennzahlen"></div>
-    <div class="raster zwei">
-      <div class="kammer"><div class="box-kopf"><span>THC-Verteilung (%)</span></div><div id="stat-verteilung"></div></div>
-      <div class="kammer"><div class="box-kopf"><span>Häufigste Terpene</span></div><div id="stat-terpene"></div></div>
-      <div class="kammer"><div class="box-kopf"><span>Bestrahlung</span></div><div id="stat-bestrahlung"></div></div>
-      <div class="kammer"><div class="box-kopf"><span>Top 5 nach THC</span></div><div id="stat-top"></div></div>
-    </div>
+  <section class="ansicht werk" id="ansicht-statistik" tabindex="-1" aria-label="Statistik" hidden>
+    <div class="kopf"><div class="kopf-bild" id="statistik-bild"></div><button class="rund zurueck" data-geh="sorten" aria-label="Zurück zu Sorten" data-s="links"></button></div>
+    <div class="platte">
+      <div class="zahlen" id="stat-kennzahlen"></div>
+      <div class="raster">
+        <div class="kammer"><h2>THC-Verteilung (%)</h2><div id="stat-verteilung"></div></div>
+        <div class="kammer"><h2>Häufigste Terpene</h2><div id="stat-terpene"></div></div>
+        <div class="kammer"><h2>Bestrahlung</h2><div id="stat-bestrahlung"></div></div>
+        <div class="kammer"><h2>Top 5 nach THC</h2><div id="stat-top"></div></div>
+      </div>
     </div>
   </section>
 
   <!-- Smoke-Counter -->
-  <section class="ansicht" id="ansicht-smoke" hidden>
-    <div class="himmel"><h1>Smoke</h1><button class="knopf voll haupt" id="smoke-heute">Heute rauchfrei</button></div>
-    <div class="erde kammern">
-    <div class="kammer kennzahlen" id="smoke-kennzahlen"></div>
-    <div class="raster kalender-raster">
-      <div class="kammer">
-        <div class="box-kopf"><button class="klein" id="kal-zurueck" aria-label="Voriger Monat"><i data-lucide="chevron-left"></i></button><span id="kal-titel"></span><button class="klein" id="kal-vor" aria-label="Nächster Monat"><i data-lucide="chevron-right"></i></button></div>
-        <div class="kalender" id="kalender"></div>
+  <section class="ansicht werk" id="ansicht-smoke" tabindex="-1" aria-label="Smoke" hidden>
+    <div class="kopf"><div class="kopf-bild" id="smoke-bild"></div></div>
+    <div class="platte">
+      <div class="raster oben">
+        <div><div id="tag-editor"></div><div class="zahlen" id="smoke-kennzahlen"></div></div>
+        <div>
+          <div class="monat"><button class="rund" id="kal-zurueck" aria-label="Voriger Monat" data-s="links"></button><span id="kal-titel" aria-live="polite"></span><button class="rund" id="kal-vor" aria-label="Nächster Monat" data-s="rechts"></button></div>
+          <div class="kalender" id="kalender"></div>
+        </div>
       </div>
-      <div class="kammer" id="tag-editor"></div>
-    </div>
-    <div class="raster zwei">
-      <div class="kammer"><div class="box-kopf"><span>Letzte 30 Tage</span></div><div id="smoke-30"></div></div>
-      <div class="kammer"><div class="box-kopf"><span>Nach Wochentag</span></div><div id="smoke-woche"></div></div>
-    </div>
-    <div class="kammer vergleich" id="vergleich"></div>
+      <div class="raster">
+        <div class="kammer"><h2>Letzte 30 Tage</h2><div id="smoke-30"></div></div>
+        <div class="kammer"><h2>Nach Wochentag</h2><div id="smoke-woche"></div></div>
+      </div>
+      <div class="kammer vergleich" id="vergleich"></div>
     </div>
   </section>
 
   <!-- Karte (mapApp) -->
-  <section class="ansicht ansicht-karte" id="ansicht-karte" hidden>
+  <section class="ansicht ansicht-karte" id="ansicht-karte" tabindex="-1" aria-label="Karte" hidden>
     <div id="karte-map"></div>
     <aside class="feld links" id="feld-links">
       <nav class="unterreiter">
         <button data-reiter="karte" class="aktiv">Filter</button><button data-reiter="orte">Orte</button><button data-reiter="route">Route</button>
-        <button class="klein" id="filter-zu" aria-label="Ein- oder ausklappen"><i data-lucide="chevron-down"></i></button>
+        <button class="klein" id="filter-zu" aria-label="Ein- oder ausklappen" data-s="unten"></button>
       </nav>
       <section data-feld="karte">
         <ul class="filter" id="filter"></ul>
@@ -157,16 +122,16 @@
           <button data-modus="fuss" class="aktiv">Zu Fuß</button><button data-modus="rad">Rad</button><button data-modus="auto">Auto</button>
         </div>
         <label class="beschr">Start</label>
-        <div class="punkt-wahl"><select id="route-start"></select><button class="klein" data-klick="start" title="Auf der Karte wählen" aria-label="Auf der Karte wählen"><i data-lucide="locate"></i></button></div>
+        <div class="punkt-wahl"><select id="route-start"></select><button class="klein" data-klick="start" title="Auf der Karte wählen" aria-label="Start auf der Karte wählen" data-s="ziel"></button></div>
         <label class="beschr">Ziel</label>
-        <div class="punkt-wahl"><select id="route-ziel"></select><button class="klein" data-klick="ziel" title="Auf der Karte wählen" aria-label="Auf der Karte wählen"><i data-lucide="locate"></i></button></div>
+        <div class="punkt-wahl"><select id="route-ziel"></select><button class="klein" data-klick="ziel" title="Auf der Karte wählen" aria-label="Ziel auf der Karte wählen" data-s="ziel"></button></div>
         <button class="knopf voll" id="knopf-route">Route berechnen</button>
         <div class="ergebnis" id="route-ergebnis" hidden></div>
         <div class="hinweis" id="route-daten"></div>
       </section>
     </aside>
     <aside class="feld rechts" id="feld-ort" hidden>
-      <div class="ort-kopf"><span id="ort-name"></span><button class="klein" id="ort-zu" aria-label="Schließen"><i data-lucide="x"></i></button></div>
+      <div class="ort-kopf"><span id="ort-name"></span><button class="klein" id="ort-zu" aria-label="Schließen" data-s="zu"></button></div>
       <div class="ort-wer" id="ort-wer"></div>
       <div class="ort-art" id="ort-art"></div>
       <p class="ort-notiz" id="ort-notiz"></p>
@@ -180,7 +145,7 @@
       <div class="nav-info"><b id="nav-rest">Route</b><span id="nav-text"></span></div>
       <button class="knopf" id="nav-folgen">Folgen</button><button class="knopf" id="nav-ende">Beenden</button>
     </div>
-    <button class="standort-knopf" id="standort" aria-label="Mein Standort"><i data-lucide="locate" class="aus"></i><i data-lucide="locate-fixed" class="an"></i></button>
+    <button class="standort-knopf" id="standort" aria-label="Mein Standort"><span class="aus" data-s="ziel"></span><span class="an" data-s="zielAn"></span></button>
     <wa-tooltip for="standort" class="nur-mac" placement="right">Mein Standort</wa-tooltip>
     <button class="kompass" id="kompass" title="Nach Norden ausrichten">
       <span class="kompass-n">N</span>
@@ -202,29 +167,36 @@
     </wa-dialog>
   </section>
 
-  <!-- Einstellungen -->
-  <section class="ansicht" id="ansicht-einstellungen" hidden>
-    <div class="himmel"><h1>Profil</h1></div>
-    <div class="erde kammern"><div class="raster zwei">
-      <div class="kammer">
-                <label class="beschr">Dein Name</label>
-        <div class="leiste"><input class="eingabe" id="profil-name" maxlength="40" autocomplete="off"><button class="knopf voll" id="profil-speichern">Speichern</button></div>
-        <p class="leise" id="profil-mail"></p>
-        <button class="knopf" id="abmelden">Abmelden</button>
+  <!-- Profil -->
+  <section class="ansicht werk" id="ansicht-einstellungen" tabindex="-1" aria-label="Profil" hidden>
+    <div class="kopf"><div class="kopf-bild" id="profil-bild"></div><div class="kopf-snoop" id="snoop-vorschau" aria-hidden="true"></div></div>
+    <div class="platte">
+      <div class="snoop-teile" id="snoop-teile" role="group" aria-label="Zubehör für Snoop"></div>
+      <div class="raster">
+        <div class="kammer">
+          <label class="beschr" for="profil-name">Dein Name</label>
+          <div class="leiste"><input class="eingabe" id="profil-name" maxlength="40" autocomplete="off"><button class="knopf voll" id="profil-speichern">Speichern</button></div>
+          <p class="leise" id="profil-mail"></p>
+          <button class="knopf" id="abmelden">Abmelden</button>
+        </div>
+        <div class="kammer">
+          <h2>Karte</h2>
+          <wa-switch id="opt-3d" checked>3D-Gebäude</wa-switch>
+          <button class="knopf" id="knopf-daten">Straßendaten neu laden</button>
+          <p class="hinweis" id="daten-info"></p>
+        </div>
       </div>
-      <div class="kammer snoop-kammer">
-        <div class="box-kopf"><span>Dein Snoop</span></div>
-        <div class="snoop-wahl"><div class="snoop-vorschau" id="snoop-vorschau"></div><div class="snoop-teile" id="snoop-teile" role="group" aria-label="Zubehör"></div></div>
-      </div>
-      <div class="kammer">
-        <div class="box-kopf"><span>Karte</span></div>
-        <wa-switch id="opt-3d" checked>3D-Gebäude</wa-switch>
-        <button class="knopf" id="knopf-daten">Straßendaten neu laden</button>
-        <p class="hinweis" id="daten-info"></p>
-      </div>
-    </div></div>
+    </div>
   </section>
 </main>
+<div id="oberkante"></div><div id="untergrund"></div>
+<nav class="reiter" id="reiter" aria-label="Ansichten">
+  <button data-ansicht="start"><span data-s="start"></span><span>Start</span></button>
+  <button data-ansicht="sorten"><span data-s="sorten"></span><span>Sorten</span></button>
+  <button data-ansicht="smoke"><span data-s="smoke"></span><span>Smoke</span></button>
+  <button data-ansicht="karte"><span data-s="karte"></span><span>Karte</span></button>
+  <button data-ansicht="einstellungen"><span data-s="profil"></span><span>Profil</span></button>
+</nav>
 </div>
 
 <!-- Blatt (Details, Formulare): von unten auf dem iPhone, von rechts auf dem Mac -->
@@ -232,6 +204,10 @@
 
 <!-- Filter der Sortenliste -->
 <wa-drawer id="filterfeld" label="Filter" light-dismiss>
+  <wa-radio-group id="f-sort" label="Sortieren" orientation="horizontal" value="name">
+    <wa-radio appearance="button" value="name">Name</wa-radio><wa-radio appearance="button" value="thc">THC</wa-radio><wa-radio appearance="button" value="bestrahlt">Bestrahlt</wa-radio>
+  </wa-radio-group>
+  <wa-switch id="f-um">Umgekehrt</wa-switch>
   <label class="beschr">THC (%)</label>
   <div class="von-bis">
     <input class="eingabe" id="f-thc-min" inputmode="decimal" placeholder="von" aria-label="THC von">
@@ -264,12 +240,11 @@
 <script src="vendor/supabase/supabase.js"></script>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
 <script src="vendor/chartjs/chart.umd.min.js"></script>
-<script src="vendor/lucide/lucide-auswahl.js"></script>
-<script src="config.js?v=21"></script>
-<script src="logik.js?v=21"></script>
-<script src="graph.js?v=21"></script>
-<script src="karte.js?v=21"></script>
-<script src="snoop.js?v=21"></script>
-<script src="app.js?v=21"></script>
+<script src="config.js?v=22"></script>
+<script src="logik.js?v=22"></script>
+<script src="graph.js?v=22"></script>
+<script src="karte.js?v=22"></script>
+<script type="module" src="snoop.js?v=22"></script>
+<script type="module" src="app.js?v=22"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* Hasenbau – Reiter Karte (ehemals mapApp): 3D-Karte München, Orte (für alle oder für die eigene Gruppe), A*-Wegfinder, eigener Standort.
+/* HaseBau – Reiter Karte (ehemals mapApp): 3D-Karte München, Orte (für alle oder für die eigene Gruppe), A*-Wegfinder, eigener Standort.
  * Wird erst beim ersten Öffnen des Reiters gestartet: Karte.start({ sb, user, name(uid), gruppeVon(uid), meldung }) */
 window.Karte = (function () {
   'use strict';
@@ -40,14 +40,14 @@ window.Karte = (function () {
   };
 
   // ------------------------------------------------------------------ Kategorien & Symbole
-  const IK = {
-    alle: '<path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z" fill="currentColor"/>',
-    wichtig: '<path d="M12 2.5l2.9 6.2 6.6.7-5 4.5 1.4 6.6L12 17.2l-5.9 3.3 1.4-6.6-5-4.5 6.6-.7z" fill="currentColor"/>',
-    essen: '<path d="M6 2v7a2 2 0 0 0 2 2v11M10 2v7a2 2 0 0 1-2 2M8 2v5M17 22V2c-2 1-3 4-3 8h3" fill="none" stroke="currentColor" stroke-width="1.8"/>',
-    einkaufen: '<path d="M2 4h3l2.4 11h11l2-8H6.3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="19.5" r="1.6" fill="currentColor"/><circle cx="17" cy="19.5" r="1.6" fill="currentColor"/>',
-    freizeit: '<path d="M12 3 22 20H2z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 10v5M12 17v1.2" stroke="currentColor" stroke-width="1.8"/>',
-    arbeit: '<path d="M4 21V5l8-3 8 3v16M9 21v-5h6v5M8 8h2M14 8h2M8 12h2M14 12h2" fill="none" stroke="currentColor" stroke-width="1.8"/>',
-    sonstiges: '<path d="M12 3 21 12 12 21 3 12z" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+  const IK = {   // gefüllte, runde Formen wie die übrigen Symbole
+    alle: '<g fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="3"/><rect x="13" y="3" width="8" height="8" rx="3"/><rect x="3" y="13" width="8" height="8" rx="3"/><rect x="13" y="13" width="8" height="8" rx="3"/></g>',
+    wichtig: '<path d="M10.300 3.300c.7-1.500 2.700-1.500 3.400 0l1.700 3.500 3.900.6c1.600.2 2.200 2.200 1 3.300l-2.800 2.700.7 3.900c.2 1.600-1.400 2.800-2.800 2L12 17.500l-3.400 1.800c-1.400.8-3-.4-2.800-2l.7-3.900-2.800-2.700c-1.200-1.100-.6-3.100 1-3.300l3.900-.6z" fill="currentColor"/>',
+    essen: '<g fill="currentColor"><path d="M4.500 3.500a1.300 1.300 0 0 1 2.600 0V7h.7V3.500a1.300 1.300 0 0 1 2.600 0V8c0 2-1 3.200-2.200 3.700v8a1.700 1.700 0 0 1-3.400 0v-8C5.500 11.200 4.500 10 4.500 8z"/><path d="M19 4v15.700a1.700 1.700 0 0 1-3.400 0V15h-1.100c-.8 0-1.400-.6-1.400-1.400C13.100 8 14.500 4 17.300 2.500 18.200 2 19 2.700 19 4z"/></g>',
+    einkaufen: '<path fill="currentColor" fill-rule="evenodd" d="M12 2a4.700 4.700 0 0 0-4.700 4.700V7H6.500a2.500 2.500 0 0 0-2.500 2.300l-.7 9A3 3 0 0 0 6.300 21.500h11.400a3 3 0 0 0 3-3.200l-.7-9A2.500 2.500 0 0 0 17.500 7h-.8v-.3A4.700 4.700 0 0 0 12 2zm2.300 5h-4.600v-.3a2.300 2.300 0 0 1 4.600 0z"/>',
+    freizeit: '<g fill="currentColor"><path d="M12 2.500c4 0 6.500 3.200 6.500 7s-2.700 6-6.500 6-6.500-2.200-6.500-6 2.500-7 6.500-7z"/><rect x="10.600" y="12" width="2.800" height="9.500" rx="1.400"/></g>',
+    arbeit: '<path fill="currentColor" fill-rule="evenodd" d="M9.500 3A2.500 2.500 0 0 0 7 5.500V7H5a3 3 0 0 0-3 3v7.500a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3V10a3 3 0 0 0-3-3h-2V5.500A2.500 2.500 0 0 0 14.500 3zm5.200 4H9.300V5.800c0-.3.200-.5.500-.5h4.400c.3 0 .5.200.5.500z"/>',
+    sonstiges: '<path d="M12 21.500c-3.600-4-6.800-7.200-6.800-11.700a6.800 6.800 0 0 1 13.600 0c0 4.500-3.200 7.700-6.800 11.700z" fill="currentColor"/>',
   };
   const KAT = [
     { id: 'wichtig', name: 'Wichtig' }, { id: 'essen', name: 'Essen & Trinken' }, { id: 'einkaufen', name: 'Einkaufen' },
@@ -659,6 +659,7 @@ window.Karte = (function () {
   });
 
   // ------------------------------------------------------------------ Start
+  if (window.innerWidth <= 820) $('#feld-links').classList.add('zu');   // am iPhone gehört die Fläche der Karte, ein Tipp auf einen Reiter öffnet das Feld
   zeichneFilter(); zeichneMarker();
   orteLaden();
   window.__karte = { S, map, berechne, datenLaden, W };

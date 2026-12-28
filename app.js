@@ -1,9 +1,12 @@
-/* Hasenbau (früher Hasezähler, davor HaseDB) – Web-App für Mac und iPhone, mehrere Personen in Gruppen.
+/* HaseBau (früher Hasenbau, Hasezähler, HaseDB) – Web-App für Mac und iPhone, mehrere Personen in Gruppen.
  * Sorten je Gruppe (Lucas + patong teilen eine Liste) mit Reviews je Person, Statistik,
  * Smoke-Counter je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, profile, orte). Logik ohne Oberfläche: logik.js */
+import * as F from './welt/formen.js?v=22';
+import { kopfbild } from './welt/szene.js?v=22';
+import { Welt } from './welt/welt.js?v=22';
+
 (function () {
-  'use strict';
   const C = window.HASE_CONFIG, L = window.Logik;
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -18,7 +21,7 @@
 
   const Z = {
     user: null, profile: {}, gruppe: {}, hases: [], tage: {}, ansicht: 'start',
-    sort: { k: 'name', auf: true },
+    sort: { k: 'name', um: false }, getrennt: false,
     filter: { name: '', thcMin: null, thcMax: null, terpene: [], bestrahlt: null, mitReview: null },
     monat: null, tag: null, vglTage: 30, vglSort: 'serie', vglMit: null,
   };
@@ -32,18 +35,19 @@
     meldungT = setTimeout(() => { el.hidden = true; try { if (el.hidePopover) el.hidePopover(); } catch (e) { /* egal */ } }, ms || 2600);
   }
 
-  // ------------------------------------------------------------------ Bibliotheken: Icons, Diagramme, Rückfrage
-  const IKON = { 'stroke-width': 1.5, width: 22, height: 22 };
-  const ikonen = (wurzel) => { if (window.lucide) window.lucide.createIcons({ attrs: IKON, root: wurzel }); };
-  ikonen();
+  // ------------------------------------------------------------------ Symbole, Kopfbilder, Diagramme, Rückfrage
+  const ruhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $$('[data-s]').forEach((e) => { e.innerHTML = F.SYMBOL[e.dataset.s]; });
+  /** Kopfbild einer Seite – nur neu zeichnen, wenn sich etwas geändert hat. */
+  function bild(id, art, o) { const el = $(id), k = JSON.stringify([art, o]); if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = kopfbild(art, o); } }
 
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   if (window.Chart) {
     const D = Chart.defaults;
     D.font.family = css('--schrift'); D.font.size = 12; D.color = css('--text-2'); D.borderColor = css('--rand');
     D.plugins.legend.display = false;
-    Object.assign(D.plugins.tooltip, { backgroundColor: css('--erde'), borderColor: css('--rand'), borderWidth: 1, cornerRadius: 10, titleColor: css('--text'), bodyColor: css('--text'), padding: 10, displayColors: false, caretSize: 0 });
-    D.elements.bar.borderRadius = { topLeft: 4, topRight: 4 };
+    Object.assign(D.plugins.tooltip, { backgroundColor: css('--creme'), cornerRadius: 14, titleColor: css('--grund'), bodyColor: css('--grund'), bodyFont: { size: 14, weight: 600 }, padding: 12, displayColors: false, caretSize: 0 });
+    D.elements.bar.borderRadius = 7; D.elements.bar.borderSkipped = false;
     D.animation.duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160;
   }
   const diagramme = new Map();
@@ -63,7 +67,7 @@
         responsive: true, maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         scales: {
-          x: { grid: { display: false }, border: { color: css('--rand') }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: opts.labels || 15 } },
+          x: { grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: opts.labels || 15 } },
           y: { display: !opts.schlicht, beginAtZero: true, border: { display: false }, grid: { color: css('--rand') }, ticks: { precision: 0, maxTicksLimit: 4 } },
         },
         plugins: { tooltip: { filter: (c) => c.datasetIndex === 0, callbacks: { title: () => '', label: (c) => tips(c.dataIndex) } } },
@@ -127,7 +131,8 @@
     Z.hases = h.data.map((x) => ({ ...x, reviews: (rev.get(x.id) || []).filter((y) => y.text && y.text.trim()) }));
     Z.tage = {};
     for (const x of t.data) { (Z.tage[x.user_id] = Z.tage[x.user_id] || {})[x.datum] = x.anzahl; }
-    Z.profile = {}; Z.gruppe = {};
+    if (Object.keys(wunsch).length) Z.tage[ich()] = Object.assign(Z.tage[ich()] || {}, wunsch);   // was gerade gespeichert wird, gilt schon
+    Z.profile = {}; Z.gruppe = {}; Z.getrennt = false;
     for (const x of p.data) { Z.profile[x.user_id] = x.name; Z.gruppe[x.user_id] = x.gruppe; }
     Z.snoopSpalte = !zb.error;
     Z.zubehoer = {};
@@ -150,7 +155,7 @@
     function heilen() {
       if (document.activeElement && document.activeElement.matches('input, textarea, select')) return;   // Tastatur noch offen
       if (maxH - window.innerHeight <= 4) return;
-      const main = document.querySelector('main'), pos = main ? main.scrollTop : 0;
+      const main = $('#ansicht-' + Z.ansicht), pos = main ? main.scrollTop : 0;
       document.body.style.display = 'none';
       void document.body.offsetHeight;
       document.body.style.display = '';
@@ -162,28 +167,50 @@
   })();
 
   // ------------------------------------------------------------------ Ansichten
-  function zeigeAnsicht(a) {
-    Z.ansicht = a;
-    const reiter = a === 'statistik' ? 'start' : a;   // Statistik gehört zum Start
-    $$('#reiter button').forEach((b) => b.classList.toggle('aktiv', b.dataset.ansicht === reiter));
-    $$('.ansicht').forEach((s) => { s.hidden = s.id !== 'ansicht-' + a; });
-    $('main').scrollTop = 0;
-    if (a === 'karte') {
+  let ausklang = null;   // läuft gerade ein Übergang aus einem Raum, wird er hier sofort beendet
+  /** aus = Rechteck eines Raums: Die neue Ansicht wächst aus ihm heraus. Ohne aus (Tab-Leiste) wechselt sie sofort. */
+  function zeigeAnsicht(a, aus) {
+    if (ausklang) ausklang();
+    const alt = $('#ansicht-' + Z.ansicht), neu = $('#ansicht-' + a), wechsel = alt !== neu;
+    Z.ansicht = a; fahne(-1);
+    const reiter = a === 'statistik' ? 'sorten' : a;   // Statistik gehört zu den Sorten
+    $$('#reiter button').forEach((b) => { const an = b.dataset.ansicht === reiter; b.classList.toggle('aktiv', an); if (an) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    document.body.dataset.ansicht = a;
+    neu.hidden = false; neu.scrollTop = 0; rollt();
+    zeichne();
+    const fertig = () => {
+      ausklang = null; $$('.ansicht').forEach((s) => { s.hidden = s !== neu; });
+      if (a !== 'karte') return;
       if (!window.Karte.gestartet()) window.Karte.start({ sb, user: Z.user, name, gruppeVon, meldung, frage });
       window.Karte.zeigen();
-    }
-    zeichne();
+    };
+    if (!aus || !wechsel || ruhig()) { fertig(); if (aus) neu.focus({ preventScroll: true }); return; }
+    const r = neu.getBoundingClientRect();
+    neu.classList.add('kommt');
+    const auf = neu.animate([
+      { clipPath: `inset(${aus.top - r.top}px ${r.right - aus.right}px ${r.bottom - aus.bottom}px ${aus.left - r.left}px round ${Math.min(aus.width, aus.height) * 0.45}px)`, opacity: 0.4 },
+      { opacity: 1, offset: 0.3 }, { clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.23,1,.32,1)' });
+    // Spätestens nach 420 ms ist Schluss, auch wenn der Browser gerade keine Bilder schafft
+    const ende = () => { ausklang(); neu.focus({ preventScroll: true }); }, uhr = setTimeout(ende, 420);
+    ausklang = () => { clearTimeout(uhr); auf.onfinish = null; auf.cancel(); neu.classList.remove('kommt'); fertig(); };
+    auf.onfinish = ende;
   }
   $$('#reiter button').forEach((b) => b.addEventListener('click', () => zeigeAnsicht(b.dataset.ansicht)));
+  /** Gescrollter Inhalt läuft unter Uhrzeit (iPhone) und Navigation (Mac) weich aus. */
+  const rollt = () => document.body.classList.toggle('gerollt', $('#ansicht-' + Z.ansicht).scrollTop > 60);
+  $$('.werk').forEach((s) => s.addEventListener('scroll', rollt, { passive: true }));
+
   function zeichne() {
-    if (Z.user) $('#profil-kuerzel').textContent = kuerzel(ich());
+    const werk = $('#ansicht-' + Z.ansicht).querySelector('.platte'), leer = Z.getrennt && ['sorten', 'statistik', 'smoke'].includes(Z.ansicht);
+    if (werk) { werk.classList.toggle('getrennt', leer); if (leer && !werk.querySelector('.ruhe')) werk.append(ruheBlock()); }
+    if (leer) { bild(`#${Z.ansicht}-bild`, Z.ansicht === 'smoke' ? 'smoke' : 'sorten', { sorten: 0 }); return; }
     ({ start: zeichneStart, sorten: zeichneSorten, statistik: zeichneStatistik, smoke: zeichneSmoke, einstellungen: zeichneEinstellungen })[Z.ansicht]?.();
   }
 
   // ------------------------------------------------------------------ Bausteine
-  const kz = (titel, wert, haupt) => `<div class="kennzahl${haupt ? ' haupt-wert' : ''}"><div class="k-titel">${esc(titel)}</div><div class="k-wert">${esc(wert)}</div></div>`;
+  const kz = (titel, wert, haupt) => `<div class="${haupt ? 'haupt-wert' : ''}"><b>${esc(wert)}</b>${esc(titel)}</div>`;
   function reviewKuerzel(h) {
-    return h.reviews.map((r) => `<span class="kuerzel${r.user_id === ich() ? ' ich' : ''}" title="${esc(name(r.user_id))}">${esc(kuerzel(r.user_id))}</span>`).join('') || '<span class="leise">–</span>';
+    return h.reviews.map((r) => `<span class="kuerzel${r.user_id === ich() ? ' ich' : ''}" title="${esc(name(r.user_id))}">${esc(kuerzel(r.user_id))}</span>`).join('');
   }
   function balken(werte, fmt) {
     const max = Math.max(1e-9, ...werte.map((x) => x.wert)), erster = werte.findIndex((x) => x.wert === max);
@@ -192,144 +219,93 @@
   }
 
   // ------------------------------------------------------------------ Start
-  // Schnitt durch die Erde: rauchfreie Tage graben den Gang tiefer, Rauchtage liegen als Hügel über der Grasnarbe.
-  // Snoop sitzt heute am Ende des Gangs (rauchfrei) oder oben (offen, geraucht). Darunter die Sorten als Kammern.
+  // Snoops Bau füllt den Bildschirm: rauchfreie Tage sind kleine Kammern, Rauchtage Erdhügel auf der Wiese.
+  // Die vier großen Räume führen zu den Reitern (Zuordnung in welt/plan.js).
   /** Zubehör einer Person (eigenes notfalls aus dem Gerät, falls die Spalte noch fehlt). */
   const zubehoerVon = (p) => (Z.zubehoer && Z.zubehoer[p] !== undefined ? Z.zubehoer[p] : p === ich() ? window.Snoop.eigenesZubehoer() : '');
-  // Ein einziger Snoop, der bei jedem Neuzeichnen umzieht (Animationen laufen weiter)
-  const snoopSitz = document.createElement('button');
-  snoopSitz.className = 'snoop-sitz'; snoopSitz.type = 'button'; snoopSitz.setAttribute('aria-label', 'Snoop');
-  const snoop = window.Snoop.erzeuge();
-  snoopSitz.appendChild(snoop);
-  snoopSitz.addEventListener('click', () => window.Snoop.hopp(snoop));
-  let snoopFreude = false;
+  const welt = new Welt($('#welt'), $('#tasten'));
+  welt.ziehen($('#buehne'));
+  let schnitt = [], offenerTag = -1, freude = false;
 
   /** 14 Tage mit Lauf (= wievielter rauchfreier Tag in Folge, auch von vor dem Fenster gezählt). */
   function schnittTage(r) {
     let lauf = 0;
     return r.letzteTage(400).map((t) => { lauf = t.anzahl === 0 ? lauf + 1 : 0; return { ...t, lauf }; }).slice(-14);
   }
-  let schnitt = null, snoopOben = null;
-  /** Gang als Linie zeichnen und Snoop setzen – hängt an der Breite, darum auch bei Größenänderung. */
-  function zeichneGang() {
-    const el = $('#schnitt'); if (!el || !schnitt || !el.clientWidth) return;
-    const stil = getComputedStyle(el), px = (n) => parseFloat(stil.getPropertyValue(n));
-    const luft = px('--luft'), tiefe = px('--tiefe'), kammer = px('--hoehle'), r = kammer / 2, b = el.clientWidth;
-    const x = [...el.querySelectorAll('.s-tag')].map((t) => t.offsetLeft + t.offsetWidth / 2);
-    const max = Math.max(7, ...schnitt.map((t) => t.lauf));
-    const grund = tiefe - r - 40;   // tiefster Punkt, darunter stehen die Wochentage
-    const y = schnitt.map((t, k) => luft + Math.max(k === 13 ? r + 12 : 0, 30 + (grund - 30) * (t.lauf / max)));
-    let wege = '', i = 0;
-    while (i < 14) {
-      if (!schnitt[i].lauf) { i++; continue; }
-      let j = i; while (j < 13 && schnitt[j + 1].lauf) j++;
-      // Einstieg: vom Rand (Lauf begann früher) oder von der Grasnarbe
-      let d = schnitt[i].lauf > 1 ? `M-20 ${y[i]}L${x[i]} ${y[i]}` : `M${x[i] - 20} ${luft + 7}C${x[i] - 18} ${y[i] - 6} ${x[i] - 12} ${y[i]} ${x[i]} ${y[i]}`;
-      const steig = (k) => (k <= i || k >= j ? 0 : (y[k + 1] - y[k - 1]) / (x[k + 1] - x[k - 1]));   // weiche Kurve durch alle Tage
-      for (let k = i + 1; k <= j; k++) { const w = (x[k] - x[k - 1]) / 3; d += `C${x[k - 1] + w} ${y[k - 1] + w * steig(k - 1)} ${x[k] - w} ${y[k] - w * steig(k)} ${x[k]} ${y[k]}`; }
-      const aktuell = j === 13 || (j === 12 && schnitt[13].anzahl === null);
-      if (aktuell && j === 12) d += `C${x[12] + 20} ${y[12]} ${x[13]} ${y[12]} ${x[13]} ${luft}`;   // heute offen: Snoop ist am Eingang
-      wege += `<path class="gang${aktuell ? ' aktuell' : ''}" d="${d}"/>`;
-      i = j + 1;
+  const tagText = (t) => `${WT[t.datum.getDay()].slice(0, 2)}, ${t.datum.getDate()}. ${MONATE[t.datum.getMonth()]} · ${t.anzahl === null ? 'kein Eintrag' : t.anzahl === 0 ? 'rauchfrei' : t.anzahl + '×'}`;
+  /** Fahne über einem Tag zeigen (−1 = schließen, derselbe Tag nochmal = schließen). */
+  function fahne(i) {
+    offenerTag = i === offenerTag ? -1 : i;
+    const el = $('#fahne'), p = welt.punkte[offenerTag];
+    if (p) {
+      el.textContent = tagText(schnitt[offenerTag]);
+      const halb = el.offsetWidth / 2, x = Math.min(welt.el.clientWidth - halb - 12, Math.max(halb + 12, p.x));
+      el.style.setProperty('--x', x + 'px'); el.style.setProperty('--y', p.y - 14 + 'px'); el.style.setProperty('--spitze', Math.max(-halb + 24, Math.min(halb - 24, p.x - x)) + 'px');
     }
-    const drin = schnitt[13].lauf > 0;
-    if (drin) wege += `<circle class="hoehle-rand" cx="${x[13]}" cy="${y[13]}" r="${r}"/>`;
-    const svg = el.querySelector('svg');
-    svg.setAttribute('viewBox', `0 0 ${b} ${luft + tiefe}`); svg.innerHTML = wege;
-    // Snoop zieht von seinem letzten Platz zum neuen: zurück in den Bau oder hinaus
-    const huegel = schnitt[13].anzahl > 0 ? el.querySelector('.s-tag.heute i').offsetHeight : 0;
-    const oben = Math.round((drin ? y[13] + r * 0.72 : luft - huegel) - snoopSitz.offsetHeight);
-    if (snoopOben !== null && snoopOben !== oben) { snoopSitz.style.transition = 'none'; snoopSitz.style.top = snoopOben + 'px'; void snoopSitz.offsetHeight; snoopSitz.style.transition = ''; }
-    snoopSitz.style.top = oben + 'px'; snoopSitz.style.left = Math.round(x[13] - snoopSitz.offsetWidth / 2) + 'px';
-    snoopOben = oben;
+    el.classList.toggle('auf', !!p);
   }
-  new ResizeObserver(() => { snoopOben = null; zeichneGang(); }).observe($('#start-smoke'));
 
   function zeichneStart() {
-    const heute = L.heute(), r = L.rauch(Z.tage[ich()] || {}, heute);
-    const status = r.heute === undefined ? 'Heute noch offen' : r.heute === 0 ? 'Heute rauchfrei' : `Heute ${r.heute}× geraucht`;
-    // Platz im Vergleich (nach Serie)
-    const ps = personen(), serien = ps.map((p) => L.rauch(Z.tage[p] || {}, heute).serie);
-    const platz = 1 + serien.filter((x) => x > r.serie).length;
+    const r = L.rauch(Z.tage[ich()] || {}, L.heute()), h = r.heute, offline = !navigator.onLine || Z.getrennt;
+    // Zahlen zuerst, die Welt danach
+    $('#kapsel').hidden = Z.getrennt; $('#getrennt').hidden = !Z.getrennt;
+    $('#serie').textContent = r.serie; $('#serie-t').textContent = `${r.serie === 1 ? 'Tag' : 'Tage'} rauchfrei`;
+    zaehlerSetzen($('#start-heute'), h); $('[data-smoke="minus"]').disabled = !(h > 0);
     schnitt = schnittTage(r);
-    const max = Math.max(1, ...schnitt.map((t) => t.anzahl || 0));
-    const tage = schnitt.map((t, i) => {
-      const art = t.anzahl === null ? 'offen' : t.anzahl === 0 ? 'frei' : 'geraucht';
-      const text = `${t.datum.getDate()}.${t.datum.getMonth() + 1}.: ${art === 'offen' ? 'nicht eingetragen' : art === 'frei' ? 'rauchfrei' : t.anzahl + '× geraucht'}`;
-      return `<div class="s-tag ${art}${i === 13 ? ' heute' : ''}" title="${text}"><div class="s-luft">${art === 'geraucht' ? `<i style="height:${Math.round(30 + 70 * t.anzahl / max)}%"></i>` : ''}</div><span>${i === 13 ? 'Heute' : WT_KURZ[(t.datum.getDay() + 6) % 7]}</span></div>`;
-    }).join('');
-    const fh = feierHeute();
-    $('#start-smoke').innerHTML = `<div class="himmel start-kopf">
-        <div><p class="datum${fh ? ' feier' : ''}">${esc(fh ? feierText(fh) : langesDatum(heute))}</p>
-        <h1 class="held"><b>${r.serie}</b> ${r.serie === 1 ? 'Tag' : 'Tage'} rauchfrei</h1>
-        <p class="held-unter">${status} · Rekord ${r.rekord} ${r.rekord === 1 ? 'Tag' : 'Tage'}</p></div>
-      </div>
-      <div class="schnitt" id="schnitt" role="group" aria-label="Die letzten 14 Tage"><svg aria-hidden="true"></svg>${tage}</div>
-      <div class="erde start-aktion">
-        <button class="knopf voll" data-smoke="frei" ${r.heute === 0 ? 'disabled' : ''}>Heute rauchfrei</button>
-        <button class="knopf" data-smoke="minus" aria-label="Eins weniger" ${r.heute > 0 ? '' : 'disabled'}>−1</button>
-        <button class="knopf" data-smoke="plus" aria-label="Einmal geraucht">+1</button>
-        <span class="start-links"><button class="textlink" data-geh="smoke">Kalender</button>
-        ${ps.length > 1 ? `<button class="textlink" data-geh="smoke" data-ziel="vergleich">Platz ${platz} von ${ps.length}</button>` : ''}</span>
-      </div>`;
-
-    $('#schnitt').appendChild(snoopSitz);
-    zeichneGang();
-    window.Snoop.haltung(snoop, r.heute === undefined ? 'offen' : r.heute === 0 ? 'frei' : 'geraucht');
-    window.Snoop.zubehoer(snoop, zubehoerVon(ich()));
-    if (!navigator.onLine) window.Snoop.haltung(snoop, 'schlaf');
-    if (feierJetzt && Z.ansicht === 'start') { feierJetzt = null; snoopFreude = false; setTimeout(() => window.Snoop.feiern(snoop, $('#start-smoke')), 260); }
-    if (snoopFreude) { snoopFreude = false; setTimeout(() => window.Snoop.hopp(snoop), 220); }
-
-    // Sorten
-    const s = L.statistik(Z.hases), neu = Z.hases.slice().sort((a, b) => b.id - a.id).slice(0, 3);
-    $('#start-sorten').hidden = false;
-    $('#start-sorten').innerHTML = `<div class="kammer">
-        <div class="box-kopf"><span>Sorten</span><button class="textlink" data-geh="statistik">Statistik</button></div>
-        <div class="sorten-zahl"><b>${s.anzahl}</b><span>${s.leer ? 'Noch keine Einträge' : `Ø ${zahl(s.schnitt)} % THC<br>${s.mitReview} mit Review`}</span></div>
-        <div id="start-thc" class="start-grafik"></div></div>
-      ${neu.length ? `<div class="kammer"><div class="box-kopf"><span>Neu dabei</span></div>
-        <div class="liste-zeilen">${neu.map((h) => `<button class="zeile" data-hase="${h.id}"><b>${esc(h.name)}</b><small>${zahl(h.thc, 2)} % THC</small></button>`).join('')}</div></div>` : ''}`;
-    const v = L.thcVerteilung(Z.hases, 2);
-    if (v.length) saeulen($('#start-thc'), v.map((x) => x.name), [{ daten: v.map((x) => x.wert) }], (i) => `${v[i].name} % THC: ${v[i].wert} ${v[i].wert === 1 ? 'Sorte' : 'Sorten'}`, { labels: 6, schlicht: true, farbe: css('--daten') });
-    else $('#start-thc').hidden = true;
+    const kapsel = Z.getrennt ? $('#getrennt') : $('#kapsel');
+    const neu = welt.zeige(schnitt, { oben: Math.max(0, kapsel.offsetTop - 6), titel: (i) => tagText(schnitt[i]), tageAktiv: !Z.getrennt, zuhause: offline, zeug: zubehoerVon(ich()), sorten: Z.hases.length, haltung: offline ? 'schlaf' : feierHeute() && h === 0 ? 'feiert' : '' });
+    if (neu && offenerTag >= 0) { const i = offenerTag; offenerTag = -1; fahne(i); }
+    const s = $('#start-frei'); s.hidden = !welt.kopf;
+    if (welt.kopf) { const b = s.offsetWidth, x = Math.min(welt.el.clientWidth - b - 14, welt.kopf.x - b / 2); s.style.left = x + 'px'; s.style.top = welt.kopf.y - 50 + 'px'; s.style.setProperty('--spitze', welt.kopf.x - x - b / 2 + 'px'); }
+    if (feierJetzt) { const f = feierJetzt; feierJetzt = null; freude = false; meldung(feierText(f), 4000); window.Snoop.feiern($('#welt'), $('#buehne')); }
+    if (freude) { freude = false; window.Snoop.hopp($('#welt')); }
   }
+  /** Zahl im Zähler: „–“ heißt offen, 0 heißt rauchfrei. */
+  function zaehlerSetzen(o, n) { const t = n === undefined ? '–' : String(n); if (o.textContent !== t) o.innerHTML = `<i>${t}</i>`; o.setAttribute('aria-label', n === undefined ? 'noch offen' : n === 0 ? 'rauchfrei' : n + '×'); }
+  new ResizeObserver(() => { if (Z.user && Z.ansicht === 'start') zeichneStart(); }).observe($('#welt'));
+
+  $('#tasten').addEventListener('click', (e) => {
+    const tag = e.target.closest('.tag'); if (tag) { e.stopPropagation(); fahne(+tag.dataset.tagNr); return; }
+    const raum = e.target.closest('.raum'); if (!raum) return;
+    // Der Raum gibt kurz nach, dann öffnet sich seine Ansicht aus ihm heraus
+    welt.druck(raum.dataset.raum, true);
+    setTimeout(() => { zeigeAnsicht(raum.dataset.ansicht, raum.getBoundingClientRect()); setTimeout(() => welt.druck(raum.dataset.raum, false), 340); }, ruhig() ? 0 : 90);
+  });
+  $('#buehne').addEventListener('click', (e) => {
+    fahne(-1);
+    if (welt.kopf && Math.abs(e.clientX - welt.kopf.x) < 50 && e.clientY > welt.kopf.y) window.Snoop.hopp($('#welt'));   // Snoop auf der Wiese
+  });
   document.addEventListener('click', (e) => {
-    const g = e.target.closest('[data-geh]'); if (g) { zeigeAnsicht(g.dataset.geh); if (g.dataset.ziel) { const z = document.getElementById(g.dataset.ziel); if (z) z.scrollIntoView(); } return; }
+    const g = e.target.closest('[data-geh]'); if (g) { zeigeAnsicht(g.dataset.geh); return; }
     const h = e.target.closest('[data-hase]'); if (h) { details(Z.hases.find((x) => x.id === +h.dataset.hase)); return; }
     const sm = e.target.closest('[data-smoke]');
-    if (sm) {
-      const k = L.iso(L.heute()), jetzt = (Z.tage[ich()] || {})[k];
-      if (sm.dataset.smoke === 'frei') { snoopFreude = true; setzeTag(k, 0); }
-      if (sm.dataset.smoke === 'plus') { window.Snoop.ohr(snoop); setzeTag(k, (jetzt || 0) + 1); }
-      if (sm.dataset.smoke === 'minus' && jetzt > 0) setzeTag(k, jetzt - 1);
-    }
+    if (sm) { const k = L.iso(L.heute()), jetzt = (Z.tage[ich()] || {})[k] || 0; freude = true; speichereTag(k, sm.dataset.smoke === 'plus' ? jetzt + 1 : Math.max(0, jetzt - 1)); }
   });
+  $('#start-frei').addEventListener('click', () => { freude = true; speichereTag(L.iso(L.heute()), 0); });
 
   // ------------------------------------------------------------------ Sorten (Datenbank + Filter & Suche)
   function filterLesen() {
     const f = Z.filter, num = (id) => { const v = parseFloat(String($(id).value).replace(',', '.')); return Number.isFinite(v) ? v : null; };
     f.name = $('#such-name').value; f.thcMin = num('#f-thc-min'); f.thcMax = num('#f-thc-max');
   }
-  const snoopSuche = window.Snoop.erzeuge({ ruhig: true });
+  const snoopSuche = window.Snoop.erzeuge(); window.Snoop.schnuppern(snoopSuche, true);
+  /** Glas einer Sorte: Füllstand = THC (35 % und mehr = voll). */
+  const glas = (h) => `<svg viewBox="-14 -35 28 37" aria-hidden="true"><rect x="-11" y="-26" width="22" height="26" rx="8" fill="#b98a66"/>${F.glas(Math.max(0.3, Math.min(0.92, h.thc / 35)), h.id)}</svg>`;
   function zeichneSorten() {
     filterLesen();
     const f = Z.filter, s = L.statistik(Z.hases);
-    $('#f-terpene').innerHTML = s.terpene.map((t) => `<button type="button" data-t="${esc(t.name)}" class="${f.terpene.includes(t.name) ? 'aktiv' : ''}">${esc(t.name)} <small>${t.wert}</small></button>`).join('') || '<span class="leise">Noch keine Terpene.</span>';
+    bild('#sorten-bild', 'sorten', { sorten: Z.hases.length, zeug: zubehoerVon(ich()), haltung: 'offen' });
+    $('#f-terpene').innerHTML = s.terpene.map((t) => `<button type="button" data-t="${esc(t.name)}" aria-pressed="${f.terpene.includes(t.name)}" class="${f.terpene.includes(t.name) ? 'aktiv' : ''}">${esc(t.name)} <small>${t.wert}</small></button>`).join('') || '<span class="leise">Noch keine Terpene.</span>';
     const aktivFilter = f.thcMin != null || f.thcMax != null || f.terpene.length || f.bestrahlt != null || f.mitReview != null;
-    $('#filter-auf').classList.toggle('aktiv', !!aktivFilter);
-    const k = Z.sort.k, auf = Z.sort.auf ? 1 : -1;
-    const liste = Z.hases.filter((h) => L.passt(h, f)).sort((a, b) => auf * (k === 'thc' ? a.thc - b.thc : k === 'bestrahlt' ? (a.bestrahlt - b.bestrahlt) || a.name.localeCompare(b.name, 'de') : a.name.localeCompare(b.name, 'de')));
-    $$('#tabelle th[data-sort]').forEach((th) => th.classList.toggle('sortiert', th.dataset.sort === k));
-    $('#treffer').textContent = liste.length === Z.hases.length ? `${liste.length} ${liste.length === 1 ? 'Eintrag' : 'Einträge'}` : `${liste.length} von ${Z.hases.length} Einträgen`;
-    $('#tabelle tbody').innerHTML = liste.length ? liste.map((h) => `<tr data-hase="${h.id}">
-        <td>${esc(h.name)}</td><td class="zahl">${zahl(h.thc, 2)} %</td><td class="terp nur-breit">${esc(L.terpenListe(h.terpene).join(', '))}</td>
-        <td><span class="etikett${h.bestrahlt ? ' ja' : ''}">${h.bestrahlt ? 'Ja' : 'Nein'}</span></td><td>${reviewKuerzel(h)}</td></tr>`).join('')
-      : `<tr class="leer"><td colspan="5"><div class="leer-snoop"></div>${Z.hases.length ? 'Kein Eintrag passt zu den Filtern.' : 'Noch keine Einträge – „Neue Sorte“.'}</td></tr>`;
-    // Nichts gefunden: Snoop schnuppert suchend herum
-    const leer = $('#tabelle .leer-snoop');
-    if (leer) { leer.appendChild(snoopSuche); window.Snoop.haltung(snoopSuche, 'offen'); window.Snoop.schnuppern(snoopSuche, true); }
+    $('#filter-auf').classList.toggle('aktiv', !!aktivFilter); $('#filter-auf').setAttribute('aria-label', aktivFilter ? 'Filter und Sortierung, Filter aktiv' : 'Filter und Sortierung');
+    const k = Z.sort.k, um = Z.sort.um ? -1 : 1, nachName = (a, b) => a.name.localeCompare(b.name, 'de');
+    const liste = Z.hases.filter((h) => L.passt(h, f)).sort((a, b) => um * (k === 'thc' ? b.thc - a.thc || nachName(a, b) : k === 'bestrahlt' ? (b.bestrahlt - a.bestrahlt) || nachName(a, b) : nachName(a, b)));
+    $('#treffer').textContent = liste.length === Z.hases.length ? '' : `${liste.length} von ${Z.hases.length}`;
+    $('#sorten-liste').innerHTML = liste.length ? liste.map((h) => `<li><button data-hase="${h.id}">${glas(h)}<span><b>${esc(h.name)}</b><small>${esc([L.terpenListe(h.terpene).join(', '), h.bestrahlt ? 'bestrahlt' : ''].filter(Boolean).join(' · '))}</small></span><span class="wert">${zahl(h.thc, 2).replace(/0$/, '')} %<small>${reviewKuerzel(h)}</small></span></button></li>`).join('')
+      : `<li class="leer"><div class="leer-snoop"></div>${Z.hases.length ? 'Nichts gefunden' : 'Noch keine Sorten'}${Z.hases.length ? '<button class="knopf" id="filter-weg">Filter zurücksetzen</button>' : '<button class="knopf" id="erste-sorte">Neue Sorte</button>'}</li>`;
+    const leer = $('#sorten-liste .leer-snoop'); if (leer) leer.append(snoopSuche);
   }
+  $('#sorten-liste').addEventListener('click', (e) => { if (e.target.id === 'erste-sorte') formular(null); if (e.target.id === 'filter-weg') filterWeg(); });
   $('#such-name').addEventListener('input', zeichneSorten);
   $('#f-thc-min').addEventListener('input', zeichneSorten);
   $('#f-thc-max').addEventListener('input', zeichneSorten);
@@ -347,20 +323,19 @@
       zeichneSorten();
     });
   }
-  $('#filter-reset').addEventListener('click', () => {
+  function filterWeg() {
     Z.filter = { name: '', thcMin: null, thcMax: null, terpene: [], bestrahlt: null, mitReview: null };
     for (const id of ['#such-name', '#f-thc-min', '#f-thc-max']) $(id).value = '';
     for (const id of ['#f-bestrahlt', '#f-review']) $(id).value = '';
     zeichneSorten();
-  });
-  $$('#tabelle th[data-sort]').forEach((th) => th.addEventListener('click', () => {
-    Z.sort = { k: th.dataset.sort, auf: Z.sort.k === th.dataset.sort ? !Z.sort.auf : th.dataset.sort !== 'thc' };
-    zeichneSorten();
-  }));
+  }
+  $('#filter-reset').addEventListener('click', filterWeg);
+  $('#f-sort').addEventListener('change', (e) => { Z.sort.k = e.target.closest('wa-radio-group').value || 'name'; zeichneSorten(); });
+  $('#f-um').addEventListener('change', (e) => { Z.sort.um = e.target.checked; zeichneSorten(); });
   $('#sorte-neu').addEventListener('click', () => formular(null));
 
   // ------------------------------------------------------------------ Blatt: Details, Formular
-  function blatt(titel, html) { const d = $('#blatt'); d.label = titel; $('#blatt-inhalt').innerHTML = html; ikonen($('#blatt-inhalt')); d.open = true; }
+  function blatt(titel, html) { const d = $('#blatt'); d.label = titel; $('#blatt-inhalt').innerHTML = html; d.open = true; }
   function blattZu() { $('#blatt').open = false; }
   $('#blatt').addEventListener('wa-after-hide', (e) => { if (e.target.id === 'blatt') $('#blatt-inhalt').innerHTML = ''; });
 
@@ -372,7 +347,7 @@
         <div class="review-wer"><span>${esc(name(p))}</span>${meins ? `<button class="verlinkt" data-aktion="review">${r ? 'Bearbeiten' : 'Schreiben'}</button>` : ''}</div>
         <div class="review-text${r ? '' : ' leer'}">${r ? esc(r.text) : 'Noch kein Review.'}</div></div>`;
     }).join('');
-    blatt(h.name, `<div class="detail-werte"><div><span>THC</span><b>${zahl(h.thc, 2)} %</b></div><div><span>Bestrahlt</span><b>${h.bestrahlt ? 'Ja' : 'Nein'}</b></div></div>
+    blatt(h.name, `<div class="detail-kopf">${glas(h)}<div class="detail-werte"><div><span>THC</span><b>${zahl(h.thc, 2)} %</b></div><div><span>Bestrahlt</span><b>${h.bestrahlt ? 'Ja' : 'Nein'}</b></div></div></div>
       <label class="beschr">Terpene</label>
       <div class="detail-terp">${L.terpenListe(h.terpene).map((t) => `<span class="etikett">${esc(t)}</span>`).join('') || '<span class="leise">–</span>'}</div>
       <label class="beschr">Reviews</label>${reviews}
@@ -441,6 +416,7 @@
   // ------------------------------------------------------------------ Statistik
   function zeichneStatistik() {
     const s = L.statistik(Z.hases);
+    bild('#statistik-bild', 'sorten', { sorten: Z.hases.length, zeug: zubehoerVon(ich()), haltung: 'frei', dx: 30 });
     $('#stat-kennzahlen').innerHTML =
       kz('Sorten', s.anzahl) +
       kz('Ø THC', s.leer ? '–' : zahl(s.schnitt) + ' %', true) +
@@ -459,13 +435,25 @@
   }
 
   // ------------------------------------------------------------------ Smoke-Counter
-  async function setzeTag(k, n) {
-    const vorher = L.rauch(Z.tage[ich()] || {}, L.heute());
-    const { error } = await sb.from('rauchtage').upsert({ user_id: ich(), datum: k, anzahl: Math.max(0, n) }, { onConflict: 'user_id,datum' });
-    if (error) { meldung(navigator.onLine ? 'Nicht gespeichert: ' + error.message : 'Keine Verbindung – nicht gespeichert.', 5000); return; }
-    (Z.tage[ich()] = Z.tage[ich()] || {})[k] = Math.max(0, n);
-    pruefeFeier(vorher);
+  // Die Zahl springt sofort um, gespeichert wird dahinter der Reihe nach. Klappt es nicht, gilt wieder der letzte gesicherte Stand.
+  const wunsch = {}, sicher = {};
+  let kette = Promise.resolve();
+  const lokalSetzen = (k, n) => { const t = Z.tage[ich()] = Z.tage[ich()] || {}; if (n === null) delete t[k]; else t[k] = n; };
+  /** n = Anzahl, null = Eintrag entfernen */
+  function speichereTag(k, n) {
+    const t = Z.tage[ich()] || {}, r = L.rauch(t, L.heute()), vorher = { serie: r.serie, rekord: r.rekord };
+    if (!(k in sicher)) sicher[k] = k in t ? t[k] : null;
+    lokalSetzen(k, n); if (n === null) delete wunsch[k]; else wunsch[k] = n;
     zeichne();
+    kette = kette.then(async () => {
+      if (!(k in sicher)) return;                                           // schon vom vorigen Schritt mitgesichert
+      const jetzt = (Z.tage[ich()] || {})[k] ?? null; let error = null;
+      if (jetzt !== sicher[k]) ({ error } = await (jetzt === null ? sb.from('rauchtage').delete().eq('user_id', ich()).eq('datum', k) : sb.from('rauchtage').upsert({ user_id: ich(), datum: k, anzahl: jetzt }, { onConflict: 'user_id,datum' })));
+      if (error) { lokalSetzen(k, sicher[k]); delete sicher[k]; delete wunsch[k]; zeichne(); meldung(navigator.onLine ? 'Nicht gespeichert: ' + error.message : 'Keine Verbindung – nicht gespeichert.', 5000); return; }
+      sicher[k] = jetzt;
+      if (((Z.tage[ich()] || {})[k] ?? null) === jetzt) { delete sicher[k]; delete wunsch[k]; }   // inzwischen nicht weiter geändert
+      if (jetzt === 0) { pruefeFeier(vorher); if (feierJetzt && Z.ansicht === 'start') zeichne(); }
+    }).catch((e) => { meldung('Nicht gespeichert: ' + e.message, 5000); });
   }
   // Meilenstein oder neuer Rekord: Snoop feiert – einmal pro Tag und Person (gemerkt im Browser)
   const FEIER_KEY = () => 'hasezaehler.feier.' + ich();
@@ -480,15 +468,9 @@
     if (!f || (schon && schon.tage >= f.tage)) return;
     try { localStorage.setItem(FEIER_KEY(), JSON.stringify({ ...f, datum: L.iso(L.heute()) })); } catch (e) { /* egal */ }
     feierJetzt = f;
-    if (Z.ansicht !== 'start') meldung(f.art === 'rekord' ? `Neuer Rekord: ${f.tage} Tage rauchfrei.` : `${f.tage} Tage rauchfrei.`, 4000);
+    if (Z.ansicht !== 'start') { feierJetzt = null; meldung(feierText(f), 4000); }
   }
-  const feierText = (f) => (f.art === 'rekord' ? 'Neuer Rekord' : `Meilenstein · ${f.tage} Tage`);
-  async function entferneTag(k) {
-    const { error } = await sb.from('rauchtage').delete().eq('user_id', ich()).eq('datum', k);
-    if (error) { meldung('Nicht entfernt: ' + error.message, 5000); return; }
-    if (Z.tage[ich()]) delete Z.tage[ich()][k]; zeichne();
-  }
-  $('#smoke-heute').addEventListener('click', () => setzeTag(L.iso(L.heute()), 0));
+  const feierText = (f) => (f.art === 'rekord' ? `Neuer Rekord: ${f.tage} ${f.tage === 1 ? 'Tag' : 'Tage'} rauchfrei` : `${f.tage} Tage rauchfrei`);
   $('#kal-zurueck').addEventListener('click', () => { Z.monat = new Date(Z.monat.getFullYear(), Z.monat.getMonth() - 1, 1); zeichneSmoke(); });
   $('#kal-vor').addEventListener('click', () => { Z.monat = new Date(Z.monat.getFullYear(), Z.monat.getMonth() + 1, 1); zeichneSmoke(); });
 
@@ -497,30 +479,32 @@
     if (!Z.monat) Z.monat = new Date(heute.getFullYear(), heute.getMonth(), 1);
     if (!Z.tag) Z.tag = hIso;
     const m = r.monat(heute.getFullYear(), heute.getMonth());
+    bild('#smoke-bild', 'smoke', { zeug: zubehoerVon(ich()), haltung: r.heute === undefined ? 'offen' : r.heute ? 'geraucht' : feierHeute() ? 'feiert' : 'frei' });
     $('#smoke-kennzahlen').innerHTML =
       kz('Serie', `${r.serie} ${r.serie === 1 ? 'Tag' : 'Tage'}`, true) +
       kz('Rekord', `${r.rekord} ${r.rekord === 1 ? 'Tag' : 'Tage'}`) +
-      kz(`Rauchfrei im ${MONATE[heute.getMonth()]}`, `${m.rauchfrei} ${m.rauchfrei === 1 ? 'Tag' : 'Tage'}`) +
-      kz('Ø pro Rauchtag', r.schnittProRauchtag ? zahl(r.schnittProRauchtag) + '×' : '–');
-    $('#smoke-heute').hidden = r.heute === 0;
+      kz(`frei im ${MONATE[heute.getMonth()]}`, `${m.rauchfrei} ${m.rauchfrei === 1 ? 'Tag' : 'Tage'}`) +
+      kz('je Rauchtag', r.schnittProRauchtag ? zahl(r.schnittProRauchtag) + '×' : '–');
     // Kalender
     const j = Z.monat.getFullYear(), mo = Z.monat.getMonth();
     $('#kal-titel').textContent = `${MONATE[mo]} ${j}`;
     $('#kal-vor').disabled = new Date(j, mo + 1, 1) > heute;
     const versatz = (new Date(j, mo, 1).getDay() + 6) % 7, tageImMonat = new Date(j, mo + 1, 0).getDate();
-    let k = WT_KURZ.map((w) => `<div class="wt">${w}</div>`).join('');
-    for (let i = 0; i < versatz; i++) k += '<div class="kal-tag leer"></div>';
+    let k = WT_KURZ.map((w) => `<span>${w}</span>`).join('');
     for (let d = 1; d <= tageImMonat; d++) {
       const dat = new Date(j, mo, d), iso = L.iso(dat), a = tage[iso], zuk = dat > heute;
-      k += `<button class="kal-tag${a === undefined ? '' : a === 0 ? ' frei' : ' geraucht'}${zuk ? ' zukunft' : ''}${iso === hIso ? ' heute' : ''}${iso === Z.tag ? ' gewaehlt' : ''}" data-tag="${iso}" ${zuk ? 'disabled' : ''}>
-        <span>${d}</span><span class="anz">${a > 0 ? a : a === 0 ? '✓' : ''}</span></button>`;
+      k += `<button class="${a === undefined ? '' : a === 0 ? 'frei' : 'rauch'}${iso === hIso ? ' heute' : ''}" ${d === 1 ? `style="grid-column:${versatz + 1}"` : ''} data-tag="${iso}" aria-pressed="${iso === Z.tag}" aria-label="${tagText({ datum: dat, anzahl: a ?? null })}" ${zuk ? 'disabled' : ''}>${d}${a > 0 ? `<em>${a}</em>` : ''}</button>`;
     }
-    $('#kalender').innerHTML = k;
-    // Editor
-    const a = tage[Z.tag], dat = L.ausIso(Z.tag);
-    $('#tag-editor').innerHTML = `<div class="editor-datum">${Z.tag === hIso ? 'Heute' : langesDatum(dat)}</div>
-      <div class="stepper"><button class="knopf" data-ed="minus" ${a > 0 ? '' : 'disabled'}>−</button><span class="zaehler">${a === undefined ? '–' : a}</span><button class="knopf" data-ed="plus">+</button></div>
-      <div class="editor-knoepfe">${Z.tag === hIso ? '' : `<button class="knopf" data-ed="frei" ${a === 0 ? 'disabled' : ''}>Rauchfrei</button>`}<button class="knopf gefahr" data-ed="weg" ${a === undefined ? 'disabled' : ''}>Entfernen</button></div>`;
+    const kal = $('#kalender'), fokus = kal.contains(document.activeElement) ? document.activeElement.dataset.tag : ''; kal.innerHTML = k;
+    if (fokus) kal.querySelector(`[data-tag="${fokus}"]`)?.focus({ preventScroll: true });
+    // Editor: der gewählte Tag, sonst heute
+    const a = tage[Z.tag], istHeute = Z.tag === hIso, ed = $('#tag-editor');
+    if (!ed.firstChild) ed.innerHTML = `<div class="tag-zeile"><span></span><button class="textlink" data-ed="weg">Entfernen</button></div>
+      <div class="heute"><div class="zaehler" role="group" aria-label="Anzahl"><button data-ed="minus" aria-label="Eins weniger">−1</button><output></output><button data-ed="plus" aria-label="Einmal geraucht">+1</button></div><button class="knopf voll" data-ed="frei"></button></div>`;
+    ed.querySelector('.tag-zeile span').textContent = istHeute ? 'Heute' : langesDatum(L.ausIso(Z.tag)).replace(/ \d{4}$/, '');
+    ed.querySelector('[data-ed="weg"]').hidden = a === undefined; ed.querySelector('[data-ed="minus"]').disabled = !(a > 0);
+    zaehlerSetzen(ed.querySelector('output'), a);
+    const frei = ed.querySelector('[data-ed="frei"]'); frei.hidden = a === 0; frei.textContent = istHeute ? 'Heute rauchfrei' : 'Rauchfrei';
     // Diagramme
     const t30 = r.letzteTage(30), tag = (t) => `${t.datum.getDate()}.${t.datum.getMonth() + 1}.`;
     saeulen($('#smoke-30'), t30.map(tag), [{ daten: t30.map((t) => (t.anzahl > 0 ? t.anzahl : 0)) }],
@@ -533,16 +517,16 @@
   $('#tag-editor').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ed]'); if (!b || b.disabled) return;
     const a = (Z.tage[ich()] || {})[Z.tag];
-    ({ plus: () => setzeTag(Z.tag, (a || 0) + 1), minus: () => setzeTag(Z.tag, Math.max(0, (a || 0) - 1)), frei: () => setzeTag(Z.tag, 0), weg: () => entferneTag(Z.tag) })[b.dataset.ed]();
+    speichereTag(Z.tag, { plus: (a || 0) + 1, minus: Math.max(0, (a || 0) - 1), frei: 0, weg: null }[b.dataset.ed]);
   });
 
   const renner = new Map();   // Person → Snoop in der Serie (bleibt erhalten, damit er weiterläuft statt neu zu starten)
   function zeichneVergleich() {
     const ps = personen(), el = $('#vergleich');
     if (ps.length < 2) {
-      el.innerHTML = `<div class="box-kopf"><span>Vergleich</span></div><p class="leise">Erscheint, sobald weitere Personen etwas eintragen.</p>`;
-      return;
+      el.hidden = true; return;
     }
+    el.hidden = false;
     const n = Z.vglTage;
     const v = L.vergleich(ps.map((p) => ({ id: p, name: name(p), tage: Z.tage[p] || {} })), n, L.heute());
     // Rangliste: Personen als Zeilen – funktioniert für beliebig viele Personen und jede Displaybreite
@@ -562,16 +546,16 @@
     // Serie: jede Person ein Snoop auf ihrer Bahn, Abstand = aktuelle Serie (nur der eigene hat die rote Nase)
     const maxSerie = Math.max(1, ...v.serien);
     const rennReihe = ps.map((p, i) => i).sort((a, b) => v.serien[b] - v.serien[a] || name(ps[a]).localeCompare(name(ps[b]), 'de'));
-    const rennen = `<div class="box-kopf"><span>Serie</span></div><div class="rennen" role="img" aria-label="${esc(rennReihe.map((i) => `${name(ps[i])} ${v.serien[i]} Tage`).join(', '))}">${rennReihe.map((i) =>
+    const rennen = `<h2>Serie</h2><div class="rennen" role="img" aria-label="${esc(rennReihe.map((i) => `${name(ps[i])} ${v.serien[i]} Tage`).join(', '))}">${rennReihe.map((i) =>
       `<div class="bahn${ps[i] === ich() ? ' ich' : ''}"><span class="bahn-name">${esc(name(ps[i]))}</span><div class="bahn-spur" data-renner="${esc(ps[i])}" data-anteil="${v.serien[i] / maxSerie}"></div><span class="bahn-wert">${v.serien[i]}</span></div>`).join('')}</div>`;
-    el.innerHTML = rennen + `<div class="box-kopf"><span>Vergleich</span><wa-radio-group id="vgl-n" label="Zeitraum" orientation="horizontal" value="${n}">${[7, 30, 90].map((x) => `<wa-radio appearance="button" value="${x}">${x} Tage</wa-radio>`).join('')}</wa-radio-group></div>
+    el.innerHTML = rennen + `<div class="box-kopf"><h2>Vergleich</h2><wa-radio-group id="vgl-n" label="Zeitraum" orientation="horizontal" value="${n}">${[7, 30, 90].map((x) => `<wa-radio appearance="button" value="${x}">${x} Tage</wa-radio>`).join('')}</wa-radio-group></div>
       <table class="vgl-tabelle rangliste"><thead><tr><th></th>${SP.map((s) => `<th><button data-vs="${s.k}" class="${s === sp ? 'aktiv' : ''}">${s.t}</button></th>`).join('')}</tr></thead><tbody>
       ${reihe.map((i, platz) => `<tr class="${ps[i] === ich() ? 'ich' : ''}"><td><span class="platz">${platz + 1}</span>${esc(name(ps[i]))}<small>${v.eingetragen[i]} / ${n} eingetragen</small></td>${SP.map((s, k) => `<td class="${bester[k][i] ? 'besser' : ''}">${s.f(s.w[i])}</td>`).join('')}</tr>`).join('')}
       </tbody></table>
       <div class="vgl-mit"><span class="beschr-inline">Du und</span><div class="chips" id="vgl-mit">${andere.map((p) => `<button data-p="${esc(p)}" class="${p === Z.vglMit ? 'aktiv' : ''}">${esc(name(p))}</button>`).join('')}</div></div>
-      <div class="raster zwei">
-        <div><div class="box-kopf"><span>Pro Tag</span><span class="leise">${zwei.map((p, i) => `<span class="punkt${i ? ' zweit' : ''}"></span>${esc(name(p))}`).join(' &nbsp; ')}</span></div><div id="vgl-tag"></div></div>
-        <div><div class="box-kopf"><span>Nach Wochentag</span></div><div id="vgl-woche"></div></div>
+      <div class="raster">
+        <div><div class="box-kopf"><h2>Pro Tag</h2><span class="leise">${zwei.map((p, i) => `<span class="punkt${i ? ' zweit' : ''}"></span>${esc(name(p))}`).join(' &nbsp; ')}</span></div><div id="vgl-tag"></div></div>
+        <div><h2>Nach Wochentag</h2><div id="vgl-woche"></div></div>
       </div>`;
     const wert = (t) => (t === null ? '–' : t === 0 ? 'rauchfrei' : t + '×');
     const tg = (t) => `${t.datum.getDate()}.${t.datum.getMonth() + 1}.`;
@@ -584,13 +568,12 @@
       let w = renner.get(p);
       if (!w) {
         w = document.createElement('div'); w.className = 'bahn-snoop'; w.style.left = '0px';
-        const sv = window.Snoop.erzeuge({ ruhig: true }); if (p !== ich()) sv.classList.add('fremd');
+        const sv = window.Snoop.erzeuge({ fremd: p !== ich() });
         w.appendChild(sv); renner.set(p, w);
       }
       spur.appendChild(w);
-      const sv = w.firstChild, fremd = sv.classList.contains('fremd');
+      const sv = w.firstChild;
       window.Snoop.haltung(sv, heute === undefined ? 'offen' : heute === 0 ? 'frei' : 'geraucht');
-      sv.classList.toggle('fremd', fremd);
       window.Snoop.zubehoer(sv, zubehoerVon(p));
       requestAnimationFrame(() => requestAnimationFrame(() => { w.style.left = `calc((100% - ${w.offsetWidth}px) * ${spur.dataset.anteil})`; }));
     });
@@ -601,15 +584,10 @@
 
   // ------------------------------------------------------------------ Einstellungen
   // Dein Snoop: Zubehör wählen – gilt sofort auf Startseite, Serie, Anmeldung und Ladebildschirm
-  const snoopVorschau = window.Snoop.erzeuge();
-  $('#snoop-vorschau').appendChild(snoopVorschau);
-  window.Snoop.haltung(snoopVorschau, 'frei');
+  const snoopVorschau = window.Snoop.erzeuge({ haltung: 'frei' });
+  $('#snoop-vorschau').append(snoopVorschau);
   const snoopTeile = [['', 'Ohne'], ...Object.entries(window.Snoop.ZUBEHOER).map(([k, z]) => [k, z.name])];
-  $('#snoop-teile').innerHTML = snoopTeile.map(([k, n]) => `<button type="button" class="snoop-teil" data-zub="${k}" aria-pressed="false"><span class="mini"></span>${esc(n)}</button>`).join('');
-  $$('#snoop-teile .snoop-teil').forEach((b) => {
-    const sv = window.Snoop.erzeuge({ ruhig: true }); window.Snoop.haltung(sv, 'frei'); window.Snoop.zubehoer(sv, b.dataset.zub);
-    b.querySelector('.mini').replaceWith(sv);
-  });
+  $('#snoop-teile').innerHTML = snoopTeile.map(([k, n]) => `<button type="button" class="snoop-teil" data-zub="${k}" aria-pressed="false">${F.snoopSvg('frei', k)}${esc(n)}</button>`).join('');
   function zeigeSnoopWahl() {
     const k = zubehoerVon(ich());
     window.Snoop.zubehoer(snoopVorschau, k);
@@ -626,6 +604,7 @@
     if (error) meldung('Snoop nicht gespeichert: ' + error.message, 5000);
   });
   function zeichneEinstellungen() {
+    bild('#profil-bild', 'profil', {});
     zeigeSnoopWahl();
     $('#profil-name').value = name(ich());
     $('#profil-mail').textContent = 'Angemeldet als ' + (Z.user.email || '');
@@ -653,10 +632,8 @@
 
   // ------------------------------------------------------------------ Anmeldung & Start
   // Anmeldung: Snoop sitzt auf dem E-Mail-Feld und hält sich beim Passwort die Augen zu
-  const snoopLogin = window.Snoop.erzeuge();
-  $('#login-snoop').appendChild(snoopLogin);
-  window.Snoop.haltung(snoopLogin, 'offen');
-  window.Snoop.zubehoer(snoopLogin, window.Snoop.eigenesZubehoer());
+  const snoopLogin = window.Snoop.erzeuge({ zeug: window.Snoop.eigenesZubehoer() });
+  $('#login-snoop').append(snoopLogin); bild('#login-bild', 'login', {});
   $('#login-pw').addEventListener('focus', () => window.Snoop.haltung(snoopLogin, 'augen-zu'));
   $('#login-pw').addEventListener('blur', () => window.Snoop.haltung(snoopLogin, 'offen'));
   $('#login-form').addEventListener('submit', async (e) => {
@@ -667,28 +644,18 @@
     window.Snoop.haltung(snoopLogin, 'frei'); window.Snoop.hopp(snoopLogin);
     starten(data.user);
   });
-  /** Laden fehlgeschlagen (meist offline): Snoop schläft auf der Linie, ein Knopf versucht es erneut. */
-  function keineVerbindung() {
-    Z.ansicht = 'start';
-    $$('.ansicht').forEach((x) => { x.hidden = x.id !== 'ansicht-start'; });
-    $('#start-sorten').innerHTML = '';
-    $('#start-smoke').innerHTML = `<div class="himmel"><h1>Keine Verbindung</h1></div>
-      <div class="erde ruhe"><div class="hoehle"></div>
-      <p class="held-unter">${navigator.onLine ? 'Laden fehlgeschlagen' : 'Offline'}</p>
-      <button class="knopf voll" id="erneut">Erneut versuchen</button></div>`;
-    $('#start-sorten').hidden = true;
-    const sv = window.Snoop.erzeuge({ ruhig: true });
-    window.Snoop.haltung(sv, 'schlaf');
-    $('#start-smoke .hoehle').appendChild(sv);
-    $('#erneut').addEventListener('click', async () => { if (await laden()) { zeichne(); window.Snoop.hopp(snoop); } else meldung('Immer noch keine Verbindung.'); });
-  }
-  window.addEventListener('offline', () => { window.Snoop.haltung(snoop, 'schlaf'); meldung('Offline', 4000); });
-  window.addEventListener('online', () => { if (Z.user) neuZeichnen().then(() => window.Snoop.hopp(snoop)); });
+  /** Laden fehlgeschlagen (meist offline): Snoop schläft im Bau, ein Knopf versucht es erneut. */
+  function keineVerbindung() { Z.getrennt = true; $('#getrennt-t').textContent = navigator.onLine ? 'Laden fehlgeschlagen' : 'Keine Verbindung'; zeigeAnsicht('start'); }
+  async function erneut(b) { b.disabled = true; const ok = await laden(); b.disabled = false; if (ok) { zeichne(); if (Z.ansicht === 'start') window.Snoop.hopp($('#welt')); } else meldung('Immer noch keine Verbindung.'); }
+  function ruheBlock() { const d = document.createElement('div'); d.className = 'ruhe'; d.append(window.Snoop.erzeuge({ haltung: 'schlaf' })); d.insertAdjacentHTML('beforeend', '<p>Keine Verbindung</p><button class="knopf voll">Erneut versuchen</button>'); d.querySelector('button').onclick = (e) => erneut(e.currentTarget); return d; }
+  $('#erneut').addEventListener('click', (e) => erneut(e.currentTarget));
+  window.addEventListener('offline', () => { meldung('Offline', 4000); if (Z.user) zeichne(); });
+  window.addEventListener('online', () => { if (Z.user) neuZeichnen(); });
   async function starten(user) {
-    Z.user = user; $('#profil-kuerzel').textContent = kuerzel(ich());
+    Z.user = user;
     $('#login').hidden = true; $('#app').hidden = false;
     const ok = await laden();
-    if (ok) zeichne(); else keineVerbindung();
+    if (ok) zeigeAnsicht('start'); else keineVerbindung();
     window.Snoop.ladeEnde();
     if (ok && !Z.profile[ich()]) fragNachName();
   }
