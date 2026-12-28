@@ -3,7 +3,7 @@
 Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß bis v20 „Hasezähler“, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
-- **Entwurf „HaseBau“ in 3D (2026-12-28, Stufe 1): wartet auf Lucas' Ja, noch nicht übernehmen.** `entwurf.html` mit `welt/` (Plan, Hang, Snoop) und three.js in `vendor/three/`; Bilder `docs/screenshots/entwurf-*.png`. Die App (v21) ist unverändert.
+- **Entwurf „HaseBau“ im Stil des Icons (2026-12-28, Stufe 1, zweite Fassung): wartet auf Lucas' Ja, noch nicht übernehmen.** `entwurf.html` mit `welt/` (`plan.js` Tage → Orte, `formen.js` Snoop, Dinge, Symbole, `szene.js` Ebenen, `welt.js` Bewegung), reines SVG ohne Bibliothek; Bilder `docs/screenshots/entwurf-*.png`. Die App (v21) ist unverändert.
 - v21 (2026-12-28): neue Gestaltung „Der Bau“, neuer Name „Hasenbau“, neues App-Icon. Regeln in `DESIGN.md`.
 - Startseite: Schnitt durch 14 Tage. Rauchfreie Tage graben den Gang, Rauchtage sind Hügel, Snoop sitzt am Tagesstand.
 - Funktionen, Datenbank, `logik.js` und Wegfinder unverändert.
@@ -18,7 +18,8 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß bis v20 „Hasezäh
 - [ ] `sw.js` löscht beim Aktivieren alle fremden Caches der Domain, auch von anderen GitHub-Pages-Apps ➕ 2026-12-28
 
 ## Entscheidungen
-- 2026-12-28 (Entwurf): Rauchtag = Erdhügel auf der Wiese mit einem Wurf je Eintrag, rauchfreier Tag = Kammer im Hang, kein Eintrag = nichts. Kapsel oben trägt Serie und −1/Zahl/+1, damit unten nur die Tab-Leiste schwebt.
+- 2026-12-28 (Entwurf): `icons/entwurf-icon.svg` ist die Grundlage der Designsprache: wenige runde Flächen, sanfte Verläufe, keine Umrisse, keine Texturen. Die realistische 3D-Fassung mit three.js ist verworfen, sie wirkte gruselig.
+- 2026-12-28 (Entwurf): Rauchtag = weicher Erdhügel, eine Kuppe je Eintrag (höchstens 6), rauchfreier Tag = Kammer im Bau, kein Eintrag = nichts. Snoops Zuhause ist immer da, damit auch viele Rauchtage gefüllt aussehen. „Heute rauchfrei“ steht als Sprechblase bei Snoop, nur solange heute offen ist.
 - 2026-12-28: Richtung „Der Bau“ statt „Die Fährte“ (Lucas). „Dark Swiss“ und „Lucas OS Glas“ gelten hier nicht mehr.
 - 2026-12-28: Name „Hasenbau“, weil er die Idee trägt. Speicher-Schlüssel im Browser (`hasezaehler.…`, `hasedb.karte.…`) bleiben, sonst gingen Einstellungen verloren.
 - 2026-12-28: Profil ist fünfter Reiter statt Knopf oben. So braucht das iPhone keine Kopfleiste.
