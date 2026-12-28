@@ -1,5 +1,5 @@
-/* Hasezähler (früher HaseDB) – Snoop, das Maskottchen (Leitmotiv). Ohne Bibliothek: CSS-Keyframes + Klassen am SVG.
- * Snoop sitzt auf der Übersicht auf der heutigen Säule des 14-Tage-Verlaufs und zeigt mit seiner Haltung,
+/* Hasenbau – Snoop, die Leitfigur. Ohne Bibliothek: CSS-Keyframes + Klassen am SVG.
+ * Snoop sitzt auf der Startseite am Ende seines Gangs und zeigt mit seiner Haltung,
  * wie der Tag steht (frei = aufrecht, offen = fragend, geraucht = Ohren angelegt). Außerdem: Ladebildschirm,
  * Meilensteine (Konfetti), Hasenrennen im Vergleich, Anmeldung (hält sich beim Passwort die Augen zu),
  * leere Suche (schnuppert) und keine Verbindung (schläft). */
@@ -54,7 +54,7 @@
   }
 
   // ------------------------------------------------------------ Zubehör (jede Person wählt im Profil eins)
-  // Nur Schwarz, Grau und Warmgrau – die rote Nase bleibt das einzige rote Element.
+  // Nur Erd- und Felltöne – die rote Nase bleibt das einzige rote Element.
   const ZUBEHOER = {
     zylinder: { name: 'Zylinder', ebene: 'kopf', svg: '<rect class="z-dunkel" x="136" y="53" width="46" height="7"/><rect class="z-dunkel" x="143" y="14" width="32" height="40"/><rect class="z-hell" x="143" y="44" width="32" height="5"/>' },
     muetze: { name: 'Mütze', ebene: 'kopf', svg: '<rect class="z-mittel" x="100" y="40" width="74" height="18"/><rect class="z-hell" x="98" y="54" width="80" height="9"/><rect class="z-hell" x="158" y="30" width="11" height="11"/>' },
@@ -88,7 +88,7 @@
   const hopp = (svg) => einmal(svg, 'r-hopp', 560);
   const schnuppern = (svg, an) => svg.classList.toggle('r-schnuppern', !!an);
 
-  /** Rote Quadrate fallen über einem Bereich herab (Konfetti im Dark-Swiss-Stil). */
+  /** Erdkrumen und Licht fallen über einem Bereich herab. */
   function konfetti(bereich) {
     if (ruhig() || !bereich) return;
     const r = bereich.getBoundingClientRect();
@@ -100,7 +100,7 @@
       const q = document.createElement('i');
       const g = 6 + Math.round(Math.random() * 8);
       Object.assign(q.style, { width: g + 'px', height: g + 'px', left: Math.random() * 100 + '%' });
-      if (i % 5 === 0) q.style.background = 'var(--text)';           // ein paar weiße dazwischen
+      if (i % 3 === 0) q.style.background = 'var(--akzent)';
       ebene.appendChild(q);
       q.animate([
         { transform: `translateY(-30px) rotate(0deg)`, opacity: 1 },
@@ -119,7 +119,7 @@
   }
 
   // ------------------------------------------------------------ Ladebildschirm
-  // Steht schon im HTML (zeigt sich sofort, auch vor dem Laden der Daten). Die Linie ist der Fortschritt.
+  // Steht schon im HTML (zeigt sich sofort, auch vor dem Laden der Daten). Der Gang in der Erde ist der Fortschritt.
   const lade = document.getElementById('lade');
   const MIN_MS = 900;
   let zu = false;
@@ -128,7 +128,7 @@
     const warten = Math.max(0, MIN_MS - performance.now());
     setTimeout(() => {
       if (ruhig()) { lade.remove(); return; }
-      lade.classList.add('fertig');                 // Linie läuft voll, Snoop hüpft
+      lade.classList.add('fertig');                 // Gang ist fertig, Snoop hüpft
       hopp(vorlage);
       setTimeout(() => lade.classList.add('weg'), 420);   // Vorhang nach oben
       setTimeout(() => lade.remove(), 950);

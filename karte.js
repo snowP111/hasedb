@@ -1,4 +1,4 @@
-/* HaseDB – Reiter KARTE (ehemals mapApp): 3D-Karte München, Orte (für alle oder für die eigene Gruppe), A*-Wegfinder, eigener Standort.
+/* Hasenbau – Reiter Karte (ehemals mapApp): 3D-Karte München, Orte (für alle oder für die eigene Gruppe), A*-Wegfinder, eigener Standort.
  * Wird erst beim ersten Öffnen des Reiters gestartet: Karte.start({ sb, user, name(uid), gruppeVon(uid), meldung }) */
 window.Karte = (function () {
   'use strict';
@@ -71,63 +71,56 @@ window.Karte = (function () {
   const eigen = (o) => !o.user_id || o.user_id === X.user.id;
 
   // ------------------------------------------------------------------ Karte & Stil
+  const farbe = (n) => getComputedStyle(document.documentElement).getPropertyValue('--k-' + n).trim();   // alle Kartenfarben stehen in style.css
   map = new maplibregl.Map({
-    container: 'karte-map', style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#050506' } }] },
+    container: 'karte-map', style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': farbe('grund') } }] },
     center: [CFG.start.lon, CFG.start.lat], zoom: CFG.start.zoom, pitch: CFG.start.pitch, bearing: CFG.start.bearing,
     maxPitch: 75, attributionControl: false, hash: false,
     maxBounds: [[CFG.muenchen.w, CFG.muenchen.s], [CFG.muenchen.o, CFG.muenchen.n]], minZoom: 10.5, renderWorldCopies: false,
   });
   map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
 
-  const ROT = '#e8253b';
   function umfaerben(st) {
     const vec = Object.keys(st.sources).find((k) => st.sources[k].type === 'vector') || 'openmaptiles';
-    st.light = { anchor: 'viewport', color: '#ffd6da', intensity: 0.32, position: [1.2, 210, 40] };
+    st.light = { anchor: 'viewport', color: farbe('licht'), intensity: 0.3, position: [1.2, 210, 40] };
     const neu = [];
     let hat3d = false;
     for (const l of st.layers) {
       const id = l.id.toLowerCase(), sl = l['source-layer'] || '';
       l.paint = l.paint || {}; l.layout = l.layout || {};
-      if (l.type === 'background') { l.paint['background-color'] = '#050506'; }
+      if (l.type === 'background') { l.paint['background-color'] = farbe('grund'); }
       else if (l.type === 'fill') {
-        let c = '#08080a';
-        if (sl === 'water') c = '#0c0d11';
-        else if (sl === 'park' || sl === 'landcover') c = '#0a0b0b';
-        else if (sl === 'building') { c = '#121214'; l.paint['fill-outline-color'] = '#1d1d21'; }
-        else if (sl === 'aeroway') c = '#0d0d10';
+        let c = farbe('grund');
+        if (sl === 'water') c = farbe('wasser');
+        else if (sl === 'park' || sl === 'landcover') c = farbe('park');
+        else if (sl === 'building') { c = farbe('haus'); l.paint['fill-outline-color'] = farbe('haus-2'); }
+        else if (sl === 'aeroway') c = farbe('haus');
         l.paint['fill-color'] = c; delete l.paint['fill-pattern'];
+        if (sl !== 'building') delete l.paint['fill-outline-color'];
         if (sl !== 'water' && sl !== 'building') l.paint['fill-opacity'] = 0.9;
       } else if (l.type === 'line') {
-        let c = '#2a2a30';
+        let c = farbe('grenze');
         if (sl === 'transportation') {
-          if (/rail|transit|ferry|cable/.test(id)) { c = '#3a3a40'; }
-          else if (/casing/.test(id)) { c = '#120406'; }
-          else if (/motorway|trunk/.test(id)) c = '#ff3349';
-          else if (/primary/.test(id)) c = '#e8253b';
-          else if (/secondary|tertiary/.test(id)) c = '#a81b2c';
-          else if (/path|pedestrian|footway|cycle|steps|track/.test(id)) c = '#3d1016';
-          else c = '#5e121c';
-        } else if (sl === 'waterway') c = '#121620';
-        else if (sl === 'boundary') c = '#2c2c32';
-        else if (sl === 'aeroway') c = '#1a1a1e';
+          if (/rail|transit|ferry|cable/.test(id)) { c = farbe('grenze'); }
+          else if (/casing/.test(id)) { c = farbe('grund'); }
+          else if (/motorway|trunk/.test(id)) c = farbe('strasse-1');
+          else if (/primary/.test(id)) c = farbe('strasse-2');
+          else if (/secondary|tertiary/.test(id)) c = farbe('strasse-3');
+          else if (/path|pedestrian|footway|cycle|steps|track/.test(id)) c = farbe('weg');
+          else c = farbe('strasse-4');
+        } else if (sl === 'waterway') c = farbe('wasser');
+        else if (sl === 'boundary') c = farbe('grenze');
+        else if (sl === 'aeroway') c = farbe('haus-2');
         l.paint['line-color'] = c; delete l.paint['line-pattern'];
       } else if (l.type === 'fill-extrusion') {
         hat3d = true; extrusion(l);
       } else if (l.type === 'symbol') {
         if (sl === 'poi' || sl === 'aerodrome_label' || /poi|shield|oneway/.test(id)) { l.layout.visibility = 'none'; continue; }
-        l.paint['text-color'] = sl === 'transportation_name' ? '#7d7b76' : sl === 'water_name' ? '#3c4455' : '#c9c7c1';
-        l.paint['text-halo-color'] = '#050506'; l.paint['text-halo-width'] = 1.4;
+        l.paint['text-color'] = sl === 'transportation_name' ? farbe('schrift-2') : sl === 'water_name' ? farbe('schrift-wasser') : farbe('schrift');
+        l.paint['text-halo-color'] = farbe('grund'); l.paint['text-halo-width'] = 1.4;
         if (l.paint['icon-opacity'] === undefined) l.paint['icon-opacity'] = 0.6;
       } else if (l.type === 'hillshade' || l.type === 'raster') { l.layout.visibility = 'none'; }
     }
-    // Leuchten der großen Straßen
-    const strasse = st.layers.findIndex((l) => l['source-layer'] === 'transportation' && l.type === 'line');
-    const glow = {
-      id: 'mapapp-glow', type: 'line', source: vec, 'source-layer': 'transportation', minzoom: 10,
-      filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary'], true, false],
-      paint: { 'line-color': ROT, 'line-blur': 6, 'line-opacity': 0.35, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3, 16, 14] },
-    };
-    if (strasse >= 0) st.layers.splice(strasse, 0, glow); else neu.push(glow);
     if (!hat3d) {
       const l = { id: 'mapapp-3d', type: 'fill-extrusion', source: vec, 'source-layer': 'building', minzoom: 13, paint: {} };
       extrusion(l);
@@ -139,7 +132,7 @@ window.Karte = (function () {
   }
   function extrusion(l) {
     l.paint = {
-      'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 8], 0, '#141417', 25, '#1e1e23', 60, '#2c2b31'],
+      'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 8], 0, farbe('haus'), 25, farbe('haus-2'), 60, farbe('haus-3')],
       'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 8],
       'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
       'fill-extrusion-opacity': 0.92,
@@ -162,12 +155,11 @@ window.Karte = (function () {
     // Umrandung: Stadtgrenze München (außen abgedunkelt) – kommt einmal von OpenStreetMap und wird gespeichert
     map.addSource('gebiet', { type: 'geojson', data: gebietDaten() });
     grenzeLaden();
-    map.addLayer({ id: 'gebiet-maske', type: 'fill', source: 'gebiet', paint: { 'fill-color': '#000', 'fill-opacity': 0.45 } });
-    map.addLayer({ id: 'gebiet-rand', type: 'line', source: 'gebiet', paint: { 'line-color': ROT, 'line-width': 1.2, 'line-opacity': 0.55, 'line-dasharray': [4, 3] } });
+    map.addLayer({ id: 'gebiet-maske', type: 'fill', source: 'gebiet', paint: { 'fill-color': farbe('aussen'), 'fill-opacity': 0.5 } });
+    map.addLayer({ id: 'gebiet-rand', type: 'line', source: 'gebiet', paint: { 'line-color': farbe('schrift-2'), 'line-width': 1.2, 'line-opacity': 0.6, 'line-dasharray': [4, 3] } });
     map.addSource('route', { type: 'geojson', data: leer() });
-    map.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ROT, 'line-width': 16, 'line-blur': 10, 'line-opacity': 0.55 } });
-    map.addLayer({ id: 'route-kern', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ff5a6a', 'line-width': 4 } });
-    map.addLayer({ id: 'route-mitte', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffe3e6', 'line-width': 1.2 } });
+    map.addLayer({ id: 'route-rand', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': farbe('grund'), 'line-width': 12 } });
+    map.addLayer({ id: 'route-kern', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': farbe('route'), 'line-width': 7 } });
     if (S.letzteRoute) zeigeRoute(S.letzteRoute);
   });
   const leer = () => ({ type: 'FeatureCollection', features: [] });
@@ -248,7 +240,7 @@ window.Karte = (function () {
     $('#ort-name').textContent = o.name;
     $('#ort-art').innerHTML = ikon(o.kategorie) + `<span>${esc(katName(o.kategorie))}</span>`;
     $('#ort-notiz').textContent = o.notiz || '';
-    $('#ort-wer').textContent = (o.geteilt ? 'FÜR ALLE' : 'PRIVAT') + (eigen(o) ? '' : ' · VON ' + X.name(o.user_id).toUpperCase());
+    $('#ort-wer').textContent = (o.geteilt ? 'Für alle' : 'Privat') + (eigen(o) ? '' : ' · von ' + X.name(o.user_id));
     $('#ort-bearbeiten').hidden = !eigen(o); $('#ort-loeschen').hidden = !eigen(o);
     $('#feld-ort').hidden = false; document.body.classList.add('ort-offen');
     zeichneMarker();
@@ -273,7 +265,7 @@ window.Karte = (function () {
     const q = ($('#orte-suche').value || '').toLowerCase().trim();
     const l = S.orte.filter((o) => !q || o.name.toLowerCase().includes(q) || (o.notiz || '').toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
-    $('#orte-liste').innerHTML = l.length ? l.map((o) => `<li data-id="${esc(o.id)}">${ikon(o.kategorie)}<div><div class="titel">${esc(o.name)}</div><div class="unter">${esc(katName(o.kategorie)).toUpperCase()}${o.geteilt ? ' · FÜR ALLE' : ''}${eigen(o) ? '' : ' · VON ' + esc(X.name(o.user_id)).toUpperCase()}</div></div></li>`).join('')
+    $('#orte-liste').innerHTML = l.length ? l.map((o) => `<li data-id="${esc(o.id)}">${ikon(o.kategorie)}<div><div class="titel">${esc(o.name)}</div><div class="unter">${esc(katName(o.kategorie))}${o.geteilt ? ' · für alle' : ''}${eigen(o) ? '' : ' · von ' + esc(X.name(o.user_id))}</div></div></li>`).join('')
       : `<li class="leer">${S.orte.length ? 'Nichts gefunden.' : 'Noch keine Orte. Rechtsklick (iPhone: lange drücken) auf die Karte markiert einen Ort.'}</li>`;
   }
   $('#orte-suche').addEventListener('input', zeichneListe);
@@ -311,7 +303,7 @@ window.Karte = (function () {
   });
   function setzenModus(an) {
     S.setzen = an; document.body.classList.toggle('setzen', an);
-    $('#knopf-neu').textContent = an ? 'AUF DIE KARTE KLICKEN …' : '+ ORT MARKIEREN';
+    $('#knopf-neu').textContent = an ? 'Auf die Karte tippen …' : 'Ort markieren';
   }
   $('#knopf-neu').addEventListener('click', () => setzenModus(!S.setzen));
 
@@ -534,10 +526,10 @@ window.Karte = (function () {
   $('#knopf-route').addEventListener('click', () => berechne());
 
   async function berechne() {
-    const knopf = $('#knopf-route'); knopf.disabled = true; knopf.textContent = 'BERECHNE …';
+    const knopf = $('#knopf-route'); knopf.disabled = true; knopf.textContent = 'Berechne …';
     try {
       const [a, b] = await Promise.all([punkt('start'), punkt('ziel')]);
-      if (!imGebiet(a) || !imGebiet(b)) { knopf.textContent = 'LADE STRASSEN …'; await grenzeLaden(); }
+      if (!imGebiet(a) || !imGebiet(b)) { knopf.textContent = 'Lade Straßen …'; await grenzeLaden(); }
       const eintrag = await datenFuer(a, b);
       const g = graph(S.modus, eintrag);
       const na = W.naechster(g, a.lat, a.lon), nb = W.naechster(g, b.lat, b.lon);
@@ -554,7 +546,7 @@ window.Karte = (function () {
         `<ol>${r.strassen.filter((s) => s.meter >= 15).map((s) => `<li>${esc(s.name)}<span>${Math.round(s.meter)} m</span></li>`).join('')}</ol>`;
     } catch (err) {
       const e = $('#route-ergebnis'); e.hidden = false; e.innerHTML = `<div class="hinweis fehler" style="margin:0">${esc(err.message || 'Standort nicht verfügbar')}</div>`;
-    } finally { knopf.disabled = false; knopf.textContent = 'ROUTE BERECHNEN'; }
+    } finally { knopf.disabled = false; knopf.textContent = 'Route berechnen'; }
   }
   const gesamtVorab = (r, na, nb) => r.meter + na.meter + nb.meter;
   function zeigeRoute(R) {
@@ -575,18 +567,18 @@ window.Karte = (function () {
     }
     const bb = koord.reduce((m, c) => [[Math.min(m[0][0], c[0]), Math.min(m[0][1], c[1])], [Math.max(m[1][0], c[0]), Math.max(m[1][1], c[1])]], [[a.lon, a.lat], [a.lon, a.lat]]);
     const schmal = window.innerWidth <= 820;
-    map.fitBounds(bb, { padding: schmal ? { top: 90, bottom: window.innerHeight * 0.5, left: 30, right: 30 } : { top: 110, bottom: 90, left: 360, right: 80 }, maxZoom: 17, duration: 900, pitch: map.getPitch(), bearing: map.getBearing() });
+    map.fitBounds(bb, { padding: schmal ? { top: 90, bottom: window.innerHeight * 0.5, left: 30, right: 30 } : { top: 110, bottom: 90, left: 400, right: 100 }, maxZoom: 17, duration: 900, pitch: map.getPitch(), bearing: map.getBearing() });
   }
 
   // ------------------------------------------------------------------ Route verfolgen (eigener Standort nur während einer Route)
   let navWatch = null, ichMarker = null, folgen = false;
   function navStart(gesamt, dauer) {
     $('#nav-text').textContent = `${gesamt.trim()} · ${dauer}`;
-    $('#nav-rest').textContent = 'ROUTE';
+    $('#nav-rest').textContent = 'Route';
     $('#nav-leiste').hidden = false;
     if (window.innerWidth <= 820) $('#feld-links').classList.add('zu');
     if (navWatch === null && navigator.geolocation) {
-      navWatch = navigator.geolocation.watchPosition(position, () => { $('#nav-rest').textContent = 'STANDORT AUS'; }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+      navWatch = navigator.geolocation.watchPosition(position, () => { $('#nav-rest').textContent = 'Standort aus'; }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
     }
   }
   function position(p) {
@@ -600,7 +592,7 @@ window.Karte = (function () {
     for (let i = 0; i < k.length; i++) { const dd = W.distanz(ll[1], ll[0], k[i][1], k[i][0]); if (dd < bd) { bd = dd; bi = i; } }
     let rest = bd;
     for (let i = bi; i + 1 < k.length; i++) rest += W.distanz(k[i][1], k[i][0], k[i + 1][1], k[i + 1][0]);
-    $('#nav-rest').textContent = rest < 25 ? 'ZIEL ERREICHT' : 'NOCH ' + fmtKm(rest).replace(/<[^>]+>/g, ' ').trim().toUpperCase();
+    $('#nav-rest').textContent = rest < 25 ? 'Ziel erreicht' : 'Noch ' + fmtKm(rest).replace(/<[^>]+>/g, ' ').trim();
   }
   function navEnde() {
     if (navWatch !== null) { navigator.geolocation.clearWatch(navWatch); navWatch = null; }

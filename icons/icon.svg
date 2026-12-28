@@ -1,18 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect width="1024" height="1024" fill="#09090a"/>
-  <text x="104" y="176" font-family="Inter" font-weight="600" font-size="56" letter-spacing="14" fill="#8f8d87">HASEZÄHLER</text>
-  <line x1="104" y1="214" x2="920" y2="214" stroke="#34343a" stroke-width="4"/>
-  <line x1="0" y1="882" x2="1024" y2="882" stroke="#34343a" stroke-width="4"/>
-  <g transform="translate(150 282) scale(3)">
-    <rect fill="#b9b5ad" x="104" y="6" width="16" height="64"/>
-    <rect fill="#ebe9e4" x="20" y="150" width="14" height="14"/>
-    <polygon fill="#ebe9e4" points="30,200 30,140 62,108 122,108 122,200"/>
-    <rect fill="#ebe9e4" x="130" y="182" width="30" height="18"/>
-    <polygon fill="#ebe9e4" points="100,60 156,60 178,82 178,112 100,112"/>
-    <rect fill="#09090a" x="140" y="74" width="10" height="13"/>
-    <rect fill="#ebe9e4" x="141" y="75" width="4" height="4"/>
-    <rect fill="#e8253b" x="172" y="84" width="14" height="12"/>
-    <rect fill="#ebe9e4" x="120" y="0" width="18" height="68"/>
-    <rect fill="#d6d1c8" x="126" y="10" width="6" height="50"/>
+  <!-- Hasenbau: Snoop am Ende seines Gangs. Farben wie in style.css -->
+  <rect width="1024" height="1024" fill="#2a201a"/>
+  <rect width="1024" height="150" fill="#1a1310"/>
+  <rect y="144" width="1024" height="12" fill="#6b5443"/>
+  <path d="M150 150C150 330 170 420 300 470" fill="none" stroke="#a9cde0" stroke-width="76"/>
+  <circle cx="570" cy="570" r="322" fill="#1a1310" stroke="#a9cde0" stroke-width="44"/>
+  <g transform="translate(808 346) scale(-2.3 2.3)">
+    <rect fill="#bfae9d" x="104" y="6" width="16" height="64"/>
+    <rect fill="#f1e8dc" x="20" y="150" width="14" height="14"/>
+    <polygon fill="#f1e8dc" points="30,200 30,140 62,108 122,108 122,200"/>
+    <rect fill="#f1e8dc" x="130" y="182" width="30" height="18"/>
+    <polygon fill="#f1e8dc" points="100,60 156,60 178,82 178,112 100,112"/>
+    <rect fill="#1a1310" x="140" y="74" width="10" height="13"/>
+    <rect fill="#f1e8dc" x="141" y="75" width="4" height="4"/>
+    <rect fill="#e5483a" x="172" y="84" width="14" height="12"/>
+    <rect fill="#f1e8dc" x="120" y="0" width="18" height="68"/>
+    <rect fill="#dccdbc" x="126" y="10" width="6" height="50"/>
   </g>
 </svg>

@@ -1,4 +1,4 @@
-/* Hasezähler (früher HaseDB) – Web-App für Mac und iPhone, mehrere Personen in Gruppen.
+/* Hasenbau (früher Hasezähler, davor HaseDB) – Web-App für Mac und iPhone, mehrere Personen in Gruppen.
  * Sorten je Gruppe (Lucas + patong teilen eine Liste) mit Reviews je Person, Statistik,
  * Smoke-Counter je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, profile, orte). Logik ohne Oberfläche: logik.js */
@@ -40,31 +40,31 @@
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   if (window.Chart) {
     const D = Chart.defaults;
-    D.font.family = css('--sans'); D.font.size = 11; D.color = css('--muted'); D.borderColor = css('--line');
+    D.font.family = css('--schrift'); D.font.size = 12; D.color = css('--text-2'); D.borderColor = css('--rand');
     D.plugins.legend.display = false;
-    Object.assign(D.plugins.tooltip, { backgroundColor: css('--surface-2'), borderColor: css('--line-strong'), borderWidth: 1, cornerRadius: 0, titleColor: css('--text'), bodyColor: css('--text'), padding: 10, displayColors: false, caretSize: 0 });
+    Object.assign(D.plugins.tooltip, { backgroundColor: css('--erde'), borderColor: css('--rand'), borderWidth: 1, cornerRadius: 10, titleColor: css('--text'), bodyColor: css('--text'), padding: 10, displayColors: false, caretSize: 0 });
     D.elements.bar.borderRadius = { topLeft: 4, topRight: 4 };
-    D.animation.duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 250;
+    D.animation.duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160;
   }
   const diagramme = new Map();
-  /** Säulendiagramm (Chart.js) in el. reihen: [{ daten:[…] }] – Reihe 0 rot (du), Reihe 1 weiß. tips(i) = Text beim Antippen. */
+  /** Säulendiagramm (Chart.js) in el. reihen: [{ daten:[…] }] – Reihe 0 = du (Akzent), Reihe 1 = Vergleich (gedeckt). tips(i) = Text beim Antippen. */
   function saeulen(el, labels, reihen, tips, opts) {
     opts = opts || {};
     if (diagramme.has(el.id)) { diagramme.get(el.id).destroy(); diagramme.delete(el.id); }
     if (!window.Chart) { el.innerHTML = '<p class="leise">Diagramm nicht geladen.</p>'; return; }
     el.innerHTML = '<div class="diagramm"><canvas></canvas></div>';
-    const farben = opts.farbe ? [opts.farbe] : [css('--accent'), css('--text')];
-    // Eine Reihe: grau, nur der höchste Wert rot (Rot markiert, es füllt nicht). Zwei Reihen: du rot, Vergleich weiß.
-    const spitze = (d) => { const i = d.indexOf(Math.max(...d)); return d.map((x, j) => (x > 0 && j === i ? css('--accent') : css('--muted'))); };
+    const farben = opts.farbe ? [opts.farbe] : [css('--akzent'), css('--daten')];
+    // Eine Reihe: gedeckt, nur der höchste Wert trägt den Akzent. Zwei Reihen: du im Akzent, Vergleich gedeckt.
+    const spitze = (d) => { const i = d.indexOf(Math.max(...d)); return d.map((x, j) => (x > 0 && j === i ? css('--akzent') : css('--daten'))); };
     diagramme.set(el.id, new Chart(el.querySelector('canvas'), {
       type: 'bar',
-      data: { labels, datasets: reihen.map((r, k) => ({ data: r.daten, backgroundColor: !opts.farbe && reihen.length === 1 ? spitze(r.daten) : farben[k] || css('--muted'), hoverBackgroundColor: opts.farbe || reihen.length === 1 ? css('--text') : k ? '#fff' : css('--accent-hell'), barPercentage: reihen.length > 1 ? 0.9 : 0.72, categoryPercentage: 0.8 })) },
+      data: { labels, datasets: reihen.map((r, k) => ({ data: r.daten, backgroundColor: !opts.farbe && reihen.length === 1 ? spitze(r.daten) : farben[k] || css('--daten'), hoverBackgroundColor: css('--text'), barPercentage: reihen.length > 1 ? 0.9 : 0.72, categoryPercentage: 0.8 })) },
       options: {
         responsive: true, maintainAspectRatio: false,
         interaction: { mode: 'index', intersect: false },
         scales: {
-          x: { grid: { display: false }, border: { color: css('--line') }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: opts.labels || 15 } },
-          y: { display: !opts.schlicht, beginAtZero: true, border: { display: false }, grid: { color: css('--line') }, ticks: { precision: 0, maxTicksLimit: 4 } },
+          x: { grid: { display: false }, border: { color: css('--rand') }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: opts.labels || 15 } },
+          y: { display: !opts.schlicht, beginAtZero: true, border: { display: false }, grid: { color: css('--rand') }, ticks: { precision: 0, maxTicksLimit: 4 } },
         },
         plugins: { tooltip: { filter: (c) => c.datasetIndex === 0, callbacks: { title: () => '', label: (c) => tips(c.dataIndex) } } },
       },
@@ -164,9 +164,8 @@
   // ------------------------------------------------------------------ Ansichten
   function zeigeAnsicht(a) {
     Z.ansicht = a;
-    const reiter = a === 'statistik' ? 'start' : a;   // Statistik gehört zur Übersicht, Profil liegt oben rechts
+    const reiter = a === 'statistik' ? 'start' : a;   // Statistik gehört zum Start
     $$('#reiter button').forEach((b) => b.classList.toggle('aktiv', b.dataset.ansicht === reiter));
-    $('#profil-knopf').classList.toggle('aktiv', a === 'einstellungen');
     $$('.ansicht').forEach((s) => { s.hidden = s.id !== 'ansicht-' + a; });
     $('main').scrollTop = 0;
     if (a === 'karte') {
@@ -177,65 +176,105 @@
   }
   $$('#reiter button').forEach((b) => b.addEventListener('click', () => zeigeAnsicht(b.dataset.ansicht)));
   function zeichne() {
-    if (Z.user) $('#profil-knopf').textContent = kuerzel(ich());
+    if (Z.user) $('#profil-kuerzel').textContent = kuerzel(ich());
     ({ start: zeichneStart, sorten: zeichneSorten, statistik: zeichneStatistik, smoke: zeichneSmoke, einstellungen: zeichneEinstellungen })[Z.ansicht]?.();
   }
 
   // ------------------------------------------------------------------ Bausteine
-  const kz = (titel, wert, rot) => `<div class="kennzahl${rot ? ' rot' : ''}"><div class="k-titel">${esc(titel)}</div><div class="k-wert">${esc(wert)}</div></div>`;
+  const kz = (titel, wert, haupt) => `<div class="kennzahl${haupt ? ' haupt-wert' : ''}"><div class="k-titel">${esc(titel)}</div><div class="k-wert">${esc(wert)}</div></div>`;
   function reviewKuerzel(h) {
     return h.reviews.map((r) => `<span class="kuerzel${r.user_id === ich() ? ' ich' : ''}" title="${esc(name(r.user_id))}">${esc(kuerzel(r.user_id))}</span>`).join('') || '<span class="leise">–</span>';
   }
   function balken(werte, fmt) {
     const max = Math.max(1e-9, ...werte.map((x) => x.wert)), erster = werte.findIndex((x) => x.wert === max);
     if (!werte.length) return '<p class="leise">Noch keine Daten.</p>';
-    return '<div class="balken">' + werte.map((x, j) => `<div class="balken-zeile" title="${esc(x.tip || '')}"><span class="bn">${esc(x.name)}</span><span class="bb"><i class="${j === erster ? '' : 'grau'}" style="width:${(100 * x.wert / max).toFixed(1)}%"></i></span><span class="bw">${esc(fmt ? fmt(x.wert) : x.wert)}</span></div>`).join('') + '</div>';
+    return '<div class="balken">' + werte.map((x, j) => `<div class="balken-zeile" title="${esc(x.tip || '')}"><span class="bn">${esc(x.name)}</span><span class="bb"><i class="${j === erster ? 'spitze' : ''}" style="width:${(100 * x.wert / max).toFixed(1)}%"></i></span><span class="bw">${esc(fmt ? fmt(x.wert) : x.wert)}</span></div>`).join('') + '</div>';
   }
 
-  // ------------------------------------------------------------------ Übersicht
-  // Zwei klar getrennte Teile: oben/links der Smoke-Counter als große Aussage mit Verlauf und einer Hauptaktion,
-  // unten/rechts die Sorten mit einer Kennzahl, kleiner THC-Grafik und den neuesten Einträgen.
+  // ------------------------------------------------------------------ Start
+  // Schnitt durch die Erde: rauchfreie Tage graben den Gang tiefer, Rauchtage liegen als Hügel über der Grasnarbe.
+  // Snoop sitzt heute am Ende des Gangs (rauchfrei) oder oben (offen, geraucht). Darunter die Sorten als Kammern.
   /** Zubehör einer Person (eigenes notfalls aus dem Gerät, falls die Spalte noch fehlt). */
   const zubehoerVon = (p) => (Z.zubehoer && Z.zubehoer[p] !== undefined ? Z.zubehoer[p] : p === ich() ? window.Snoop.eigenesZubehoer() : '');
-  const WT_BUCHST = ['S', 'M', 'D', 'M', 'D', 'F', 'S'];
-  // Snoop sitzt neben der Serie in der Headline – ein einziges Element, das bei jedem Neuzeichnen umzieht (Animationen laufen weiter)
+  // Ein einziger Snoop, der bei jedem Neuzeichnen umzieht (Animationen laufen weiter)
   const snoopSitz = document.createElement('button');
   snoopSitz.className = 'snoop-sitz'; snoopSitz.type = 'button'; snoopSitz.setAttribute('aria-label', 'Snoop');
   const snoop = window.Snoop.erzeuge();
   snoopSitz.appendChild(snoop);
   snoopSitz.addEventListener('click', () => window.Snoop.hopp(snoop));
   let snoopFreude = false;
+
+  /** 14 Tage mit Lauf (= wievielter rauchfreier Tag in Folge, auch von vor dem Fenster gezählt). */
+  function schnittTage(r) {
+    let lauf = 0;
+    return r.letzteTage(400).map((t) => { lauf = t.anzahl === 0 ? lauf + 1 : 0; return { ...t, lauf }; }).slice(-14);
+  }
+  let schnitt = null, snoopOben = null;
+  /** Gang als Linie zeichnen und Snoop setzen – hängt an der Breite, darum auch bei Größenänderung. */
+  function zeichneGang() {
+    const el = $('#schnitt'); if (!el || !schnitt || !el.clientWidth) return;
+    const stil = getComputedStyle(el), px = (n) => parseFloat(stil.getPropertyValue(n));
+    const luft = px('--luft'), tiefe = px('--tiefe'), kammer = px('--hoehle'), r = kammer / 2, b = el.clientWidth;
+    const x = [...el.querySelectorAll('.s-tag')].map((t) => t.offsetLeft + t.offsetWidth / 2);
+    const max = Math.max(7, ...schnitt.map((t) => t.lauf));
+    const grund = tiefe - r - 40;   // tiefster Punkt, darunter stehen die Wochentage
+    const y = schnitt.map((t, k) => luft + Math.max(k === 13 ? r + 12 : 0, 30 + (grund - 30) * (t.lauf / max)));
+    let wege = '', i = 0;
+    while (i < 14) {
+      if (!schnitt[i].lauf) { i++; continue; }
+      let j = i; while (j < 13 && schnitt[j + 1].lauf) j++;
+      // Einstieg: vom Rand (Lauf begann früher) oder von der Grasnarbe
+      let d = schnitt[i].lauf > 1 ? `M-20 ${y[i]}L${x[i]} ${y[i]}` : `M${x[i] - 20} ${luft + 7}C${x[i] - 18} ${y[i] - 6} ${x[i] - 12} ${y[i]} ${x[i]} ${y[i]}`;
+      const steig = (k) => (k <= i || k >= j ? 0 : (y[k + 1] - y[k - 1]) / (x[k + 1] - x[k - 1]));   // weiche Kurve durch alle Tage
+      for (let k = i + 1; k <= j; k++) { const w = (x[k] - x[k - 1]) / 3; d += `C${x[k - 1] + w} ${y[k - 1] + w * steig(k - 1)} ${x[k] - w} ${y[k] - w * steig(k)} ${x[k]} ${y[k]}`; }
+      const aktuell = j === 13 || (j === 12 && schnitt[13].anzahl === null);
+      if (aktuell && j === 12) d += `C${x[12] + 20} ${y[12]} ${x[13]} ${y[12]} ${x[13]} ${luft}`;   // heute offen: Snoop ist am Eingang
+      wege += `<path class="gang${aktuell ? ' aktuell' : ''}" d="${d}"/>`;
+      i = j + 1;
+    }
+    const drin = schnitt[13].lauf > 0;
+    if (drin) wege += `<circle class="hoehle-rand" cx="${x[13]}" cy="${y[13]}" r="${r}"/>`;
+    const svg = el.querySelector('svg');
+    svg.setAttribute('viewBox', `0 0 ${b} ${luft + tiefe}`); svg.innerHTML = wege;
+    // Snoop zieht von seinem letzten Platz zum neuen: zurück in den Bau oder hinaus
+    const huegel = schnitt[13].anzahl > 0 ? el.querySelector('.s-tag.heute i').offsetHeight : 0;
+    const oben = Math.round((drin ? y[13] + r * 0.72 : luft - huegel) - snoopSitz.offsetHeight);
+    if (snoopOben !== null && snoopOben !== oben) { snoopSitz.style.transition = 'none'; snoopSitz.style.top = snoopOben + 'px'; void snoopSitz.offsetHeight; snoopSitz.style.transition = ''; }
+    snoopSitz.style.top = oben + 'px'; snoopSitz.style.left = Math.round(x[13] - snoopSitz.offsetWidth / 2) + 'px';
+    snoopOben = oben;
+  }
+  new ResizeObserver(() => { snoopOben = null; zeichneGang(); }).observe($('#start-smoke'));
+
   function zeichneStart() {
     const heute = L.heute(), r = L.rauch(Z.tage[ich()] || {}, heute);
     const status = r.heute === undefined ? 'Heute noch offen' : r.heute === 0 ? 'Heute rauchfrei' : `Heute ${r.heute}× geraucht`;
     // Platz im Vergleich (nach Serie)
     const ps = personen(), serien = ps.map((p) => L.rauch(Z.tage[p] || {}, heute).serie);
     const platz = 1 + serien.filter((x) => x > r.serie).length;
-    // Verlauf der letzten 14 Tage: rauchfrei = weißer Block, geraucht = rote Säule (Höhe = Anzahl), offen = Linie
-    const t14 = r.letzteTage(14), max = Math.max(1, ...t14.map((t) => t.anzahl || 0));
-    const verlauf = t14.map((t, i) => {
+    schnitt = schnittTage(r);
+    const max = Math.max(1, ...schnitt.map((t) => t.anzahl || 0));
+    const tage = schnitt.map((t, i) => {
       const art = t.anzahl === null ? 'offen' : t.anzahl === 0 ? 'frei' : 'geraucht';
-      const h = art === 'geraucht' ? Math.max(18, Math.round(100 * t.anzahl / max)) : art === 'frei' ? 100 : 0;
       const text = `${t.datum.getDate()}.${t.datum.getMonth() + 1}.: ${art === 'offen' ? 'nicht eingetragen' : art === 'frei' ? 'rauchfrei' : t.anzahl + '× geraucht'}`;
-      return `<div class="v-tag ${art}${i === 13 ? ' heute' : ''}" title="${text}" aria-label="${text}"><div class="v-saeule"><i style="height:${h}%"></i></div><span>${WT_BUCHST[t.datum.getDay()]}</span></div>`;
+      return `<div class="s-tag ${art}${i === 13 ? ' heute' : ''}" title="${text}"><div class="s-luft">${art === 'geraucht' ? `<i style="height:${Math.round(30 + 70 * t.anzahl / max)}%"></i>` : ''}</div><span>${i === 13 ? 'Heute' : WT_KURZ[(t.datum.getDay() + 6) % 7]}</span></div>`;
     }).join('');
     const fh = feierHeute();
-    $('#start-smoke').innerHTML = `<div class="label${fh ? ' feier' : ''}">${esc(fh ? feierText(fh) : langesDatum(heute))}</div>
-      <h1 class="held"><span class="rot">${r.serie}</span> ${r.serie === 1 ? 'Tag' : 'Tage'}<span class="snoop-platz"></span><br>rauchfrei.</h1>
-      <p class="held-unter">${status} · Rekord ${r.rekord} ${r.rekord === 1 ? 'Tag' : 'Tage'}</p>
-      <div class="verlauf" role="img" aria-label="Die letzten 14 Tage">${verlauf}</div>
-      <div class="start-aktion">
-        <button class="knopf voll" data-smoke="frei" ${r.heute === 0 ? 'disabled' : ''}>HEUTE RAUCHFREI</button>
-        <button class="knopf" data-smoke="plus" aria-label="Einmal geraucht">+1</button>
-        <button class="knopf" data-smoke="minus" aria-label="Eins weniger" ${r.heute > 0 ? '' : 'disabled'}>−1</button>
+    $('#start-smoke').innerHTML = `<div class="himmel start-kopf">
+        <div><p class="datum${fh ? ' feier' : ''}">${esc(fh ? feierText(fh) : langesDatum(heute))}</p>
+        <h1 class="held"><b>${r.serie}</b> ${r.serie === 1 ? 'Tag' : 'Tage'} rauchfrei</h1>
+        <p class="held-unter">${status} · Rekord ${r.rekord} ${r.rekord === 1 ? 'Tag' : 'Tage'}</p></div>
       </div>
-      <div class="start-links">
-        <button class="textlink" data-geh="smoke">Kalender</button>
-        ${ps.length > 1 ? `<button class="textlink" data-geh="smoke" data-ziel="vergleich">Platz ${platz} von ${ps.length}</button>` : ''}
+      <div class="schnitt" id="schnitt" role="group" aria-label="Die letzten 14 Tage"><svg aria-hidden="true"></svg>${tage}</div>
+      <div class="erde start-aktion">
+        <button class="knopf voll" data-smoke="frei" ${r.heute === 0 ? 'disabled' : ''}>Heute rauchfrei</button>
+        <button class="knopf" data-smoke="minus" aria-label="Eins weniger" ${r.heute > 0 ? '' : 'disabled'}>−1</button>
+        <button class="knopf" data-smoke="plus" aria-label="Einmal geraucht">+1</button>
+        <span class="start-links"><button class="textlink" data-geh="smoke">Kalender</button>
+        ${ps.length > 1 ? `<button class="textlink" data-geh="smoke" data-ziel="vergleich">Platz ${platz} von ${ps.length}</button>` : ''}</span>
       </div>`;
 
-    // Snoop sitzt in der Headline neben der Serie und schaut zur Zahl; Haltung = Lage des Tages
-    $('#start-smoke .snoop-platz').appendChild(snoopSitz);
+    $('#schnitt').appendChild(snoopSitz);
+    zeichneGang();
     window.Snoop.haltung(snoop, r.heute === undefined ? 'offen' : r.heute === 0 ? 'frei' : 'geraucht');
     window.Snoop.zubehoer(snoop, zubehoerVon(ich()));
     if (!navigator.onLine) window.Snoop.haltung(snoop, 'schlaf');
@@ -244,15 +283,15 @@
 
     // Sorten
     const s = L.statistik(Z.hases), neu = Z.hases.slice().sort((a, b) => b.id - a.id).slice(0, 3);
-    $('#start-sorten').innerHTML = `<div class="label rot-label">SORTEN</div>
-      <div class="sorten-zahl"><span>${s.anzahl}</span>${s.anzahl === 1 ? 'Sorte' : 'Sorten'}</div>
-      <p class="held-unter">${s.leer ? 'Noch keine Einträge.' : `Ø ${zahl(s.schnitt)} % THC · ${s.mitReview} mit Review`}</p>
-      <div id="start-thc" class="start-grafik"></div>
-      <button class="textlink" data-geh="statistik">Statistik</button>
-      ${neu.length ? `<div class="label start-neu">NEU DABEI</div>
-        <div class="liste-zeilen">${neu.map((h) => `<button class="zeile" data-hase="${h.id}"><span><b>${esc(h.name)}</b><small>${zahl(h.thc, 2)} % THC</small></span><span class="pfeil">→</span></button>`).join('')}</div>` : ''}`;
+    $('#start-sorten').hidden = false;
+    $('#start-sorten').innerHTML = `<div class="kammer">
+        <div class="box-kopf"><span>Sorten</span><button class="textlink" data-geh="statistik">Statistik</button></div>
+        <div class="sorten-zahl"><b>${s.anzahl}</b><span>${s.leer ? 'Noch keine Einträge' : `Ø ${zahl(s.schnitt)} % THC<br>${s.mitReview} mit Review`}</span></div>
+        <div id="start-thc" class="start-grafik"></div></div>
+      ${neu.length ? `<div class="kammer"><div class="box-kopf"><span>Neu dabei</span></div>
+        <div class="liste-zeilen">${neu.map((h) => `<button class="zeile" data-hase="${h.id}"><b>${esc(h.name)}</b><small>${zahl(h.thc, 2)} % THC</small></button>`).join('')}</div></div>` : ''}`;
     const v = L.thcVerteilung(Z.hases, 2);
-    if (v.length) saeulen($('#start-thc'), v.map((x) => x.name), [{ daten: v.map((x) => x.wert) }], (i) => `${v[i].name} % THC: ${v[i].wert} ${v[i].wert === 1 ? 'Sorte' : 'Sorten'}`, { labels: 6, schlicht: true, farbe: css('--line-strong') });
+    if (v.length) saeulen($('#start-thc'), v.map((x) => x.name), [{ daten: v.map((x) => x.wert) }], (i) => `${v[i].name} % THC: ${v[i].wert} ${v[i].wert === 1 ? 'Sorte' : 'Sorten'}`, { labels: 6, schlicht: true, farbe: css('--daten') });
     else $('#start-thc').hidden = true;
   }
   document.addEventListener('click', (e) => {
@@ -282,11 +321,11 @@
     const k = Z.sort.k, auf = Z.sort.auf ? 1 : -1;
     const liste = Z.hases.filter((h) => L.passt(h, f)).sort((a, b) => auf * (k === 'thc' ? a.thc - b.thc : k === 'bestrahlt' ? (a.bestrahlt - b.bestrahlt) || a.name.localeCompare(b.name, 'de') : a.name.localeCompare(b.name, 'de')));
     $$('#tabelle th[data-sort]').forEach((th) => th.classList.toggle('sortiert', th.dataset.sort === k));
-    $('#treffer').textContent = liste.length === Z.hases.length ? `${liste.length} EINTRÄGE` : `${liste.length} VON ${Z.hases.length} EINTRÄGEN`;
+    $('#treffer').textContent = liste.length === Z.hases.length ? `${liste.length} ${liste.length === 1 ? 'Eintrag' : 'Einträge'}` : `${liste.length} von ${Z.hases.length} Einträgen`;
     $('#tabelle tbody').innerHTML = liste.length ? liste.map((h) => `<tr data-hase="${h.id}">
         <td>${esc(h.name)}</td><td class="zahl">${zahl(h.thc, 2)} %</td><td class="terp nur-breit">${esc(L.terpenListe(h.terpene).join(', '))}</td>
-        <td><span class="etikett${h.bestrahlt ? ' ja' : ''}">${h.bestrahlt ? 'JA' : 'NEIN'}</span></td><td>${reviewKuerzel(h)}</td></tr>`).join('')
-      : `<tr class="leer"><td colspan="5"><div class="leer-snoop"></div>${Z.hases.length ? 'Kein Eintrag passt zu den Filtern.' : 'Noch keine Einträge – „+ Neuer Eintrag“.'}</td></tr>`;
+        <td><span class="etikett${h.bestrahlt ? ' ja' : ''}">${h.bestrahlt ? 'Ja' : 'Nein'}</span></td><td>${reviewKuerzel(h)}</td></tr>`).join('')
+      : `<tr class="leer"><td colspan="5"><div class="leer-snoop"></div>${Z.hases.length ? 'Kein Eintrag passt zu den Filtern.' : 'Noch keine Einträge – „Neue Sorte“.'}</td></tr>`;
     // Nichts gefunden: Snoop schnuppert suchend herum
     const leer = $('#tabelle .leer-snoop');
     if (leer) { leer.appendChild(snoopSuche); window.Snoop.haltung(snoopSuche, 'offen'); window.Snoop.schnuppern(snoopSuche, true); }
@@ -330,14 +369,14 @@
     const reviews = gruppe().map((p) => {
       const r = h.reviews.find((x) => x.user_id === p), meins = p === ich();
       return `<div class="review${meins ? ' ich' : ''}" data-person="${p}">
-        <div class="review-wer"><span>${esc(name(p)).toUpperCase()}</span>${meins ? `<button class="verlinkt" data-aktion="review">${r ? 'BEARBEITEN' : 'SCHREIBEN'}</button>` : ''}</div>
+        <div class="review-wer"><span>${esc(name(p))}</span>${meins ? `<button class="verlinkt" data-aktion="review">${r ? 'Bearbeiten' : 'Schreiben'}</button>` : ''}</div>
         <div class="review-text${r ? '' : ' leer'}">${r ? esc(r.text) : 'Noch kein Review.'}</div></div>`;
     }).join('');
-    blatt(h.name, `<div class="detail-werte"><div><span>THC</span><b>${zahl(h.thc, 2)} %</b></div><div><span>BESTRAHLT</span><b>${h.bestrahlt ? 'Ja' : 'Nein'}</b></div></div>
-      <label class="beschr">TERPENE</label>
+    blatt(h.name, `<div class="detail-werte"><div><span>THC</span><b>${zahl(h.thc, 2)} %</b></div><div><span>Bestrahlt</span><b>${h.bestrahlt ? 'Ja' : 'Nein'}</b></div></div>
+      <label class="beschr">Terpene</label>
       <div class="detail-terp">${L.terpenListe(h.terpene).map((t) => `<span class="etikett">${esc(t)}</span>`).join('') || '<span class="leise">–</span>'}</div>
-      <label class="beschr">REVIEWS</label>${reviews}
-      <div class="knopfreihe"><button class="knopf" data-aktion="bearbeiten">BEARBEITEN</button><button class="knopf gefahr" data-aktion="loeschen">LÖSCHEN</button></div>`);
+      <label class="beschr">Reviews</label>${reviews}
+      <div class="knopfreihe"><button class="knopf" data-aktion="bearbeiten">Bearbeiten</button><button class="knopf gefahr" data-aktion="loeschen">Löschen</button></div>`);
     const inhalt = $('#blatt-inhalt');
     inhalt.onclick = async (e) => {
       const a = e.target.closest('[data-aktion]'); if (!a) return;
@@ -352,7 +391,7 @@
       if (art === 'review') {
         const box = inhalt.querySelector(`.review[data-person="${ich()}"]`), alt = (h.reviews.find((x) => x.user_id === ich()) || {}).text || '';
         box.querySelector('.review-text').outerHTML = `<textarea class="eingabe" rows="5" placeholder="Geschmack, Wirkung, Preis-Leistung …">${esc(alt)}</textarea>
-          <div class="knopfreihe"><button class="knopf voll" data-aktion="review-speichern">REVIEW SPEICHERN</button></div>`;
+          <div class="knopfreihe"><button class="knopf voll" data-aktion="review-speichern">Review speichern</button></div>`;
         a.hidden = true; box.querySelector('textarea').focus();
       }
       if (art === 'review-speichern') {
@@ -369,13 +408,13 @@
   function formular(h) {
     const neu = !h, meinReview = '';
     blatt(neu ? 'Neuer Eintrag' : 'Eintrag bearbeiten', `<form id="hase-form">
-      <label class="beschr">NAME</label><input class="eingabe" name="name" placeholder="z. B. Lava Cake" value="${neu ? '' : esc(h.name)}" autocomplete="off">
+      <label class="beschr">Name</label><input class="eingabe" name="name" placeholder="z. B. Lava Cake" value="${neu ? '' : esc(h.name)}" autocomplete="off">
       <div class="zwei-felder"><div><label class="beschr">THC (%)</label><input class="eingabe" name="thc" inputmode="decimal" placeholder="z. B. 24,5" value="${neu ? '' : zahl(h.thc, 2).replace(/,?0+$/, '')}"></div>
       <div><wa-radio-group id="form-bestrahlt" label="Bestrahlt" orientation="horizontal" value="${!neu && h.bestrahlt ? 'ja' : 'nein'}"><wa-radio appearance="button" value="nein">Nein</wa-radio><wa-radio appearance="button" value="ja">Ja</wa-radio></wa-radio-group></div></div>
-      <label class="beschr">TERPENE</label><input class="eingabe" name="terpene" placeholder="durch Komma getrennt, z. B. Myrcen, Limonen" value="${neu ? '' : esc(h.terpene)}" autocomplete="off">
-      ${neu ? `<label class="beschr">DEIN REVIEW (OPTIONAL)</label><textarea class="eingabe" name="review" rows="3" placeholder="Wie war's?">${meinReview}</textarea>` : ''}
+      <label class="beschr">Terpene</label><input class="eingabe" name="terpene" placeholder="durch Komma getrennt, z. B. Myrcen, Limonen" value="${neu ? '' : esc(h.terpene)}" autocomplete="off">
+      ${neu ? `<label class="beschr">Dein Review (optional)</label><textarea class="eingabe" name="review" rows="3" placeholder="Wie war's?">${meinReview}</textarea>` : ''}
       <p class="fehler" id="form-fehler"></p>
-      <div class="knopfreihe"><button class="knopf voll" type="submit">${neu ? 'HINZUFÜGEN' : 'SPEICHERN'}</button>${neu ? '' : '<button class="knopf" type="button" id="form-abbrechen">ABBRECHEN</button>'}</div></form>`);
+      <div class="knopfreihe"><button class="knopf voll" type="submit">${neu ? 'Hinzufügen' : 'Speichern'}</button>${neu ? '' : '<button class="knopf" type="button" id="form-abbrechen">Abbrechen</button>'}</div></form>`);
     const form = $('#hase-form');
     if (!neu) $('#form-abbrechen').onclick = () => details(h);
     form.onsubmit = async (e) => {
@@ -403,10 +442,10 @@
   function zeichneStatistik() {
     const s = L.statistik(Z.hases);
     $('#stat-kennzahlen').innerHTML =
-      kz('SORTEN', s.anzahl) +
+      kz('Sorten', s.anzahl) +
       kz('Ø THC', s.leer ? '–' : zahl(s.schnitt) + ' %', true) +
-      kz('THC VON – BIS', s.leer ? '–' : `${zahl(s.min, 0)}–${zahl(s.max, 0)} %`) +
-      kz('TERPENE', s.terpene.length);
+      kz('THC von – bis', s.leer ? '–' : `${zahl(s.min, 0)}–${zahl(s.max, 0)} %`) +
+      kz('Terpene', s.terpene.length);
     const v = L.thcVerteilung(Z.hases, 2);
     if (v.length) saeulen($('#stat-verteilung'), v.map((x) => x.name), [{ daten: v.map((x) => x.wert) }], (i) => `${v[i].name} % THC: ${v[i].wert} ${v[i].wert === 1 ? 'Eintrag' : 'Einträge'}`);
     else $('#stat-verteilung').innerHTML = '<p class="leise">Noch keine Daten.</p>';
@@ -443,7 +482,7 @@
     feierJetzt = f;
     if (Z.ansicht !== 'start') meldung(f.art === 'rekord' ? `Neuer Rekord: ${f.tage} Tage rauchfrei.` : `${f.tage} Tage rauchfrei.`, 4000);
   }
-  const feierText = (f) => (f.art === 'rekord' ? 'NEUER REKORD' : `MEILENSTEIN · ${f.tage} TAGE`);
+  const feierText = (f) => (f.art === 'rekord' ? 'Neuer Rekord' : `Meilenstein · ${f.tage} Tage`);
   async function entferneTag(k) {
     const { error } = await sb.from('rauchtage').delete().eq('user_id', ich()).eq('datum', k);
     if (error) { meldung('Nicht entfernt: ' + error.message, 5000); return; }
@@ -459,16 +498,17 @@
     if (!Z.tag) Z.tag = hIso;
     const m = r.monat(heute.getFullYear(), heute.getMonth());
     $('#smoke-kennzahlen').innerHTML =
-      kz('SERIE', `${r.serie} ${r.serie === 1 ? 'Tag' : 'Tage'}`, true) +
-      kz('REKORD', `${r.rekord} ${r.rekord === 1 ? 'Tag' : 'Tage'}`) +
-      kz(`RAUCHFREI IM ${MONATE[heute.getMonth()].toUpperCase()}`, `${m.rauchfrei} ${m.rauchfrei === 1 ? 'Tag' : 'Tage'}`) +
-      kz('Ø PRO RAUCHTAG', r.schnittProRauchtag ? zahl(r.schnittProRauchtag) + '×' : '–');
+      kz('Serie', `${r.serie} ${r.serie === 1 ? 'Tag' : 'Tage'}`, true) +
+      kz('Rekord', `${r.rekord} ${r.rekord === 1 ? 'Tag' : 'Tage'}`) +
+      kz(`Rauchfrei im ${MONATE[heute.getMonth()]}`, `${m.rauchfrei} ${m.rauchfrei === 1 ? 'Tag' : 'Tage'}`) +
+      kz('Ø pro Rauchtag', r.schnittProRauchtag ? zahl(r.schnittProRauchtag) + '×' : '–');
+    $('#smoke-heute').hidden = r.heute === 0;
     // Kalender
     const j = Z.monat.getFullYear(), mo = Z.monat.getMonth();
-    $('#kal-titel').textContent = `${MONATE[mo]} ${j}`.toUpperCase();
+    $('#kal-titel').textContent = `${MONATE[mo]} ${j}`;
     $('#kal-vor').disabled = new Date(j, mo + 1, 1) > heute;
     const versatz = (new Date(j, mo, 1).getDay() + 6) % 7, tageImMonat = new Date(j, mo + 1, 0).getDate();
-    let k = WT_KURZ.map((w) => `<div class="wt">${w.toUpperCase()}</div>`).join('');
+    let k = WT_KURZ.map((w) => `<div class="wt">${w}</div>`).join('');
     for (let i = 0; i < versatz; i++) k += '<div class="kal-tag leer"></div>';
     for (let d = 1; d <= tageImMonat; d++) {
       const dat = new Date(j, mo, d), iso = L.iso(dat), a = tage[iso], zuk = dat > heute;
@@ -480,7 +520,7 @@
     const a = tage[Z.tag], dat = L.ausIso(Z.tag);
     $('#tag-editor').innerHTML = `<div class="editor-datum">${Z.tag === hIso ? 'Heute' : langesDatum(dat)}</div>
       <div class="stepper"><button class="knopf" data-ed="minus" ${a > 0 ? '' : 'disabled'}>−</button><span class="zaehler">${a === undefined ? '–' : a}</span><button class="knopf" data-ed="plus">+</button></div>
-      <div class="editor-knoepfe"><button class="knopf" data-ed="frei" ${a === 0 ? 'disabled' : ''}>RAUCHFREI</button><button class="knopf gefahr" data-ed="weg" ${a === undefined ? 'disabled' : ''}>ENTFERNEN</button></div>`;
+      <div class="editor-knoepfe">${Z.tag === hIso ? '' : `<button class="knopf" data-ed="frei" ${a === 0 ? 'disabled' : ''}>Rauchfrei</button>`}<button class="knopf gefahr" data-ed="weg" ${a === undefined ? 'disabled' : ''}>Entfernen</button></div>`;
     // Diagramme
     const t30 = r.letzteTage(30), tag = (t) => `${t.datum.getDate()}.${t.datum.getMonth() + 1}.`;
     saeulen($('#smoke-30'), t30.map(tag), [{ daten: t30.map((t) => (t.anzahl > 0 ? t.anzahl : 0)) }],
@@ -500,16 +540,16 @@
   function zeichneVergleich() {
     const ps = personen(), el = $('#vergleich');
     if (ps.length < 2) {
-      el.innerHTML = `<div class="box-kopf"><span>VERGLEICH</span></div><p class="leise">Erscheint, sobald weitere Personen etwas eintragen.</p>`;
+      el.innerHTML = `<div class="box-kopf"><span>Vergleich</span></div><p class="leise">Erscheint, sobald weitere Personen etwas eintragen.</p>`;
       return;
     }
     const n = Z.vglTage;
     const v = L.vergleich(ps.map((p) => ({ id: p, name: name(p), tage: Z.tage[p] || {} })), n, L.heute());
     // Rangliste: Personen als Zeilen – funktioniert für beliebig viele Personen und jede Displaybreite
     const SP = [
-      { k: 'serie', t: 'SERIE', w: v.serien, hoch: true, f: (x) => x },
-      { k: 'frei', t: 'RAUCH&shy;FREI', w: v.rauchfrei, hoch: true, f: (x) => x },
-      { k: 'geraucht', t: 'GE&shy;RAUCHT', w: v.summen, hoch: false, f: (x) => x + '×' },
+      { k: 'serie', t: 'Serie', w: v.serien, hoch: true, f: (x) => x },
+      { k: 'frei', t: 'Rauch&shy;frei', w: v.rauchfrei, hoch: true, f: (x) => x },
+      { k: 'geraucht', t: 'Ge&shy;raucht', w: v.summen, hoch: false, f: (x) => x + '×' },
     ];
     const best = (s) => { const z = s.hoch ? Math.max(...s.w) : Math.min(...s.w); const anz = s.w.filter((x) => x === z).length; return s.w.map((x) => x === z && anz < s.w.length); };
     const bester = SP.map(best);
@@ -522,16 +562,16 @@
     // Serie: jede Person ein Snoop auf ihrer Bahn, Abstand = aktuelle Serie (nur der eigene hat die rote Nase)
     const maxSerie = Math.max(1, ...v.serien);
     const rennReihe = ps.map((p, i) => i).sort((a, b) => v.serien[b] - v.serien[a] || name(ps[a]).localeCompare(name(ps[b]), 'de'));
-    const rennen = `<div class="box-kopf"><span>SERIE</span></div><div class="rennen" role="img" aria-label="${esc(rennReihe.map((i) => `${name(ps[i])} ${v.serien[i]} Tage`).join(', '))}">${rennReihe.map((i) =>
+    const rennen = `<div class="box-kopf"><span>Serie</span></div><div class="rennen" role="img" aria-label="${esc(rennReihe.map((i) => `${name(ps[i])} ${v.serien[i]} Tage`).join(', '))}">${rennReihe.map((i) =>
       `<div class="bahn${ps[i] === ich() ? ' ich' : ''}"><span class="bahn-name">${esc(name(ps[i]))}</span><div class="bahn-spur" data-renner="${esc(ps[i])}" data-anteil="${v.serien[i] / maxSerie}"></div><span class="bahn-wert">${v.serien[i]}</span></div>`).join('')}</div>`;
-    el.innerHTML = rennen + `<div class="box-kopf"><span>VERGLEICH</span><wa-radio-group id="vgl-n" label="Zeitraum" orientation="horizontal" value="${n}">${[7, 30, 90].map((x) => `<wa-radio appearance="button" value="${x}">${x} Tage</wa-radio>`).join('')}</wa-radio-group></div>
+    el.innerHTML = rennen + `<div class="box-kopf"><span>Vergleich</span><wa-radio-group id="vgl-n" label="Zeitraum" orientation="horizontal" value="${n}">${[7, 30, 90].map((x) => `<wa-radio appearance="button" value="${x}">${x} Tage</wa-radio>`).join('')}</wa-radio-group></div>
       <table class="vgl-tabelle rangliste"><thead><tr><th></th>${SP.map((s) => `<th><button data-vs="${s.k}" class="${s === sp ? 'aktiv' : ''}">${s.t}</button></th>`).join('')}</tr></thead><tbody>
       ${reihe.map((i, platz) => `<tr class="${ps[i] === ich() ? 'ich' : ''}"><td><span class="platz">${platz + 1}</span>${esc(name(ps[i]))}<small>${v.eingetragen[i]} / ${n} eingetragen</small></td>${SP.map((s, k) => `<td class="${bester[k][i] ? 'besser' : ''}">${s.f(s.w[i])}</td>`).join('')}</tr>`).join('')}
       </tbody></table>
-      <div class="vgl-mit"><span class="beschr-inline">DU UND</span><div class="chips" id="vgl-mit">${andere.map((p) => `<button data-p="${esc(p)}" class="${p === Z.vglMit ? 'aktiv' : ''}">${esc(name(p))}</button>`).join('')}</div></div>
-      <div class="raster zwei breit-links" style="margin-top:0">
-        <div><div class="box-kopf"><span>PRO TAG</span><span class="leise">${zwei.map((p, i) => `<span class="punkt${i ? ' weiss' : ''}"></span>${esc(name(p))}`).join(' &nbsp; ')}</span></div><div id="vgl-tag"></div></div>
-        <div><div class="box-kopf"><span>NACH WOCHENTAG</span></div><div id="vgl-woche"></div></div>
+      <div class="vgl-mit"><span class="beschr-inline">Du und</span><div class="chips" id="vgl-mit">${andere.map((p) => `<button data-p="${esc(p)}" class="${p === Z.vglMit ? 'aktiv' : ''}">${esc(name(p))}</button>`).join('')}</div></div>
+      <div class="raster zwei">
+        <div><div class="box-kopf"><span>Pro Tag</span><span class="leise">${zwei.map((p, i) => `<span class="punkt${i ? ' zweit' : ''}"></span>${esc(name(p))}`).join(' &nbsp; ')}</span></div><div id="vgl-tag"></div></div>
+        <div><div class="box-kopf"><span>Nach Wochentag</span></div><div id="vgl-woche"></div></div>
       </div>`;
     const wert = (t) => (t === null ? '–' : t === 0 ? 'rauchfrei' : t + '×');
     const tg = (t) => `${t.datum.getDate()}.${t.datum.getMonth() + 1}.`;
@@ -606,8 +646,8 @@
   function fragNachName() {
     blatt('Wie heißt du?', `<form id="name-form">
       <p class="hinweis">Erscheint bei Reviews, im Vergleich und bei deinen Orten.</p>
-      <label class="beschr">NAME</label><input class="eingabe" name="n" maxlength="40" value="${esc(name(ich()))}" autocomplete="off">
-      <div class="knopfreihe"><button class="knopf voll" type="submit">SPEICHERN</button></div></form>`);
+      <label class="beschr">Name</label><input class="eingabe" name="n" maxlength="40" value="${esc(name(ich()))}" autocomplete="off">
+      <div class="knopfreihe"><button class="knopf voll" type="submit">Speichern</button></div></form>`);
     $('#name-form').onsubmit = async (e) => { e.preventDefault(); if (await nameSpeichern(e.target.n.value)) { blattZu(); zeichne(); } };
   }
 
@@ -632,20 +672,20 @@
     Z.ansicht = 'start';
     $$('.ansicht').forEach((x) => { x.hidden = x.id !== 'ansicht-start'; });
     $('#start-sorten').innerHTML = '';
-    $('#start-smoke').innerHTML = `<div class="keine-verbindung"><div class="snoop-ruhe"></div>
-      <div class="label">${navigator.onLine ? 'Laden fehlgeschlagen' : 'Offline'}</div>
-      <h1 class="held">Keine<br>Verbindung.</h1>
-      <p class="held-unter">Snoop schläft, bis die Daten wieder erreichbar sind.</p>
-      <div class="start-aktion"><button class="knopf voll" id="erneut">ERNEUT VERSUCHEN</button></div></div>`;
+    $('#start-smoke').innerHTML = `<div class="himmel"><h1>Keine Verbindung</h1></div>
+      <div class="erde ruhe"><div class="hoehle"></div>
+      <p class="held-unter">${navigator.onLine ? 'Laden fehlgeschlagen' : 'Offline'}</p>
+      <button class="knopf voll" id="erneut">Erneut versuchen</button></div>`;
+    $('#start-sorten').hidden = true;
     const sv = window.Snoop.erzeuge({ ruhig: true });
     window.Snoop.haltung(sv, 'schlaf');
-    $('#start-smoke .snoop-ruhe').appendChild(sv);
+    $('#start-smoke .hoehle').appendChild(sv);
     $('#erneut').addEventListener('click', async () => { if (await laden()) { zeichne(); window.Snoop.hopp(snoop); } else meldung('Immer noch keine Verbindung.'); });
   }
-  window.addEventListener('offline', () => { window.Snoop.haltung(snoop, 'schlaf'); meldung('Offline – Snoop schläft, bis die Verbindung zurück ist.', 4000); });
+  window.addEventListener('offline', () => { window.Snoop.haltung(snoop, 'schlaf'); meldung('Offline', 4000); });
   window.addEventListener('online', () => { if (Z.user) neuZeichnen().then(() => window.Snoop.hopp(snoop)); });
   async function starten(user) {
-    Z.user = user;
+    Z.user = user; $('#profil-kuerzel').textContent = kuerzel(ich());
     $('#login').hidden = true; $('#app').hidden = false;
     const ok = await laden();
     if (ok) zeichne(); else keineVerbindung();
