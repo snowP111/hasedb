@@ -20,7 +20,6 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 - Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `snoop.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen.
 
 ## Aufgaben
-- [ ] Öffentlichen Schlüssel in `config.js` eintragen, vor dem Übernehmen ➕ 2026-12-29
 - [ ] Erinnerung einrichten: Secrets, Funktion, SQL, danach auf dem iPhone die Probe und die Erinnerung um 18:00 prüfen ➕ 2026-12-29
 - [ ] iPhone 13, Homescreen-App: Ist der leere Streifen unter der Tab-Leiste weg? Die App nimmt dort jetzt die Bildschirmhöhe (`--hoch`), auf dem Gerät noch nicht bestätigt ➕ 2026-12-28
 - [ ] Auf dem echten iPhone prüfen: Abstand der Leiste zum Home-Balken, Tastatur, Homescreen-Start ➕ 2026-12-28

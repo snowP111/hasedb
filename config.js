@@ -7,7 +7,7 @@ window.HASE_CONFIG = {
 
   // Erinnerung: öffentlicher Schlüssel aus werkzeug/schluessel.mjs (leer = Bereich zeigt nur einen Hinweis).
   // Der private Schlüssel gehört nur in die Secrets der Funktion, nie hierher.
-  pushSchluessel: "",
+  pushSchluessel: "BKYvdrbs63rVNmOOzg4OdlbrIKx-M_kgf_4-72m8T2jgPmFqFjiXBbxtt_8HgJi0cI6gWnFsMVU074FDJxChOBI",
 
   // Reiter KARTE
   karte: {
