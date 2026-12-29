@@ -5,8 +5,6 @@ window.Karte = (function () {
   const CFG = window.HASE_CONFIG.karte;
   let X = null;            // Verbindung zur App: sb, user, name(uid), meldung
   let map = null;
-  function start(ctx) {
-  X = ctx;
   const W = window.Wegfinder;
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => Array.from(document.querySelectorAll(s));
@@ -58,10 +56,27 @@ window.Karte = (function () {
   const ikon = (id, cls) => `<svg class="ikon ${cls || ''}" viewBox="0 0 24 24" aria-hidden="true">${IK[id] || IK.sonstiges}</svg>`;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+  // ------------------------------------------------------------------ Vor dem Start
+  const filterStand = () => lokal.get('filter', null) || Object.fromEntries(KAT.map((k) => [k.id, true]));
+  function filterListe(f) {
+    const alleAn = KAT.every((k) => f[k.id]);
+    $('#filter').innerHTML = `<li data-k="alle" class="${alleAn ? 'aktiv' : ''}">${ikon('alle')}<span>Alle</span></li>` +
+      KAT.map((k) => `<li data-k="${k.id}" class="${f[k.id] ? (alleAn ? '' : 'aktiv') : 'aus'}">${ikon(k.id)}<span>${k.name}</span></li>`).join('');
+  }
+  /** Beim Hinwischen: Felder und Kompass stehen schon wie nach dem Start, die Karte selbst lädt erst nach dem Einrasten. */
+  function vorschau() {
+    if (map) { map.triggerRepaint(); return; }
+    filterListe(filterStand()); $('#feld-links').classList.toggle('zu', window.innerWidth <= 820);   // am iPhone gehört die Fläche der Karte, ein Tipp auf einen Reiter öffnet das Feld
+    $('#kompass-nadel').style.transform = `rotate(${-CFG.start.bearing}deg)`;
+  }
+
+  function start(ctx) {
+  X = ctx;
+  vorschau();
   // ------------------------------------------------------------------ Zustand
   const S = {
     orte: lokal.get('orte-' + X.user.id, []),
-    filter: lokal.get('filter', null) || Object.fromEntries(KAT.map((k) => [k.id, true])),
+    filter: filterStand(),
     gewaehlt: null, marker: new Map(),
     modus: 'fuss', daten: null, graphen: {}, boxen: {}, grenze: null, klickZiel: null, punkte: { start: null, ziel: null },
     sb: null, user: null, neuPos: null, bearbeite: null, setzen: false,
@@ -75,7 +90,7 @@ window.Karte = (function () {
   map = new maplibregl.Map({
     container: 'karte-map', style: { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': farbe('grund') } }] },
     center: [CFG.start.lon, CFG.start.lat], zoom: CFG.start.zoom, pitch: CFG.start.pitch, bearing: CFG.start.bearing,
-    maxPitch: 75, attributionControl: false, hash: false,
+    maxPitch: 75, attributionControl: false, hash: false, trackResize: false,   // Größe: siehe passen()
     maxBounds: [[CFG.muenchen.w, CFG.muenchen.s], [CFG.muenchen.o, CFG.muenchen.n]], minZoom: 10.5, renderWorldCopies: false,
   });
   map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
@@ -190,11 +205,7 @@ window.Karte = (function () {
   $('#filter-zu').addEventListener('click', () => $('#feld-links').classList.toggle('zu'));
 
   // ------------------------------------------------------------------ Filter
-  function zeichneFilter() {
-    const alleAn = KAT.every((k) => S.filter[k.id]);
-    $('#filter').innerHTML = `<li data-k="alle" class="${alleAn ? 'aktiv' : ''}">${ikon('alle')}<span>Alle</span></li>` +
-      KAT.map((k) => `<li data-k="${k.id}" class="${S.filter[k.id] ? (alleAn ? '' : 'aktiv') : 'aus'}">${ikon(k.id)}<span>${k.name}</span></li>`).join('');
-  }
+  const zeichneFilter = () => filterListe(S.filter);
   $('#filter').addEventListener('click', (e) => {
     const li = e.target.closest('li'); if (!li) return;
     const k = li.dataset.k;
@@ -317,6 +328,7 @@ window.Karte = (function () {
   });
   map.on('touchmove', (e) => { if (druckStart && (Math.abs(e.point.x - druckStart.x) > 8 || Math.abs(e.point.y - druckStart.y) > 8)) clearTimeout(druckT); });
   map.on('touchend', () => clearTimeout(druckT));
+  map.on('touchcancel', () => clearTimeout(druckT));   // vom Rand aus gewischt
   map.on('movestart', () => clearTimeout(druckT));
 
   map.on('click', (e) => {
@@ -659,16 +671,23 @@ window.Karte = (function () {
   });
 
   // ------------------------------------------------------------------ Start
-  if (window.innerWidth <= 820) $('#feld-links').classList.add('zu');   // am iPhone gehört die Fläche der Karte, ein Tipp auf einen Reiter öffnet das Feld
   zeichneFilter(); zeichneMarker();
   orteLaden();
   window.__karte = { S, map, berechne, datenLaden, W };
   }
 
+  /** Größe nur anpassen, wenn die Karte zu sehen ist und sich etwas geändert hat – nicht versteckt und nicht unter dem Finger. */
+  function passen() {
+    const el = $('#karte-map'), b = el.clientWidth, h = el.clientHeight; if (!map || !b || document.body.classList.contains('wischt')) return;
+    const c = map.getCanvas(); if (c.clientWidth !== b || c.clientHeight !== h) map.resize();
+  }
+  new ResizeObserver(passen).observe($('#karte-map'));
+
   return {
     start,
     gestartet: () => !!map,
-    zeigen() { if (map) setTimeout(() => map.resize(), 30); },
+    vorschau,
+    zeigen() { if (map) setTimeout(passen, 30); },
     neuLaden() { if (window.__karte) window.__karte.datenLaden(true).catch(() => {}); },
   };
 })();

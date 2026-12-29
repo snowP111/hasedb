@@ -2,9 +2,10 @@
  * Sorten je Gruppe (Lucas + patong teilen eine Liste) mit Reviews je Person, Statistik,
  * Smoke-Counter je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, profile, orte). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=22';
-import { kopfbild } from './welt/szene.js?v=22';
-import { Welt } from './welt/welt.js?v=22';
+import * as F from './welt/formen.js?v=23';
+import { kopfbild } from './welt/szene.js?v=23';
+import { Welt } from './welt/welt.js?v=23';
+import { Seiten } from './seiten.js?v=23';
 
 (function () {
   const C = window.HASE_CONFIG, L = window.Logik;
@@ -64,7 +65,7 @@ import { Welt } from './welt/welt.js?v=22';
       type: 'bar',
       data: { labels, datasets: reihen.map((r, k) => ({ data: r.daten, backgroundColor: !opts.farbe && reihen.length === 1 ? spitze(r.daten) : farben[k] || css('--daten'), hoverBackgroundColor: css('--text'), barPercentage: reihen.length > 1 ? 0.9 : 0.72, categoryPercentage: 0.8 })) },
       options: {
-        responsive: true, maintainAspectRatio: false,
+        responsive: true, maintainAspectRatio: false, ...(vorab && { animation: false }),
         interaction: { mode: 'index', intersect: false },
         scales: {
           x: { grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: opts.labels || 15 } },
@@ -171,19 +172,12 @@ import { Welt } from './welt/welt.js?v=22';
   /** aus = Rechteck eines Raums: Die neue Ansicht wächst aus ihm heraus. Ohne aus (Tab-Leiste) wechselt sie sofort. */
   function zeigeAnsicht(a, aus) {
     if (ausklang) ausklang();
+    if (wisch.aktiv) { const r = wisch.r; wisch.weg(); if (r !== nummer(Z.ansicht)) Z.ansicht = REITER[r]; aufraeumen(); }   // Tipp mitten im Einrasten
     const alt = $('#ansicht-' + Z.ansicht), neu = $('#ansicht-' + a), wechsel = alt !== neu;
-    Z.ansicht = a; fahne(-1);
-    const reiter = a === 'statistik' ? 'sorten' : a;   // Statistik gehört zu den Sorten
-    $$('#reiter button').forEach((b) => { const an = b.dataset.ansicht === reiter; b.classList.toggle('aktiv', an); if (an) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-    document.body.dataset.ansicht = a;
+    setzeAnsicht(a);
     neu.hidden = false; neu.scrollTop = 0; rollt();
-    zeichne();
-    const fertig = () => {
-      ausklang = null; $$('.ansicht').forEach((s) => { s.hidden = s !== neu; });
-      if (a !== 'karte') return;
-      if (!window.Karte.gestartet()) window.Karte.start({ sb, user: Z.user, name, gruppeVon, meldung, frage });
-      window.Karte.zeigen();
-    };
+    zeichneAnsicht(a);
+    const fertig = () => { ausklang = null; nurDiese(neu); if (a === 'karte') karteAuf(); };
     if (!aus || !wechsel || ruhig()) { fertig(); if (aus) neu.focus({ preventScroll: true }); return; }
     const r = neu.getBoundingClientRect();
     neu.classList.add('kommt');
@@ -196,16 +190,97 @@ import { Welt } from './welt/welt.js?v=22';
     auf.onfinish = ende;
   }
   $$('#reiter button').forEach((b) => b.addEventListener('click', () => zeigeAnsicht(b.dataset.ansicht)));
+  function setzeAnsicht(a) {
+    Z.ansicht = a; fahne(-1); document.body.dataset.ansicht = a; markiere(nummer(a));
+    $$('#reiter button').forEach((b, i) => { if (i === nummer(a)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  }
+  /** Markierung der Tab-Leiste: lage = Nummer des Reiters, beim Wischen auch dazwischen. */
+  function markiere(lage) {
+    $('#marke').style.transform = `translateX(${(Math.max(0, Math.min(REITER.length - 1, lage)) * 100).toFixed(2)}%)`;
+    $$('#reiter button').forEach((b, i) => b.classList.toggle('aktiv', i === Math.round(lage)));
+  }
+  const nurDiese = (s) => $$('.ansicht').forEach((x) => { x.hidden = x !== s; });
+  function karteAuf() {
+    if (!window.Karte.gestartet()) window.Karte.start({ sb, user: Z.user, name, gruppeVon, meldung, frage });
+    window.Karte.zeigen();
+  }
   /** Gescrollter Inhalt läuft unter Uhrzeit (iPhone) und Navigation (Mac) weich aus. */
   const rollt = () => document.body.classList.toggle('gerollt', $('#ansicht-' + Z.ansicht).scrollTop > 60);
-  $$('.werk').forEach((s) => s.addEventListener('scroll', rollt, { passive: true }));
+  $$('.werk').forEach((s) => s.addEventListener('scroll', () => { if (!wisch.aktiv) rollt(); }, { passive: true }));
 
-  function zeichne() {
-    const werk = $('#ansicht-' + Z.ansicht).querySelector('.platte'), leer = Z.getrennt && ['sorten', 'statistik', 'smoke'].includes(Z.ansicht);
+  /** Neue Daten: die offene Ansicht zeichnen, die übrigen gelten als veraltet. Während eines Wischs erst danach. */
+  function zeichne() { if (wisch.aktiv) { nachholen = true; return; } frisch.clear(); zeichneAnsicht(Z.ansicht); }
+  /** still = im Voraus für den Wisch: ohne Feier, ohne Einblenden der Diagramme. */
+  function zeichneAnsicht(a, still) {
+    vorab = !!still; frisch.set(a, stand());
+    const werk = $('#ansicht-' + a).querySelector('.platte'), leer = Z.getrennt && ['sorten', 'statistik', 'smoke'].includes(a);
     if (werk) { werk.classList.toggle('getrennt', leer); if (leer && !werk.querySelector('.ruhe')) werk.append(ruheBlock()); }
-    if (leer) { bild(`#${Z.ansicht}-bild`, Z.ansicht === 'smoke' ? 'smoke' : 'sorten', { sorten: 0 }); return; }
-    ({ start: zeichneStart, sorten: zeichneSorten, statistik: zeichneStatistik, smoke: zeichneSmoke, einstellungen: zeichneEinstellungen })[Z.ansicht]?.();
+    if (leer) bild(`#${a}-bild`, a === 'smoke' ? 'smoke' : 'sorten', { sorten: 0 });
+    else ({ start: zeichneStart, sorten: zeichneSorten, statistik: zeichneStatistik, smoke: zeichneSmoke, einstellungen: zeichneEinstellungen })[a]?.();
+    vorab = false; if (!still) bereiteVor();
   }
+
+  // ------------------------------------------------------------------ Wischen zwischen den Reitern (Rechnung: wischen.js, Finger und Trackpad: seiten.js)
+  // Seite und Nachbar liegen nebeneinander. Damit der Nachbar beim ersten Bild schon fertig ist, wird er in Ruhe im Voraus gezeichnet.
+  const REITER = $$('#reiter button').map((b) => b.dataset.ansicht), KARTE_RAND = 28;
+  const nummer = (a) => REITER.indexOf(a === 'statistik' ? 'sorten' : a);   // Statistik gehört zu den Sorten
+  const seite = (i) => $('#ansicht-' + (i === nummer(Z.ansicht) ? Z.ansicht : REITER[i]));
+  const frisch = new Map(), stand = () => `${L.iso(L.heute())} ${$('#app').clientWidth}x${$('#app').clientHeight}`;
+  let vorab = false, nachholen = false, vorT = 0;
+  function zeichneVorab(a) {
+    const s = $('#ansicht-' + a), zu = s.hidden; if (frisch.get(a) === stand()) return;
+    if (zu) { s.classList.add('wartet'); s.hidden = false; }                // unsichtbar, aber mit Maßen
+    zeichneAnsicht(a, true);
+    if (zu) { s.hidden = true; s.classList.remove('wartet'); }
+  }
+  function bereiteVor() {
+    clearTimeout(vorT);
+    vorT = setTimeout(() => {
+      if (document.hidden || ruhig()) return;
+      if (wisch.aktiv || wisch.finger || ausklang) { bereiteVor(); return; }
+      const i = nummer(Z.ansicht), a = [REITER[i + 1], REITER[i - 1]].find((n) => n && n !== 'karte' && frisch.get(n) !== stand());
+      if (a) { zeichneVorab(a); bereiteVor(); }
+    }, 250);
+  }
+  /** Seiten so hinlegen, dass „lage“ in der Mitte ist (1,3 = Sorten, zu 30 % schon Smoke). */
+  function lege(lage) {
+    const b = $('#app').clientWidth, l = Math.max(0, Math.floor(lage)), r = Math.min(REITER.length - 1, Math.ceil(lage)), x = (i) => ((i - lage) * b).toFixed(1);
+    for (const i of [l, r]) {
+      const s = seite(i); if (!s.hidden) continue;
+      if (s.id === 'ansicht-karte') window.Karte.vorschau(); else zeichneVorab(REITER[i]);
+      s.hidden = false; s.scrollTop = 0;
+    }
+    REITER.forEach((_, i) => { const s = seite(i); if (!s.hidden) s.style.transform = `translate3d(${x(i)}px,0,0)`; });
+    // Die weichen Kanten oben und unten gehören zur Seite: Sie wandern mit, wenn der Nachbar keine hat
+    const voll = [l, r].filter((i) => REITER[i] !== 'start' && REITER[i] !== 'karte');
+    $('#untergrund').style.transform = `translate3d(${voll.length ? (l !== r && voll.length > 1 ? 0 : x(voll[0])) : b}px,0,0)`;
+    $('#oberkante').style.transform = `translate3d(${x(nummer(Z.ansicht))}px,0,0)`;
+    markiere(lage);
+  }
+  function aufraeumen() {
+    document.body.classList.remove('wischt'); for (const s of [...$$('.ansicht'), $('#untergrund'), $('#oberkante')]) s.style.transform = '';
+    if (nachholen) { nachholen = false; frisch.clear(); }
+  }
+  const wisch = new Seiten($('#app'), {
+    letzter: REITER.length - 1, ruhig, lege, reiter: () => nummer(Z.ansicht),
+    darf(ziel, x) {
+      if (!Z.user || $('wa-drawer[open], wa-dialog[open]') || ziel.closest('input, textarea, select, [contenteditable], wa-switch, wa-slider')) return '';
+      if (wisch.aktiv) return ziel.closest('#ansicht-karte') ? 'rand' : 'ja';
+      return Z.ansicht !== 'karte' ? 'ja' : x < KARTE_RAND || x >= $('#app').clientWidth - KARTE_RAND ? 'rand' : '';   // sonst verschiebt der Finger die Karte
+    },
+    beginn() { if (ausklang) ausklang(); if (!ruhig()) document.body.classList.add('wischt'); welt.los(); },
+    fertig(r) {
+      const alt = seite(nummer(Z.ansicht)), neu = seite(r), fokus = alt.contains(document.activeElement), kante = $('#oberkante');
+      aufraeumen();
+      if (alt !== neu) { setzeAnsicht(REITER[r]); if (neu.hidden) { neu.hidden = false; neu.scrollTop = 0; } } else markiere(r);
+      nurDiese(neu);
+      kante.style.transition = 'none'; rollt(); void kante.offsetWidth; kante.style.transition = '';   // nicht über der neuen Seite ausblenden
+      if (frisch.get(Z.ansicht) !== stand()) zeichneAnsicht(Z.ansicht); else bereiteVor();
+      if (alt === neu) return;
+      if (fokus) neu.focus({ preventScroll: true });
+      if (Z.ansicht === 'karte') karteAuf();
+    },
+  });
 
   // ------------------------------------------------------------------ Bausteine
   const kz = (titel, wert, haupt) => `<div class="${haupt ? 'haupt-wert' : ''}"><b>${esc(wert)}</b>${esc(titel)}</div>`;
@@ -257,12 +332,13 @@ import { Welt } from './welt/welt.js?v=22';
     if (neu && offenerTag >= 0) { const i = offenerTag; offenerTag = -1; fahne(i); }
     const s = $('#start-frei'); s.hidden = !welt.kopf;
     if (welt.kopf) { const b = s.offsetWidth, x = Math.min(welt.el.clientWidth - b - 14, welt.kopf.x - b / 2); s.style.left = x + 'px'; s.style.top = welt.kopf.y - 50 + 'px'; s.style.setProperty('--spitze', welt.kopf.x - x - b / 2 + 'px'); }
+    if (vorab) return;
     if (feierJetzt) { const f = feierJetzt; feierJetzt = null; freude = false; meldung(feierText(f), 4000); window.Snoop.feiern($('#welt'), $('#buehne')); }
     if (freude) { freude = false; window.Snoop.hopp($('#welt')); }
   }
   /** Zahl im Zähler: „–“ heißt offen, 0 heißt rauchfrei. */
   function zaehlerSetzen(o, n) { const t = n === undefined ? '–' : String(n); if (o.textContent !== t) o.innerHTML = `<i>${t}</i>`; o.setAttribute('aria-label', n === undefined ? 'noch offen' : n === 0 ? 'rauchfrei' : n + '×'); }
-  new ResizeObserver(() => { if (Z.user && Z.ansicht === 'start') zeichneStart(); }).observe($('#welt'));
+  new ResizeObserver(() => { if (Z.user && Z.ansicht === 'start' && !wisch.aktiv) zeichneStart(); }).observe($('#welt'));
 
   $('#tasten').addEventListener('click', (e) => {
     const tag = e.target.closest('.tag'); if (tag) { e.stopPropagation(); fahne(+tag.dataset.tagNr); return; }
@@ -467,7 +543,7 @@ import { Welt } from './welt/welt.js?v=22';
     const schon = feierHeute();
     if (!f || (schon && schon.tage >= f.tage)) return;
     try { localStorage.setItem(FEIER_KEY(), JSON.stringify({ ...f, datum: L.iso(L.heute()) })); } catch (e) { /* egal */ }
-    feierJetzt = f;
+    feierJetzt = f; frisch.clear();
     if (Z.ansicht !== 'start') { feierJetzt = null; meldung(feierText(f), 4000); }
   }
   const feierText = (f) => (f.art === 'rekord' ? `Neuer Rekord: ${f.tage} ${f.tage === 1 ? 'Tag' : 'Tage'} rauchfrei` : `${f.tage} Tage rauchfrei`);
@@ -575,7 +651,8 @@ import { Welt } from './welt/welt.js?v=22';
       const sv = w.firstChild;
       window.Snoop.haltung(sv, heute === undefined ? 'offen' : heute === 0 ? 'frei' : 'geraucht');
       window.Snoop.zubehoer(sv, zubehoerVon(p));
-      requestAnimationFrame(() => requestAnimationFrame(() => { w.style.left = `calc((100% - ${w.offsetWidth}px) * ${spur.dataset.anteil})`; }));
+      const lauf = () => { w.style.left = `calc((100% - ${w.offsetWidth}px) * ${spur.dataset.anteil})`; };
+      if (vorab) lauf(); else requestAnimationFrame(() => requestAnimationFrame(lauf));
     });
     $('#vgl-n').addEventListener('change', (e) => { Z.vglTage = +e.target.closest('wa-radio-group').value; zeichneVergleich(); });
     el.querySelector('thead').onclick = (e) => { const b = e.target.closest('[data-vs]'); if (!b) return; Z.vglSort = b.dataset.vs; zeichneVergleich(); };
@@ -597,7 +674,7 @@ import { Welt } from './welt/welt.js?v=22';
     const b = e.target.closest('[data-zub]'); if (!b) return;
     const k = b.dataset.zub;
     window.Snoop.merkeZubehoer(k);
-    (Z.zubehoer = Z.zubehoer || {})[ich()] = k;
+    (Z.zubehoer = Z.zubehoer || {})[ich()] = k; frisch.clear(); bereiteVor();
     zeigeSnoopWahl(); window.Snoop.hopp(snoopVorschau); window.Snoop.zubehoer(snoopLogin, k);
     if (!Z.snoopSpalte) { meldung('Nur auf diesem Gerät gespeichert – für alle sichtbar nach supabase/umbau-snoop.sql.', 5000); return; }
     const { error } = await sb.from('profile').upsert({ user_id: ich(), name: name(ich()), snoop: k || null, geaendert: new Date().toISOString() }, { onConflict: 'user_id' });

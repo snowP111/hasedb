@@ -1,6 +1,6 @@
 /* HaseBau – legt die Szene in die Seite, setzt die Trefferflächen (14 Tage, vier Räume) und bewegt die Ebenen beim Ziehen. */
-import { masse, plan, treffer, ZIELE } from './plan.js?v=22';
-import { baueSzene } from './szene.js?v=22';
+import { masse, plan, treffer, ZIELE } from './plan.js?v=23';
+import { baueSzene } from './szene.js?v=23';
 const ruhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TEMPO = { 'e-himmel': 0.9, 'e-innen': 0.42, 'e-moebel': 0.26, 'e-licht': 0.26, 'e-vorn': -0.18 };
 export class Welt {
@@ -23,12 +23,14 @@ export class Welt {
   schiebe(x) { this.x = x; for (const [e, t] of this.ebenen) if (t) e.style.transform = x ? `translate3d(${(x * t).toFixed(2)}px,0,0)` : ''; }
   /** Ein Raum gibt beim Drücken weich nach und wird heller. */
   druck(n, an) { this.el.querySelectorAll(`[data-raum="${n}"]`).forEach((e) => e.classList.toggle('gedrueckt', an)); }
-  /** Ziehen: höchstens 16 px Versatz, federt beim Loslassen zurück. */
+  /** Lässt einen gedrückten Raum los (der Finger wischt). */
+  los() { this.el.querySelectorAll('.gedrueckt').forEach((e) => e.classList.remove('gedrueckt')); }
+  /** Ziehen mit der Maus: höchstens 16 px Versatz, federt beim Loslassen zurück. Der Finger drückt nur, er wischt zwischen den Reitern. */
   ziehen(flaeche) {
     let x0 = null, b0 = 0, v = 0, zieht = false, raum = null;
     const frei = () => { if (raum) this.druck(raum, false); raum = null; };
     flaeche.addEventListener('pointerdown', (e) => { if (e.button) return; x0 = e.clientX; b0 = this.x; zieht = false; raum = e.target.closest?.('.raum')?.dataset.raum || null; if (raum) this.druck(raum, true); });
-    flaeche.addEventListener('pointermove', (e) => { if (x0 === null) return; if (!zieht) { if (Math.abs(e.clientX - x0) < 8) return; zieht = true; v = 0; this.feder = false; frei(); flaeche.setPointerCapture?.(e.pointerId); } this.schiebe(16 * Math.tanh((b0 + (e.clientX - x0) * 0.16) / 16)); });
+    flaeche.addEventListener('pointermove', (e) => { if (x0 === null) return; if (!zieht) { if (Math.abs(e.clientX - x0) < 8) return; frei(); if (e.pointerType === 'touch') { x0 = null; return; } zieht = true; v = 0; this.feder = false; flaeche.setPointerCapture?.(e.pointerId); } this.schiebe(16 * Math.tanh((b0 + (e.clientX - x0) * 0.16) / 16)); });
     flaeche.addEventListener('click', (e) => { if (zieht) { e.stopPropagation(); e.preventDefault(); zieht = false; } }, true);
     const los = () => { frei(); if (x0 === null) return; x0 = null; if (!zieht) return; if (ruhig()) { this.schiebe(0); return; } let vor = performance.now(); this.feder = true;
       const bild = (t) => { if (!this.feder) return; const n = Math.min(16, Math.max(1, Math.ceil((t - vor) / 16))), dt = Math.min(0.016, Math.max(0, t - vor) / 1000 / n); vor = t; let x = this.x; for (let i = 0; i < n; i++) { v += (-120 * x - 16 * v) * dt; x += v * dt; } if (Math.abs(x) < 0.05 && Math.abs(v) < 0.5) { x = 0; this.feder = false; } this.schiebe(x); if (this.feder) requestAnimationFrame(bild); }; requestAnimationFrame(bild); };
