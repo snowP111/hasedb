@@ -25,7 +25,6 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 
 ## Aufgaben
 - [ ] `supabase/umbau-challenge.sql` im SQL Editor ausführen, danach mit zwei Konten eine Challenge starten, mitmachen, verlassen und löschen ➕ 2026-12-29
-- [ ] Zwei wirklich gleichzeitige Starts gegen echtes PostgreSQL prüfen, PGlite hat nur eine Verbindung ➕ 2026-12-29
 - [ ] Laden seitenweise, bevor `rauchtage` 1000 Zeilen erreicht: Supabase liefert je Abfrage standardmäßig höchstens so viele, dann wären Vergleich und Challenge unvollständig ➕ 2026-12-29
 - [ ] Erinnerung einrichten: Secrets, Funktion, SQL, danach auf dem iPhone die Probe und die Erinnerung um 18:00 prüfen ➕ 2026-12-29
 - [ ] iPhone 13, Homescreen-App: Ist der leere Streifen unter der Tab-Leiste weg? Die App nimmt dort jetzt die Bildschirmhöhe (`--hoch`), auf dem Gerät noch nicht bestätigt ➕ 2026-12-28

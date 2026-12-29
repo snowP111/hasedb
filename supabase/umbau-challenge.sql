@@ -73,6 +73,7 @@ begin
   if p_dauer is null or p_dauer < 1 or p_dauer > 100 then
     raise exception 'Die Dauer muss zwischen 1 und 100 Tagen liegen.' using errcode = '22023';
   end if;
+  perform pg_advisory_xact_lock(hashtext('hasebau_challenge'));   -- gleichzeitige Starts nacheinander, sonst droht ein Deadlock
   begin
     insert into public.challenges (ersteller, beginn, dauer) values (ich, p_beginn, p_dauer) returning id into neu;
   exception when exclusion_violation then
