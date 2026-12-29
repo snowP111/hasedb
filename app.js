@@ -1,12 +1,12 @@
 /* HaseBau (früher Hasenbau, Hasezähler, HaseDB) – Web-App für Mac und iPhone, mehrere Personen in Gruppen.
  * Sorten je Gruppe (Lucas + patong teilen eine Liste) mit Reviews je Person, Statistik,
  * Smoke-Counter je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
- * Daten: Supabase (Tabellen hases, reviews, rauchtage, profile, orte). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=25';
-import { kopfbild } from './welt/szene.js?v=25';
-import { Welt } from './welt/welt.js?v=25';
-import { Seiten } from './seiten.js?v=25';
-import { erinnerung, ZEITEN } from './erinnerung.js?v=25';
+ * Daten: Supabase (Tabellen hases, reviews, rauchtage, profile, orte, challenges, challenge_teilnahme). Logik ohne Oberfläche: logik.js */
+import * as F from './welt/formen.js?v=26';
+import { kopfbild } from './welt/szene.js?v=26';
+import { Welt } from './welt/welt.js?v=26';
+import { Seiten } from './seiten.js?v=26';
+import { erinnerung, ZEITEN } from './erinnerung.js?v=26';
 
 (function () {
   const C = window.HASE_CONFIG, L = window.Logik;
@@ -77,9 +77,10 @@ import { erinnerung, ZEITEN } from './erinnerung.js?v=25';
     }));
   }
 
-  /** Rückfrage vor dem Löschen (Dialog statt confirm()). Liefert true bei „Löschen“. */
-  function frage(titel, text) {
-    const d = $('#bestaetigen');
+  /** Rückfrage vor dem Löschen (Dialog statt confirm()). Liefert true bei „Löschen“. ja = anderer Knopftext für etwas, das nichts löscht. */
+  function frage(titel, text, ja) {
+    const d = $('#bestaetigen'), k = $('#bestaetigen-ja');
+    k.textContent = ja || 'Löschen'; k.classList.toggle('loeschen', !ja); k.classList.toggle('voll', !!ja);
     d.label = titel; $('#bestaetigen-text').textContent = text || '';
     return new Promise((fertig) => {
       let antwort = false;
@@ -114,12 +115,14 @@ import { erinnerung, ZEITEN } from './erinnerung.js?v=25';
 
   // ------------------------------------------------------------------ Laden
   async function laden() {
-    const [h, r, t, p, zb] = await Promise.all([
+    const beginn = Date.now(), [h, r, t, p, zb, ch] = await Promise.all([
       sb.from('hases').select('id,name,thc,terpene,bestrahlt').order('id'),
       sb.from('reviews').select('hase_id,user_id,text,geaendert'),
       sb.from('rauchtage').select('user_id,datum,anzahl'),
       sb.from('profile').select('user_id,name,gruppe'),
       sb.from('profile').select('user_id,snoop'),           // Snoop-Zubehör – Spalte gibt es erst mit umbau-snoop.sql
+      // Die zwei neuesten genügen: höchstens eine geplante oder laufende und das letzte Ergebnis. Gibt es erst mit umbau-challenge.sql
+      sb.from('challenges').select('id,ersteller,beginn,dauer,challenge_teilnahme(user_id)').order('erstellt', { ascending: false }).limit(2),
     ]);
     const fehler = h.error || r.error || t.error || p.error;
     if (fehler) {
@@ -140,6 +143,8 @@ import { erinnerung, ZEITEN } from './erinnerung.js?v=25';
     Z.zubehoer = {};
     if (!zb.error) for (const x of zb.data) Z.zubehoer[x.user_id] = x.snoop || '';
     if (Z.snoopSpalte && Z.zubehoer[ich()] !== undefined) window.Snoop.merkeZubehoer(Z.zubehoer[ich()]);
+    Z.challenges = ch.error ? null : ch.data; Z.geladen = beginn;
+    Z.challengeFehlt = !!ch.error && /^(42P01|42501|PGRST200|PGRST205)$/.test(ch.error.code || '');
     return true;
   }
   async function neuZeichnen() { if (await laden()) zeichne(); }
@@ -218,7 +223,7 @@ import { erinnerung, ZEITEN } from './erinnerung.js?v=25';
     if (werk) { werk.classList.toggle('getrennt', leer); if (leer && !werk.querySelector('.ruhe')) werk.append(ruheBlock()); }
     if (leer) bild(`#${a}-bild`, a === 'smoke' ? 'smoke' : 'sorten', { sorten: 0 });
     else ({ start: zeichneStart, sorten: zeichneSorten, statistik: zeichneStatistik, smoke: zeichneSmoke, einstellungen: zeichneEinstellungen })[a]?.();
-    vorab = false; if (!still) bereiteVor();
+    vorab = false; if (!still) { bereiteVor(); feiereChallenge(); }
   }
 
   // ------------------------------------------------------------------ Wischen zwischen den Reitern (Rechnung: wischen.js, Finger und Trackpad: seiten.js)
@@ -276,7 +281,7 @@ import { erinnerung, ZEITEN } from './erinnerung.js?v=25';
       if (alt !== neu) { setzeAnsicht(REITER[r]); if (neu.hidden) { neu.hidden = false; neu.scrollTop = 0; } } else markiere(r);
       nurDiese(neu);
       kante.style.transition = 'none'; rollt(); void kante.offsetWidth; kante.style.transition = '';   // nicht über der neuen Seite ausblenden
-      if (frisch.get(Z.ansicht) !== stand()) zeichneAnsicht(Z.ansicht); else bereiteVor();
+      if (frisch.get(Z.ansicht) !== stand()) zeichneAnsicht(Z.ansicht); else { bereiteVor(); feiereChallenge(); }
       if (alt === neu) return;
       if (fokus) neu.focus({ preventScroll: true });
       if (Z.ansicht === 'karte') karteAuf();
@@ -588,6 +593,7 @@ import { erinnerung, ZEITEN } from './erinnerung.js?v=25';
       (i) => { const t = t30[i]; return `${WT[t.datum.getDay()].slice(0, 2)} ${tag(t)}: ${t.anzahl === null ? 'nicht eingetragen' : t.anzahl === 0 ? 'rauchfrei' : t.anzahl + '× geraucht'}`; }, { labels: 6 });
     const pw = r.proWochentag();
     saeulen($('#smoke-woche'), WT_KURZ, [{ daten: pw }], (i) => `${WT[(i + 1) % 7]}: ${pw[i]}× geraucht`);
+    zeichneChallenge();
     zeichneVergleich();
   }
   $('#kalender').addEventListener('click', (e) => { const b = e.target.closest('[data-tag]'); if (!b || b.disabled) return; Z.tag = b.dataset.tag; zeichneSmoke(); });
@@ -595,6 +601,110 @@ import { erinnerung, ZEITEN } from './erinnerung.js?v=25';
     const b = e.target.closest('[data-ed]'); if (!b || b.disabled) return;
     const a = (Z.tage[ich()] || {})[Z.tag];
     speichereTag(Z.tag, { plus: (a || 0) + 1, minus: Math.max(0, (a || 0) - 1), frei: 0, weg: null }[b.dataset.ed]);
+  });
+
+  // ------------------------------------------------------------------ Challenge (Rechnung: logik.js, Rechte: supabase/umbau-challenge.sql)
+  const undListe = (n) => (n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' und ' + n[n.length - 1]);
+  const tageWort = (n) => `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
+  /** Mit Stand versehen: aktuell = geplant, laufend oder in Auswertung, letzte = jüngstes Ergebnis. */
+  function challengeStand() {
+    const alle = (Z.challenges || []).map((c) => ({ ...c, stand: L.challenge(c, c.challenge_teilnahme.map((t) => ({ id: t.user_id, name: name(t.user_id), tage: Z.tage[t.user_id] || {} })), new Date()) }));
+    return { aktuell: alle.find((c) => c.stand.phase !== 'beendet'), letzte: alle.find((c) => c.stand.phase === 'beendet') };
+  }
+  function wann(iso, heute) {
+    if (iso === heute) return 'heute'; if (iso === L.plusIso(heute, 1)) return 'morgen';
+    const d = L.ausIso(iso); return `am ${WT[d.getDay()]}, ${d.getDate()}.\u00a0${MONATE[d.getMonth()]}`;
+  }
+  const siegText = (s) => {
+    if (!s.reihe.length) return 'Niemand hat mitgemacht.';
+    const g = s.gewinner; return `${undListe(g.map((r) => name(r.id)))} ${g.length === 1 ? 'hat' : 'haben'} gewonnen`;
+  };
+  const chTabelle = (s) => (!s.reihe.length ? '' : `<table class="vgl-tabelle rangliste ch-tabelle"><thead><tr><th>Platz</th><th>Rauch&shy;frei</th><th>Fehlt noch</th></tr></thead><tbody>${s.reihe.map((r) =>
+    `<tr class="${r.id === ich() ? 'ich' : ''}"><td><span class="platz">${r.platz}</span>${esc(name(r.id))}</td><td>${r.frei}</td><td>${r.fehlt}</td></tr>`).join('')}</tbody></table>`);
+  /** Snoop mit einem Satz: der eigene Stand oder das Ergebnis. */
+  const chStand = (haltung, haupt, text) => `<div class="ch-stand"><div class="snoop-figur" data-h="${haltung}" aria-hidden="true">${F.snoopSvg(haltung, zubehoerVon(ich()))}</div><p>${haupt ? `<b>${esc(haupt)}</b>` : ''}<span class="leise">${esc(text)}</span></p></div>`;
+
+  function zeichneChallenge() {
+    const el = $('#challenge');
+    if (!Z.challenges) { el.innerHTML = `<h2>Challenge</h2><p class="hinweis">${Z.challengeFehlt ? 'Noch nicht eingerichtet. Dafür fehlt supabase/umbau-challenge.sql.' : 'Gerade nicht geladen.'}</p>`; return; }
+    const { aktuell, letzte } = challengeStand();
+    el.innerHTML = (aktuell ? chAktuell(aktuell) : '') + (letzte && (!aktuell || aktuell.stand.phase === 'geplant') ? chErgebnis(letzte, !!aktuell) : '')
+      + (aktuell ? '' : `${letzte ? '' : '<h2>Challenge</h2><p class="hinweis">Wer schafft die meisten rauchfreien Tage? Alle können mitmachen.</p>'}<div class="knopfreihe"><button class="knopf" data-ch="neu">Challenge starten</button></div>`);
+  }
+  function chAktuell(c) {
+    const s = c.stand, ichR = s.reihe.find((r) => r.id === ich()), geplant = s.phase === 'geplant', auswertung = s.phase === 'auswertung';
+    const kopf = geplant ? tageWort(s.dauer) : auswertung ? 'Auswertung ab 12:00' : `Tag ${s.tagNr} von ${s.dauer}`;
+    let stand = '';
+    if (geplant) stand = chStand('offen', `Startet ${wann(c.beginn, s.heute)}`, s.reihe.length ? `Dabei: ${undListe(s.reihe.map((r) => name(r.id)))}` : 'Noch macht niemand mit.');
+    else if (ichR) stand = chStand(ichR.heuteOffen ? 'offen' : 'frei', `Platz ${ichR.platz}${s.reihe.filter((r) => r.platz === ichR.platz).length > 1 ? ', geteilt' : ''}`,
+      `${ichR.frei} von ${s.tagNr} ${s.tagNr === 1 ? 'Tag' : 'Tagen'} rauchfrei${ichR.fehlt ? `, ${ichR.fehlt === 1 ? '1 Eintrag fehlt' : ichR.fehlt + ' Einträge fehlen'} noch` : ichR.heuteOffen ? ', heute ist noch offen' : ''}`);
+    else if (!s.reihe.length) stand = chStand('offen', '', 'Gerade macht niemand mit.');
+    const knopf = [!ichR && s.mitmachen && '<button class="knopf" data-ch="mit">Mitmachen</button>', ichR && '<button class="knopf" data-ch="raus">Verlassen</button>',
+      c.ersteller === ich() && '<button class="knopf gefahr" data-ch="weg">Löschen</button>'].filter(Boolean).join('');
+    return `<div class="box-kopf"><h2>Challenge</h2><span class="leise">${kopf}</span></div>${stand}${geplant ? '' : chTabelle(s)}
+      ${!ichR && s.mitmachen && !geplant ? '<p class="hinweis">Mitmachen geht nur noch heute.</p>' : ''}${auswertung ? '<p class="hinweis">Fehlende Tage lassen sich noch bis 12:00 nachtragen.</p>' : ''}
+      ${!geplant && s.reihe.length > 1 ? '<p class="hinweis">Bei Gleichstand zählen weniger fehlende Einträge, dann weniger geraucht.</p>' : ''}
+      ${knopf ? `<div class="knopfreihe">${knopf}</div>` : ''}`;
+  }
+  function chErgebnis(c, darunter) {
+    const s = c.stand, von = L.ausIso(c.beginn), bis = L.ausIso(s.ende), t = (d) => `${d.getDate()}.${d.getMonth() + 1}.`;
+    return `<div class="box-kopf${darunter ? ' ch-letzte' : ''}"><h2>${darunter ? 'Letzte Challenge' : 'Challenge'}</h2><span class="leise">${c.dauer === 1 ? t(von) : `${t(von)} bis ${t(bis)}`}</span></div>
+      ${chStand(s.gewinner.some((r) => r.id === ich()) ? 'feiert' : 'frei', siegText(s), s.gewinner.length ? `${s.gewinner[0].frei} von ${s.dauer} ${s.dauer === 1 ? 'Tag' : 'Tagen'} rauchfrei` : 'Die Challenge ist vorbei.')}${chTabelle(s)}`;
+  }
+  /** Ergebnis einmal je Gerät feiern, nur wer mitgemacht hat und erst mit Einträgen, die nach der Auswertung geladen sind. */
+  function feiereChallenge() {
+    if (Z.ansicht !== 'smoke' || Z.getrennt || !Z.challenges) return;
+    const c = challengeStand().letzte, key = 'hasezaehler.challenge.' + ich();
+    if (!c || !c.stand.reihe.some((r) => r.id === ich()) || L.challenge(c, [], new Date(Z.geladen)).phase !== 'beendet') return;
+    try { if (localStorage.getItem(key) === c.id) return; localStorage.setItem(key, c.id); } catch (e) { return; }   // ohne Merken lieber keine als jedes Mal
+    meldung(siegText(c.stand), 4000); window.Snoop.feiern($('#smoke-bild'), $('#ansicht-smoke'));
+    window.Snoop.hopp($('#challenge .snoop-figur'));
+  }
+  // Bleibt die App offen, gelten Tageswechsel und 12:00 trotzdem (Berliner Zeit)
+  const chZeit = () => { const b = L.berlin(); return b.tag + (b.stunde < 12); };
+  let chZuletzt = chZeit();
+  setInterval(() => { const z = chZeit(); if (z === chZuletzt || document.hidden || !Z.user) return; chZuletzt = z; neuZeichnen(); }, 20000);
+
+  function challengeFormular() {
+    const heute = L.berlin().tag;
+    blatt('Challenge starten', `<form id="ch-form">
+      <label class="beschr" for="ch-beginn">Start</label><input class="eingabe" id="ch-beginn" type="date" required value="${L.plusIso(heute, 1)}" min="${heute}" max="${L.plusIso(heute, 30)}">
+      <label class="beschr" id="ch-dauer-t">Dauer in Tagen</label>
+      <wa-radio-group id="ch-dauer" aria-labelledby="ch-dauer-t" orientation="horizontal" value="7">${[['7', '7'], ['14', '14'], ['30', '30'], ['eigene', 'Eigene']].map(([w, t]) => `<wa-radio appearance="button" value="${w}">${t}</wa-radio>`).join('')}</wa-radio-group>
+      <input class="eingabe" id="ch-eigene" type="number" inputmode="numeric" min="1" max="100" step="1" placeholder="1 bis 100" aria-label="Eigene Dauer in Tagen" hidden disabled>
+      <p class="fehler" id="ch-fehler" role="alert"></p>
+      <div class="knopfreihe"><button class="knopf voll" type="submit">Starten</button></div>
+      <p class="hinweis" style="margin-top:16px">Alle sehen die Challenge und können bis zum Ende des Starttags mitmachen. Du bist automatisch dabei.</p></form>`);
+    const eigene = $('#ch-eigene');
+    $('#ch-dauer').addEventListener('change', (e) => { const an = e.currentTarget.value === 'eigene'; eigene.hidden = eigene.disabled = !an; eigene.required = an; if (an) eigene.focus(); });
+    $('#ch-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const w = $('#ch-dauer').value, k = e.target.querySelector('[type="submit"]'), fehler = $('#ch-fehler'); fehler.textContent = ''; k.disabled = true;
+      const { error } = await sb.rpc('challenge_starten', { p_beginn: $('#ch-beginn').value, p_dauer: +(w === 'eigene' ? eigene.value : w) });
+      k.disabled = false;
+      if (error && error.code !== '23P01') { fehler.textContent = chFehler(error); return; }
+      blattZu(); await neuZeichnen();
+      meldung(error ? 'Jemand war schneller: Es gibt schon eine Challenge. Hier siehst du sie.' : 'Challenge angelegt', error ? 6000 : undefined);
+    };
+  }
+  const chFehler = (f) => (!navigator.onLine || /fetch|network|load failed|timeout/i.test(f.message) ? 'Keine Verbindung. Versuch es gleich noch einmal.'
+    : f.code === '22023' ? f.message : f.code === '23503' ? 'Diese Challenge gibt es nicht mehr.' : 'Das hat nicht geklappt: ' + f.message);
+  $('#challenge').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-ch]'); if (!b || b.disabled) return;
+    if (b.dataset.ch === 'neu') { challengeFormular(); return; }
+    const c = challengeStand().aktuell; if (!c) { zeichne(); return; }
+    const nurJetzt = !c.stand.mitmachen;
+    if (b.dataset.ch === 'raus' && !(await frage('Challenge verlassen?', nurJetzt ? 'Du kannst danach nicht wieder einsteigen.' : 'Bis zum Ende des Starttags kannst du wieder einsteigen.', 'Verlassen'))) return;
+    if (b.dataset.ch === 'weg' && !(await frage('Challenge löschen?', 'Sie verschwindet für alle, die mitmachen. Das lässt sich nicht rückgängig machen.'))) return;
+    b.disabled = true;
+    const T = sb.from('challenge_teilnahme');
+    const { data, error } = await (b.dataset.ch === 'mit' ? T.insert({ challenge_id: c.id, user_id: ich() })
+      : b.dataset.ch === 'raus' ? T.delete().eq('challenge_id', c.id).eq('user_id', ich()).select('user_id') : sb.from('challenges').delete().eq('id', c.id).select('id'));
+    b.disabled = false;
+    // Verboten heißt beim Löschen: keine Zeile getroffen, kein Fehler
+    const text = error ? (error.code === '23505' ? 'Du bist schon dabei' : error.code === '42501' ? 'Mitmachen geht nur bis zum Ende des Starttags.' : chFehler(error))
+      : b.dataset.ch === 'mit' ? 'Du bist dabei' : !data.length ? 'Das geht nicht mehr, der Stand hat sich geändert.' : b.dataset.ch === 'raus' ? 'Challenge verlassen' : 'Challenge gelöscht';
+    await neuZeichnen(); meldung(text, error || (data && !data.length) ? 5000 : undefined);
   });
 
   const renner = new Map();   // Person → Snoop in der Serie (bleibt erhalten, damit er weiterläuft statt neu zu starten)

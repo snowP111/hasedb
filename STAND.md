@@ -3,6 +3,10 @@
 Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau“ (v21) und „Hasezähler“, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
+- v26 (2026-12-29): Rauchfreie Challenge im Reiter Smoke, über dem Vergleich. Mitteilungen dazu fehlen noch (Auftrag 4b).
+  - Rechnung `challenge()` in `logik.js`: Phase, Plätze, Gewinner, immer Berliner Zeit. Gespeichert wird kein Stand, er kommt aus `rauchtage`.
+  - `supabase/umbau-challenge.sql`: Tabellen `challenges` und `challenge_teilnahme`. Anlegen nur über `challenge_starten`. Fehlt der Umbau, steht dort nur ein Hinweis.
+  - Oberfläche in `app.js` (`zeichneChallenge`, `feiereChallenge`). Die Feier ist je Gerät gemerkt (`hasezaehler.challenge.…`).
 - v25 (2026-12-29): Die Erinnerung kommt von „Snoop“ und fragt „Heute schon 🐰 geraucht?“ (Probe mit „Probe: “ davor). Titel und Text kommen aus dem Push, dieselben stehen als Rückfall in `sw.js`. Die Funktion muss dafür in Supabase neu eingefügt werden.
 - v24 (2026-12-29): Erinnerung per Push, wenn der Tag noch offen ist, je Gerät Mo–Fr (Vorgabe 18:00) und Sa/So (Vorgabe 14:00), im Profil. Kein Zähler am App-Icon.
   - `erinnerung.js`: Abo und Zeile gemeinsam verwalten, Prüfung bei jedem Start und beim Zurückkommen, Abmelden beendet das Abo auch ohne Netz. `sw.js` zeigt die Mitteilung.
@@ -15,12 +19,14 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 - Startseite: Snoops Bau füllt den Bildschirm. Hügel = Rauchtag, kleine Kammer = rauchfrei, vier große Räume führen zu Sorten, Smoke, Karte und Profil. Reines SVG ohne Bibliothek, Code in `welt/`.
 - Statistik ist über den Knopf oben in Sorten erreichbar. Sortieren steht im Filterblatt.
 - Zähler und „Heute rauchfrei“ ändern die Zahl sofort und speichern dahinter. Schlägt das fehl, springt die Zahl zurück und eine Meldung erscheint.
-- Datenbank, `logik.js` und Wegfinder unverändert.
 - Schriften und Bibliotheken liegen lokal. Von außen kommen nur Datenbank, Kartenkacheln und Straßendaten.
-- Tests: `node tests/logik.test.js`, `node tests/graph.test.js`, `node tests/welt.test.mjs` (Tage → Welt, Trefferflächen, Versionsnummern), `node tests/wischen.test.mjs` (Wischen, Caches), `node tests/erinnerung.test.mjs` (Verschlüsselung, Funktion, Service Worker, Gerät), `node tests/erinnerung-sql.test.mjs` (SQL mit PGlite, Aufruf im Kopf der Datei).
+- Tests: `node tests/logik.test.js`, `node tests/graph.test.js`, `node tests/welt.test.mjs` (Tage → Welt, Trefferflächen, Versionsnummern), `node tests/wischen.test.mjs` (Wischen, Caches), `node tests/erinnerung.test.mjs` (Verschlüsselung, Funktion, Service Worker, Gerät), `node tests/erinnerung-sql.test.mjs` und `node tests/challenge-sql.test.mjs` (SQL mit PGlite, Aufruf im Kopf der Datei).
 - Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `snoop.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen.
 
 ## Aufgaben
+- [ ] `supabase/umbau-challenge.sql` im SQL Editor ausführen, danach mit zwei Konten eine Challenge starten, mitmachen, verlassen und löschen ➕ 2026-12-29
+- [ ] Zwei wirklich gleichzeitige Starts gegen echtes PostgreSQL prüfen, PGlite hat nur eine Verbindung ➕ 2026-12-29
+- [ ] Laden seitenweise, bevor `rauchtage` 1000 Zeilen erreicht: Supabase liefert je Abfrage standardmäßig höchstens so viele, dann wären Vergleich und Challenge unvollständig ➕ 2026-12-29
 - [ ] Erinnerung einrichten: Secrets, Funktion, SQL, danach auf dem iPhone die Probe und die Erinnerung um 18:00 prüfen ➕ 2026-12-29
 - [ ] iPhone 13, Homescreen-App: Ist der leere Streifen unter der Tab-Leiste weg? Die App nimmt dort jetzt die Bildschirmhöhe (`--hoch`), auf dem Gerät noch nicht bestätigt ➕ 2026-12-28
 - [ ] Auf dem echten iPhone prüfen: Abstand der Leiste zum Home-Balken, Tastatur, Homescreen-Start ➕ 2026-12-28
@@ -28,6 +34,10 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 - [ ] Am Mac mit dem echten Trackpad wischen: Schwung und Nachrollen, getestet ist bisher nur mit nachgestellten Ereignissen ➕ 2026-12-29
 
 ## Entscheidungen
+- 2026-12-29: Challenge: Niemand fliegt raus. Es zählen rauchfreie Tage, dann weniger fehlende Einträge, dann weniger geraucht, sonst gewinnen alle Gleichen (Lucas).
+- 2026-12-29: Verlassen und Löschen gehen nur bis zur Auswertung (12:00 am Folgetag), danach bleibt das Ergebnis stehen. Einträge ändern wirkt auch danach, ohne zweite Feier (Lucas).
+- 2026-12-29: „Höchstens eine“ ist eine Ausschlussregel über die Zeit vom Anlegen bis zur Auswertung. Ein eindeutiger Index ginge nicht, weil das Ende allein durch Zeitablauf kommt.
+- 2026-12-29: Konto der startenden Person gelöscht: Die Challenge läuft weiter, `ersteller` ist leer, löschen kann sie dann niemand mehr in der App (Lucas).
 - 2026-12-29: Die Zeile „from HaseBau“ in der Mitteilung setzt iOS selbst, sie lässt sich nicht entfernen. Darum steht Snoop im Titel.
 - 2026-12-29: Eigenes Geheimnis für den Zeitplan statt des Supabase-Secret-Keys: pg_net legt es kurz lesbar ab, und mit ihm lässt sich nur die Erinnerung auslösen.
 - 2026-12-29: Scheitert ein Versand, gibt es an dem Tag keinen zweiten Versuch, sonst wären doppelte Mitteilungen möglich (Lucas).

@@ -17,7 +17,7 @@
 <!-- Web Awesome (Dialog, Drawer, Schalter, Auswahl): nur Theme + Loader, lokal in vendor/ -->
 <link rel="stylesheet" href="vendor/webawesome/styles/themes/default.css">
 <script type="module" src="vendor/webawesome/webawesome.loader.js" data-webawesome="vendor/webawesome/"></script>
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=26">
 <!-- Homescreen-App am iPhone: WebKit meldet die Höhe dort um die Statusleiste zu klein, darunter blieb ein leerer Streifen.
      Darum die Bildschirmhöhe direkt nehmen (--hoch), noch vor dem ersten Bild. -->
 <script>if (navigator.standalone) { const setz = () => { const q = innerWidth > innerHeight, s = q ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); document.documentElement.style.setProperty('--hoch', s + 'px'); }; setz(); addEventListener('resize', setz); }</script>
@@ -97,6 +97,7 @@
         <div class="kammer"><h2>Letzte 30 Tage</h2><div id="smoke-30"></div></div>
         <div class="kammer"><h2>Nach Wochentag</h2><div id="smoke-woche"></div></div>
       </div>
+      <div class="kammer vergleich" id="challenge"></div>
       <div class="kammer vergleich" id="vergleich"></div>
     </div>
   </section>
@@ -251,11 +252,11 @@
 <script src="vendor/supabase/supabase.js"></script>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
 <script src="vendor/chartjs/chart.umd.min.js"></script>
-<script src="config.js?v=25"></script>
-<script src="logik.js?v=25"></script>
-<script src="graph.js?v=25"></script>
-<script src="karte.js?v=25"></script>
-<script type="module" src="snoop.js?v=25"></script>
-<script type="module" src="app.js?v=25"></script>
+<script src="config.js?v=26"></script>
+<script src="logik.js?v=26"></script>
+<script src="graph.js?v=26"></script>
+<script src="karte.js?v=26"></script>
+<script type="module" src="snoop.js?v=26"></script>
+<script type="module" src="app.js?v=26"></script>
 </body>
 </html>
