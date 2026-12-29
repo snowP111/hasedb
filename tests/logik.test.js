@@ -74,5 +74,47 @@ eq('Feier: Serie sinkt', L.feier(7, 0, 7), null);
 eq('Feier: 150 ist Meilenstein', L.istMeilenstein(150), true);
 eq('Feier: 60 nicht', L.istMeilenstein(60), false);
 
+// Challenge
+const um = (t) => new Date(t);                                             // Zeitpunkte mit Zeitzone, damit der Test überall gleich rechnet
+const folge = (von, werte) => Object.fromEntries(werte.map((a, i) => [L.plusIso(von, i), a]).filter(([, a]) => a !== null));
+const ch = (beginn, dauer, leute, jetzt) => L.challenge({ beginn, dauer }, Object.entries(leute).map(([n, w]) => ({ id: n, name: n, tage: Array.isArray(w) ? folge(beginn, w) : w })), um(jetzt));
+const kurz = (s) => s.reihe.map((r) => `${r.platz} ${r.name} ${r.frei}/${r.fehlt}/${r.geraucht}`);
+const B = '2027-02-01', NACH = '2027-02-04T12:00:00+01:00';                 // 3 Tage: 1. bis 3. Februar, danach beendet
+let c = ch(B, 3, { Anna: [5, 5, 0], Ben: [0, 0, 9] }, NACH);
+eq('Challenge: rauchfreie Tage zuerst', kurz(c), ['1 Ben 2/0/9', '2 Anna 1/0/10']);
+eq('Challenge: Gewinner', c.gewinner.map((r) => r.name), ['Ben']);
+eq('Challenge: Gleichstand, weniger ohne Eintrag', kurz(ch(B, 3, { Anna: [0, null, null], Ben: [0, 7, null], Cem: [0, 9, 9] }, NACH)), ['1 Cem 1/0/18', '2 Ben 1/1/7', '3 Anna 1/2/0']);
+eq('Challenge: Gleichstand, weniger geraucht', kurz(ch(B, 3, { Anna: [0, 3, 1], Ben: [0, 1, 2] }, NACH)), ['1 Ben 1/0/3', '2 Anna 1/0/4']);
+c = ch(B, 3, { Cem: [0, 1, 2], Anna: [2, 0, 1], Ben: [9, 9, 9], Dana: [0, 2, 2] }, NACH);
+eq('Challenge: ganz gleich, Platz geteilt', kurz(c), ['1 Anna 1/0/3', '1 Cem 1/0/3', '3 Dana 1/0/4', '4 Ben 0/0/27']);
+eq('Challenge: mehrere Gewinner', c.gewinner.map((r) => r.name), ['Anna', 'Cem']);
+eq('Challenge: ohne Eintrag ist nie rauchfrei', kurz(ch(B, 3, { Anna: [] }, NACH)), ['1 Anna 0/3/0']);
+c = ch(B, 3, { Anna: [0], Ben: [0, 0], Cem: [0, 4] }, '2027-02-02T20:00:00+01:00');
+eq('Challenge: heute offen ist kein Fehler', kurz(c), ['1 Ben 2/0/0', '2 Anna 1/0/0', '3 Cem 1/0/4']);
+eq('Challenge: heute offen ist gemerkt', c.reihe.map((r) => r.heuteOffen), [false, true, false]);
+eq('Challenge: Tag 2, noch kein Gewinner', [c.phase, c.tagNr, c.gewinner.length], ['laeuft', 2, 0]);
+eq('Challenge: nachgetragen wirkt sofort', [[0, null, 0], [0, 0, 0]].map((w) => kurz(ch(B, 3, { Anna: w }, NACH))[0]), ['1 Anna 2/1/0', '1 Anna 3/0/0']);
+eq('Challenge: Tage davor und danach zählen nicht', kurz(ch(B, 3, { Anna: { '2027-01-31': 0, '2027-02-01': 0, '2027-02-04': 8 } }, NACH)), ['1 Anna 1/2/0']);
+c = ch(B, 3, { Anna: [0, 0], Ben: [0, 0, 1] }, '2027-02-04T11:59:59+01:00');
+eq('Challenge: vor 12:00 kein Gewinner', [c.phase, c.gewinner.length, c.reihe[1].fehlt], ['auswertung', 0, 1]);
+c = ch(B, 3, { Anna: [0, 0], Ben: [0, 0, 1] }, NACH);
+eq('Challenge: ab 12:00 steht der Gewinner fest', [c.phase, c.gewinner.map((r) => r.name)], ['beendet', ['Ben']]);
+eq('Challenge: Tage später weiter beendet, auch vormittags', ch(B, 3, { Anna: [0] }, '2027-02-09T08:00:00+01:00').phase, 'beendet');
+c = ch(B, 3, {}, NACH);
+eq('Challenge: niemand macht mit', [c.reihe, c.gewinner], [[], []]);
+c = ch(B, 3, { Anna: { '2027-01-31': 0 } }, '2027-01-31T23:59:59+01:00');
+eq('Challenge: geplant', [c.phase, c.tagNr, c.mitmachen, kurz(c)], ['geplant', 0, true, ['1 Anna 0/0/0']]);
+eq('Challenge: Mitmachen bis zum Ende des Starttags', ['2027-02-01T23:59:59+01:00', '2027-02-02T00:00:00+01:00'].map((t) => ch(B, 3, {}, t).mitmachen), [true, false]);
+c = ch('2026-12-30', 5, { Anna: [0, 0, 0, 2, 0] }, '2027-01-04T12:00:00+01:00');
+eq('Challenge: Jahreswechsel', [c.ende, kurz(c)], ['2027-01-03', ['1 Anna 4/0/2']]);
+eq('Challenge: Monatswechsel im Schaltjahr', ch('2028-02-28', 3, {}, '2028-03-01T10:00:00+01:00').ende, '2028-03-01');
+// Zeitumstellung: 28.03.2027 hat 23 Stunden, 31.10.2027 hat 25
+c = ch('2027-03-27', 3, { Anna: [0, 0, 0] }, '2027-03-29T23:59:00+02:00');
+eq('Challenge: Sommerzeit, letzter Tag', [c.phase, c.tagNr, c.reihe[0].frei], ['laeuft', 3, 3]);
+eq('Challenge: Sommerzeit am Folgetag', ['2027-03-28T11:59:00+02:00', '2027-03-28T12:00:00+02:00'].map((t) => ch('2027-03-27', 1, {}, t).phase), ['auswertung', 'beendet']);
+eq('Challenge: Winterzeit am Folgetag', ['2027-10-31T11:59:00+01:00', '2027-10-31T12:00:00+01:00'].map((t) => ch('2027-10-30', 1, {}, t).phase), ['auswertung', 'beendet']);
+eq('Challenge: Winterzeit, Tage zählen', ch('2027-10-30', 3, { Anna: [0, 0, 0] }, '2027-11-01T09:00:00+01:00').tagNr, 3);
+eq('Berlin statt UTC', [L.berlin(um('2026-12-31T23:30:00Z')), L.berlin(um('2027-07-01T22:00:00Z'))], [{ tag: '2027-01-01', stunde: 0 }, { tag: '2027-07-02', stunde: 0 }]);
+
 console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);
 process.exit(fail ? 1 : 0);

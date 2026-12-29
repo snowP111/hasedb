@@ -139,6 +139,39 @@
     return { tage, summen, rauchfrei, eingetragen, serien: r.map((x) => x.serie), rekorde: r.map((x) => x.rekord), wochentage: r.map((x) => x.proWochentag()) };
   }
 
+  // ---------------------------------------------------------------- Challenge (Regeln: STAND.md, Rechte: supabase/umbau-challenge.sql)
+  const BERLIN = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Berlin', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit' });
+  /** Zeitpunkt → Tag und Stunde in Berlin, egal wo das Gerät gerade ist. */
+  function berlin(jetzt) {
+    const t = Object.fromEntries(BERLIN.formatToParts(jetzt || new Date()).map((x) => [x.type, x.value]));
+    return { tag: `${t.year}-${t.month}-${t.day}`, stunde: +t.hour };
+  }
+  const plusIso = (t, n) => iso(plusTage(ausIso(t), n));
+  /**
+   * Stand einer Challenge. c: { beginn, dauer }, teilnehmer: [{ id, name, tage }], jetzt: Date
+   * phase: geplant | laeuft | auswertung (letzter Tag vorbei, bis 12:00 nachtragen) | beendet
+   * reihe: sortiert nach rauchfreien Tagen, dann weniger ohne Eintrag, dann weniger geraucht; Gleiche teilen sich den Platz.
+   * gewinner: alle auf Platz 1, aber erst wenn sie beendet ist.
+   */
+  function challenge(c, teilnehmer, jetzt) {
+    const { tag, stunde } = berlin(jetzt), ende = plusIso(c.beginn, c.dauer - 1), folgetag = plusIso(ende, 1);
+    const phase = tag < c.beginn ? 'geplant' : tag <= ende ? 'laeuft' : tag === folgetag && stunde < 12 ? 'auswertung' : 'beendet';
+    const tage = [];
+    for (let i = 0; i < c.dauer; i++) { const t = plusIso(c.beginn, i); if (t > tag) break; tage.push(t); }
+    const reihe = teilnehmer.map((p) => {
+      const r = { id: p.id, name: p.name, frei: 0, fehlt: 0, geraucht: 0, heuteOffen: false };
+      for (const t of tage) {
+        const a = p.tage[t];
+        if (a === undefined || a === null) { if (t === tag) r.heuteOffen = true; else r.fehlt++; } else if (a === 0) r.frei++; else r.geraucht += a;
+      }
+      return r;
+    });
+    const rang = (a, b) => b.frei - a.frei || a.fehlt - b.fehlt || a.geraucht - b.geraucht;
+    reihe.sort((a, b) => rang(a, b) || a.name.localeCompare(b.name, 'de'));
+    reihe.forEach((r, i) => { r.platz = i && rang(reihe[i - 1], r) === 0 ? reihe[i - 1].platz : i + 1; });
+    return { phase, tagNr: tage.length, dauer: c.dauer, ende, heute: tag, mitmachen: tag <= c.beginn, reihe, gewinner: phase === 'beendet' ? reihe.filter((r) => r.platz === 1) : [] };
+  }
+
   // Meilensteine für Snoop: 3, 7, 14, 30, 50, 100, danach alle 50 Tage; neuer Rekord ab 3 Tagen
   const MEILENSTEINE = [3, 7, 14, 30, 50, 100];
   const istMeilenstein = (n) => MEILENSTEINE.includes(n) || (n > 100 && n % 50 === 0);
@@ -150,7 +183,7 @@
     return null;
   }
 
-  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, feier, istMeilenstein };
+  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, berlin, plusIso, challenge, feier, istMeilenstein };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.Logik = api;
 })(typeof window !== 'undefined' ? window : globalThis);
