@@ -1,16 +1,18 @@
-// HaseBau – Erinnerung auf diesem Gerät: Push-Abo im Browser und Zeile in der Tabelle „geraete“ gemeinsam verwalten.
+// HaseBau – Mitteilungen auf diesem Gerät: Push-Abo im Browser und Zeile in der Tabelle „geraete“ gemeinsam verwalten.
+// Zwei Schalter teilen sich beides: „an“ (Erinnerung) und „challenges“. Das Gerät bleibt angemeldet, solange einer an ist.
 // Rechnet und spricht nur mit dem, was hineingereicht wird (Tests: tests/erinnerung.test.mjs). Oberfläche in app.js.
 export const VORGABE = { woche: '18:00', ende: '14:00' };
 export const ZEITEN = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`);
 const MERK = 'hasedb.erinnerung', ZULETZT = 'hasedb.erinnerung.zuletzt';
 export const SATZ = {
-  schluessel: 'Die Erinnerung ist noch nicht eingerichtet.',
+  schluessel: 'Mitteilungen sind noch nicht eingerichtet.',
+  challenges: 'Für Challenges fehlt noch supabase/umbau-challenge-mitteilungen.sql.',
   umbau: 'Datenbank noch nicht umgebaut – bitte supabase/umbau-erinnerung.sql ausführen.',
   homescreen: 'Tippe in Safari auf „Teilen“, dann auf „Zum Home-Bildschirm“ und öffne HaseBau von dort.',
   browser: 'Dieser Browser kann keine Mitteilungen empfangen.',
   gesperrtHandy: 'Mitteilungen sind gesperrt: Erlaube sie in den iPhone-Einstellungen unter „Mitteilungen“ → „HaseBau“.',
   gesperrt: 'Mitteilungen sind gesperrt: Erlaube sie in den Einstellungen des Browsers für diese Seite.',
-  neu: 'Die Erinnerung ließ sich nicht erneuern. Bitte schalte sie neu ein.',
+  neu: 'Die Mitteilungen ließen sich nicht erneuern. Bitte schalte sie neu ein.',
   netz: 'Keine Verbindung.',
 };
 const bytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -22,7 +24,9 @@ export function erinnerung({ sb, schluessel, fenster: w, wechsel }) {
   const n = w.navigator, lager = w.localStorage;
   const handy = /iPhone|iPad|iPod/.test(n.userAgent) || (/Macintosh/.test(n.userAgent) && n.maxTouchPoints > 1);
   const kann = 'serviceWorker' in n && 'PushManager' in w && 'Notification' in w;
-  const e = { an: false, bereit: false, satz: '', ...VORGABE };
+  const AUS = { an: false, challenges: false };
+  // mitChallenges: Die Datenbank kennt die Schalter. Sonst gilt die alte Form, die Erinnerung läuft dann wie bisher
+  const e = { ...AUS, mitChallenges: false, bereit: false, satz: '', ...VORGABE };
 
   const lies = (k) => { try { return JSON.parse(lager.getItem(k) || 'null'); } catch (x) { return null; } };
   const merke = (k, v) => { try { if (v == null) lager.removeItem(k); else lager.setItem(k, JSON.stringify(v)); } catch (x) { /* privates Fenster */ } };
@@ -37,19 +41,24 @@ export function erinnerung({ sb, schluessel, fenster: w, wechsel }) {
   /** Abo im Browser beenden. Geht auch ohne Netz, danach zeigt das Gerät nichts mehr an. */
   async function aboBeenden() { try { const a = await abo(); return !a || await a.unsubscribe(); } catch (x) { return false; } }
   const passtSchluessel = (a) => { const k = a.options && a.options.applicationServerKey; return !k || b64(k) === schluessel; };
-  const dbSatz = (f) => (/geraete|geraet_anmelden|does not exist|schema cache/i.test(f.message) ? SATZ.umbau : !n.onLine || /fetch|network|load failed|timeout|abgelaufen/i.test(f.message) ? SATZ.netz : 'Erinnerung: ' + f.message);
+  const dbSatz = (f) => (/geraete|geraet_anmelden|geraet_eintragen|does not exist|schema cache/i.test(f.message) ? SATZ.umbau : !n.onLine || /fetch|network|load failed|timeout|abgelaufen/i.test(f.message) ? SATZ.netz : 'Mitteilungen: ' + f.message);
   const db = async (frage) => { let r; try { r = await frist(frage, 10000); } catch (x) { r = { error: x }; } return r; };
-  const zeile = (adresse) => db(sb.from('geraete').select('adresse,zeit_woche,zeit_ende').eq('adresse', adresse).maybeSingle());
+  const lesen = (spalten, adresse) => db(sb.from('geraete').select(spalten).eq('adresse', adresse).maybeSingle());
+  async function zeile(adresse) {
+    const z = await lesen('adresse,zeit_woche,zeit_ende,erinnerung,challenges', adresse), alt = !!z.error && (z.error.code === '42703' || /column .*does not exist/i.test(z.error.message));
+    if (!z.error || alt) e.mitChallenges = !alt;
+    return alt ? lesen('adresse,zeit_woche,zeit_ende', adresse) : z;
+  }
 
-  /** Neues oder vorhandenes Abo holen und in der Datenbank eintragen. frisch = altes Abo vorher beenden. */
-  async function eintragen(ich, zeiten, alt, frisch) {
+  /** Neues oder vorhandenes Abo holen und mit beiden Schaltern in der Datenbank eintragen. frisch = altes Abo vorher beenden. */
+  async function eintragen(ich, zeiten, schalter, alt, frisch) {
     const pm = (await anmeldung()).pushManager; let a = await pm.getSubscription();
     if (a && (frisch || !passtSchluessel(a))) { await a.unsubscribe(); a = null; }
     if (!a) a = await pm.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(schluessel) });
     const s = a.toJSON(), glatt = (t) => t.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    const { error } = await db(sb.rpc('geraet_anmelden', { p_adresse: s.endpoint, p_p256dh: glatt(s.keys.p256dh), p_auth: glatt(s.keys.auth), p_zeit_woche: zeiten.woche, p_zeit_ende: zeiten.ende, p_alt: alt || null, p_zuletzt: lies(ZULETZT) }));
+    const { error } = await db(sb.rpc(e.mitChallenges ? 'geraet_eintragen' : 'geraet_anmelden', { p_adresse: s.endpoint, p_p256dh: glatt(s.keys.p256dh), p_auth: glatt(s.keys.auth), p_zeit_woche: zeiten.woche, p_zeit_ende: zeiten.ende, p_alt: alt || null, p_zuletzt: lies(ZULETZT), ...(e.mitChallenges ? { p_erinnerung: schalter.an, p_challenges: schalter.challenges } : {}) }));
     if (error) throw error;
-    merke(MERK, { user: ich, adresse: s.endpoint, woche: zeiten.woche, ende: zeiten.ende });
+    merke(MERK, { user: ich, adresse: s.endpoint, woche: zeiten.woche, ende: zeiten.ende, an: schalter.an, challenges: schalter.challenges });
   }
   /** Abo beenden, Zeile löschen, vergessen. Der Tag der letzten Erinnerung bleibt gemerkt: höchstens eine je Gerät und Tag. */
   async function beenden(ms) {
@@ -65,49 +74,59 @@ export function erinnerung({ sb, schluessel, fenster: w, wechsel }) {
 
   /** Beim Start und beim Zurückkommen: Passt das Abo noch? Sonst leise erneuern. Fragt nie nach der Erlaubnis. */
   const pruefe = (ich) => nacheinander(async () => {
-    if (!schluessel) return zeige({ an: false, bereit: false, satz: SATZ.schluessel });
-    if (!kann) return zeige({ an: false, bereit: false, satz: handy && !n.standalone ? SATZ.homescreen : SATZ.browser });
+    if (!schluessel) return zeige({ ...AUS, bereit: false, satz: SATZ.schluessel });
+    if (!kann) return zeige({ ...AUS, bereit: false, satz: handy && !n.standalone ? SATZ.homescreen : SATZ.browser });
     let m = lies(MERK);
     if (m && m.user !== ich) { await aboBeenden(); merke(MERK, null); m = null; }      // gehört noch der Person davor
     if (erlaubnis() !== 'granted') {
       if (m) { await beenden(4000); m = null; }
       const zu = erlaubnis() === 'denied';
-      if (zu) return zeige({ an: false, bereit: false, satz: handy ? SATZ.gesperrtHandy : SATZ.gesperrt });
+      if (zu) return zeige({ ...AUS, bereit: false, satz: handy ? SATZ.gesperrtHandy : SATZ.gesperrt });
     }
     try {
       const a = await abo(), z = await zeile((m && m.adresse) || (a && a.endpoint) || '-');   // auch ohne Abo fragen: Gibt es die Tabelle schon?
       if (z.error) {
         const satz = dbSatz(z.error), netz = satz === SATZ.netz;
         // Ohne Netz gilt, was auf dem Gerät steht: an nur mit bestehendem Abo
-        return zeige({ an: !!(m && a && a.endpoint === m.adresse), bereit: false, satz: netz && !m ? '' : satz, ...(m ? { woche: m.woche, ende: m.ende } : {}) });
+        const da = !!(m && a && a.endpoint === m.adresse);
+        return zeige({ an: da && m.an !== false, challenges: da && !!m.challenges, bereit: false, satz: netz && !m ? '' : satz, ...(m ? { woche: m.woche, ende: m.ende } : {}) });
       }
       const zeiten = z.data ? { woche: z.data.zeit_woche.slice(0, 5), ende: z.data.zeit_ende.slice(0, 5) } : m ? { woche: m.woche, ende: m.ende } : { woche: e.woche, ende: e.ende };
-      if (!m && !z.data) { if (a) await a.unsubscribe(); return zeige({ an: false, bereit: true, satz: '' }); }   // Abo ohne eigene Zeile
+      // Vor v27 gemerkt oder ohne Umbau: Dann ging es nur um die Erinnerung
+      const schalter = z.data && e.mitChallenges ? { an: z.data.erinnerung, challenges: z.data.challenges } : { an: !m || m.an !== false || !e.mitChallenges, challenges: !!(m && m.challenges && e.mitChallenges) };
+      if (!m && !z.data) { if (a) await a.unsubscribe(); return zeige({ ...AUS, bereit: true, satz: '' }); }   // Abo ohne eigene Zeile
       const passt = a && z.data && a.endpoint === z.data.adresse && passtSchluessel(a);
-      if (passt) merke(MERK, { user: ich, adresse: a.endpoint, ...zeiten });
-      else await eintragen(ich, zeiten, m && m.adresse, !z.data);        // Zeile weg heißt: der Push-Dienst kennt das alte Abo nicht mehr
-      zeige({ an: true, bereit: true, satz: '', ...zeiten });
-    } catch (x) { zeige({ an: false, bereit: true, satz: SATZ.neu }); }
+      if (passt) merke(MERK, { user: ich, adresse: a.endpoint, ...zeiten, ...schalter });
+      else await eintragen(ich, zeiten, schalter, m && m.adresse, !z.data);        // Zeile weg heißt: der Push-Dienst kennt das alte Abo nicht mehr
+      zeige({ ...schalter, bereit: true, satz: '', ...zeiten });
+    } catch (x) { zeige({ ...AUS, bereit: true, satz: SATZ.neu }); }
   });
 
-  /** Nur nach einem Tipp. Die Frage nach der Erlaubnis muss sofort kommen, sonst lehnt iOS sie ab. */
-  function einschalten(ich) {
-    const frage = erlaubnis() === 'granted' ? Promise.resolve('granted') : w.Notification.requestPermission();
+  /** art: 'an' (Erinnerung) oder 'challenges'. Nur nach einem Tipp: Die Frage nach der Erlaubnis muss sofort kommen, sonst lehnt iOS sie ab. */
+  function schalten(ich, art, wert) {
+    const frage = !wert || erlaubnis() === 'granted' ? Promise.resolve('granted') : w.Notification.requestPermission();
     return nacheinander(async () => {
       const ja = await frage;
-      if (ja !== 'granted') return zeige({ an: false, bereit: ja !== 'denied', satz: ja === 'denied' ? (handy ? SATZ.gesperrtHandy : SATZ.gesperrt) : '' });
-      const m = lies(MERK);
-      try { await eintragen(ich, { woche: e.woche, ende: e.ende }, m && m.adresse); zeige({ an: true, bereit: true, satz: '' }); }
-      catch (x) { await aboBeenden(); merke(MERK, null); zeige({ an: false, bereit: true, satz: dbSatz(x) }); }
+      if (ja !== 'granted') return zeige({ ...AUS, bereit: ja !== 'denied', satz: ja === 'denied' ? (handy ? SATZ.gesperrtHandy : SATZ.gesperrt) : '' });
+      const schalter = { an: e.an, challenges: e.challenges, [art]: wert };
+      if (!schalter.an && !schalter.challenges) {
+        const weg = await beenden(6000);
+        return zeige({ ...AUS, [art]: !weg, bereit: true, satz: weg ? '' : 'Ausschalten hat nicht geklappt. Bitte noch einmal versuchen.' });
+      }
+      const m = lies(MERK), vorher = { an: e.an, challenges: e.challenges };
+      try { await eintragen(ich, { woche: e.woche, ende: e.ende }, schalter, m && m.adresse); zeige({ ...schalter, bereit: true, satz: '' }); }
+      catch (x) {
+        if (!m) { await aboBeenden(); merke(MERK, null); }      // war ganz aus: kein halbes Abo stehen lassen
+        zeige({ ...(m ? vorher : AUS), bereit: true, satz: dbSatz(x) });
+      }
     });
   }
-  const ausschalten = () => nacheinander(async () => { const weg = await beenden(6000); zeige({ an: !weg, bereit: true, satz: weg ? '' : 'Ausschalten hat nicht geklappt. Bitte noch einmal versuchen.' }); });
 
   /** art: 'woche' oder 'ende'. Gibt eine Fehlermeldung zurück oder ''. */
   const zeitSetzen = (art, zeit) => nacheinander(async () => {
     if (!ZEITEN.includes(zeit)) return 'Bitte eine Viertelstunde wählen.';
     const m = lies(MERK), vorher = e[art];
-    if (e.an && m) {
+    if ((e.an || e.challenges) && m) {
       const { data, error } = await db(sb.from('geraete').update({ ['zeit_' + art]: zeit }).eq('adresse', m.adresse).select('adresse'));
       if (error || !data.length) { zeige({ [art]: vorher }); return error ? dbSatz(error) : SATZ.neu; }
       merke(MERK, { ...m, [art]: zeit });
@@ -133,5 +152,5 @@ export function erinnerung({ sb, schluessel, fenster: w, wechsel }) {
   /** Start ohne Anmeldung (abgelaufen oder Beenden damals gescheitert): Hier soll nichts mehr ankommen. */
   const ohneKonto = () => nacheinander(async () => { if (kann && await aboBeenden()) merke(MERK, null); });
 
-  return { stand: e, pruefe, einschalten, ausschalten, zeitSetzen, probe, abmelden, ohneKonto };
+  return { stand: e, pruefe, schalten, zeitSetzen, probe, abmelden, ohneKonto };
 }

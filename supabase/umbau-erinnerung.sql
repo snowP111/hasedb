@@ -1,6 +1,7 @@
 -- HaseBau – Erinnerung „Heute noch nicht eingetragen.“ (29.12.2026)
 -- Im Supabase SQL Editor (Projekt „Hase Project“) ausführen. Mehrfaches Ausführen schadet nicht:
 -- Geräte und Uhrzeiten bleiben erhalten, bestehende Tabellen und Regeln werden nicht angefasst.
+-- geraet_anmelden und geraete_belegen stehen wortgleich in umbau-challenge-mitteilungen.sql: immer beide Dateien ändern.
 --
 -- VORHER unten im Abschnitt „Geheimnis“ den Platzhalter HIER-ZEITPLAN-GEHEIMNIS-EINSETZEN ersetzen.
 -- Den ausgefüllten Text nur im SQL Editor verwenden, nie in diese Datei speichern (das Repo ist öffentlich).
@@ -66,7 +67,16 @@ begin
     where g.adresse = p_adresse or (g.adresse = p_alt and g.user_id = ich);
   -- least() übergeht leere Werte, darum die Abfrage: sonst gälte jedes neue Gerät als heute schon erinnert
   if p_zuletzt is not null then zuletzt := greatest(zuletzt, least(p_zuletzt, heute)); end if;
-  delete from public.geraete g where g.adresse = p_alt and g.user_id = ich and p_alt <> p_adresse;
+  -- Eine eigene Zeile zieht mit um, statt neu zu entstehen: So bleiben auch Schalter erhalten, die diese Funktion nicht kennt.
+  -- Die Zeile einer anderen Person geht dagegen weg, ihre Schalter sollen nicht für die neue Person gelten.
+  delete from public.geraete g where g.adresse = p_adresse and g.user_id <> ich;
+  if p_alt <> p_adresse then
+    if exists (select 1 from public.geraete g where g.adresse = p_adresse) then
+      delete from public.geraete g where g.adresse = p_alt and g.user_id = ich;
+    else
+      update public.geraete g set adresse = p_adresse where g.adresse = p_alt and g.user_id = ich;
+    end if;
+  end if;
   insert into public.geraete as g (user_id, adresse, p256dh, auth, zeit_woche, zeit_ende, zuletzt_erinnert)
     values (ich, p_adresse, p_p256dh, p_auth, p_zeit_woche, p_zeit_ende, zuletzt)
     on conflict (adresse) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth,
@@ -89,6 +99,7 @@ language sql volatile security definer set search_path = '' as $$
   from uhr u
   where u.zeit >= case when extract(isodow from u.heute) in (6, 7) then g.zeit_ende else g.zeit_woche end
     and (g.zuletzt_erinnert is null or g.zuletzt_erinnert < u.heute)
+    and coalesce((to_jsonb(g) ->> 'erinnerung')::boolean, true)   -- Schalter; die Spalte gibt es erst mit umbau-challenge-mitteilungen.sql
     and not exists (select 1 from public.rauchtage r where r.user_id = g.user_id and r.datum = u.heute)
   returning g.id, g.adresse, g.p256dh, g.auth,
     floor(extract(epoch from ((u.heute + 1)::timestamp at time zone 'Europe/Berlin') - p_jetzt))::integer

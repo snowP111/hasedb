@@ -1,6 +1,6 @@
 /* HaseBau – Wischen zwischen den Reitern: nimmt Finger und Trackpad entgegen, rechnet mit wischen.js und sagt der App,
  * wo die Seiten gerade liegen. Gezeichnet wird höchstens einmal je Bild. */
-import { achse, AB, fingerWeg, fingerTempo, gummi, ungummi, naechster, federn, radSchritt, radWisch } from './wischen.js?v=26';
+import { achse, AB, fingerWeg, fingerTempo, gummi, ungummi, naechster, federn, radSchritt, radWisch } from './wischen.js?v=27';
 
 export class Seiten {
   /** app: letzter (Nummer), reiter() = aktueller, darf(ziel, x) = '' | 'ja' | 'rand', beginn(), lege(lage), fertig(reiter), ruhig() */

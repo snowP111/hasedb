@@ -2,11 +2,11 @@
  * Sorten je Gruppe (Lucas + patong teilen eine Liste) mit Reviews je Person, Statistik,
  * Smoke-Counter je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, profile, orte, challenges, challenge_teilnahme). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=26';
-import { kopfbild } from './welt/szene.js?v=26';
-import { Welt } from './welt/welt.js?v=26';
-import { Seiten } from './seiten.js?v=26';
-import { erinnerung, ZEITEN } from './erinnerung.js?v=26';
+import * as F from './welt/formen.js?v=27';
+import { kopfbild } from './welt/szene.js?v=27';
+import { Welt } from './welt/welt.js?v=27';
+import { Seiten } from './seiten.js?v=27';
+import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=27';
 
 (function () {
   const C = window.HASE_CONFIG, L = window.Logik;
@@ -815,18 +815,20 @@ import { erinnerung, ZEITEN } from './erinnerung.js?v=26';
     location.reload();
   });
 
-  // ------------------------------------------------------------------ Erinnerung (Push auf diesem Gerät)
+  // ------------------------------------------------------------------ Mitteilungen (Push auf diesem Gerät): Erinnerung und Challenges
   const zeitWahl = ZEITEN.map((z) => `<option>${z}</option>`).join('');
   $('#er-woche').innerHTML = $('#er-ende').innerHTML = zeitWahl;
   function zeigeErinnerung(s) {
     $('#er-an').checked = s.an; $('#er-an').disabled = !s.bereit;
+    $('#er-challenges').checked = s.challenges; $('#er-challenges').disabled = !(s.bereit && s.mitChallenges);
     $('#er-woche').value = s.woche; $('#er-ende').value = s.ende;
-    $('#er-woche').disabled = $('#er-ende').disabled = !s.bereit; $('#er-probe').disabled = !(s.an && s.bereit);
-    $('#er-satz').textContent = s.satz; $('#er-satz').hidden = !s.satz;
+    $('#er-woche').disabled = $('#er-ende').disabled = !s.bereit; $('#er-probe').disabled = !((s.an || s.challenges) && s.bereit);
+    const satz = s.satz || (s.bereit && !s.mitChallenges ? SATZ.challenges : '');
+    $('#er-satz').textContent = satz; $('#er-satz').hidden = !satz;
   }
   const Erinnerung = erinnerung({ sb, schluessel: C.pushSchluessel || '', fenster: window, wechsel: zeigeErinnerung });
   zeigeErinnerung(Erinnerung.stand);
-  $('#er-an').addEventListener('change', (e) => { const an = e.target.checked; e.target.disabled = true; if (an) Erinnerung.einschalten(ich()); else Erinnerung.ausschalten(); });
+  for (const [id, art] of [['#er-an', 'an'], ['#er-challenges', 'challenges']]) $(id).addEventListener('change', (e) => { const wert = e.target.checked; $('#er-an').disabled = $('#er-challenges').disabled = true; Erinnerung.schalten(ich(), art, wert); });
   for (const art of ['woche', 'ende']) $('#er-' + art).addEventListener('change', async (e) => { const f = await Erinnerung.zeitSetzen(art, e.target.value); meldung(f || 'Uhrzeit gespeichert', f ? 5000 : undefined); });
   $('#er-probe').addEventListener('click', async (e) => { const k = e.currentTarget; k.disabled = true; meldung(await Erinnerung.probe(ich()), 5000); zeigeErinnerung(Erinnerung.stand); });
 
@@ -862,11 +864,18 @@ import { erinnerung, ZEITEN } from './erinnerung.js?v=26';
   $('#erneut').addEventListener('click', (e) => erneut(e.currentTarget));
   window.addEventListener('offline', () => { meldung('Offline', 4000); if (Z.user) zeichne(); });
   window.addEventListener('online', () => { if (Z.user) neuZeichnen(); });
+  // Mitteilung zur Challenge angetippt: sw.js schickt der offenen App eine Nachricht oder öffnet sie mit „#smoke“
+  let ziel = '', bereit = false;   // erst nach dem Laden wechseln, bis dahin bleibt das Ziel gemerkt
+  function zumZiel() { if (!ziel || !bereit) return; const a = ziel; ziel = ''; blattZu(); if (Z.ansicht !== a) zeigeAnsicht(a); }
+  function ausAdresse() { if (location.hash !== '#smoke') return; ziel = 'smoke'; history.replaceState(null, '', location.pathname + location.search); zumZiel(); }
+  ausAdresse(); window.addEventListener('hashchange', ausAdresse);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.ansicht === 'smoke') { ziel = 'smoke'; zumZiel(); } });
   async function starten(user) {
     Z.user = user;
     $('#login').hidden = true; $('#app').hidden = false;
     const ok = await laden();
     if (ok) zeigeAnsicht('start'); else keineVerbindung();
+    bereit = true; zumZiel();
     window.Snoop.ladeEnde();
     Erinnerung.pruefe(user.id);
     if (ok && !Z.profile[ich()]) fragNachName();

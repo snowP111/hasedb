@@ -1,5 +1,5 @@
 // HaseBau – Service Worker: App-Dateien offline verfügbar (Netz zuerst, sonst Cache)
-const V = '26', CACHE = 'hasebau-v' + V, EIGENE = ['hasedb-', 'hasenbau-', 'hasebau-'];   // andere Apps auf derselben Domain behalten ihre Caches
+const V = '27', CACHE = 'hasebau-v' + V, EIGENE = ['hasedb-', 'hasenbau-', 'hasebau-'];   // andere Apps auf derselben Domain behalten ihre Caches
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest?v=4', 'icons/icon.svg?v=4', 'icons/icon-192.png?v=4', 'icons/icon-512.png?v=4', 'icons/apple-touch-icon.png?v=4',
   ...['style.css', 'app.js', 'seiten.js', 'wischen.js', 'erinnerung.js', 'snoop.js', 'logik.js', 'karte.js', 'graph.js', 'config.js', 'welt/plan.js', 'welt/hohl.js', 'welt/formen.js', 'welt/szene.js', 'welt/welt.js'].map((d) => d + '?v=' + V),
   'schriften/figtree.woff2', 'schriften/figtree-ext.woff2', 'schriften/bricolage-grotesque.woff2',
@@ -11,15 +11,17 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;   // Supabase, Karte, MVG direkt
   e.respondWith(fetch(e.request).then((r) => { const k = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, k)); return r; }).catch(() => caches.match(e.request)));
 });
-// Erinnerung: Jeder Push zeigt eine Mitteilung, auch bei leerem oder kaputtem Inhalt – sonst entzieht iOS die Erlaubnis
+// Mitteilungen (Erinnerung und Challenge): Jeder Push zeigt eine Mitteilung, auch bei leerem oder kaputtem Inhalt – sonst entzieht iOS die Erlaubnis
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data.json() || {}; } catch (x) { /* dann der feste Titel und Text */ }
   const aus = (w, sonst) => (typeof w === 'string' && w ? w : sonst);
   const titel = aus(d.titel, 'Snoop'), text = aus(d.text, 'Heute schon 🐰 geraucht?');
-  e.waitUntil(self.registration.showNotification(titel, { body: text, icon: 'icons/icon-192.png?v=4', tag: 'erinnerung', renotify: true, lang: 'de' }));
+  const challenge = ['challenge-neu', 'challenge-ende'].includes(d.art);   // eigener tag je Art, sonst ersetzt eine Mitteilung die andere
+  e.waitUntil(self.registration.showNotification(titel, { body: text, icon: 'icons/icon-192.png?v=4', tag: challenge ? d.art : 'erinnerung', renotify: true, lang: 'de', data: { ansicht: challenge ? 'smoke' : '' } }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const start = self.registration.scope;   // auf derselben Domain laufen auch andere Apps
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((f) => { const da = f.find((c) => c.url.startsWith(start)); return da ? da.focus().catch(() => self.clients.openWindow(start)) : self.clients.openWindow(start); }));
+  const ansicht = (e.notification.data || {}).ansicht, ziel = start + (ansicht ? '#' + ansicht : '');   // Reiter: offene App per Nachricht, sonst über die Adresse
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((f) => { const da = f.find((c) => c.url.startsWith(start)); if (!da) return self.clients.openWindow(ziel); if (ansicht) da.postMessage({ ansicht }); return da.focus().catch(() => self.clients.openWindow(ziel)); }));
 });

@@ -1,7 +1,7 @@
-// HaseBau – Funktion „erinnerung“: verschickt „Heute noch nicht eingetragen.“ als Web-Push.
+// HaseBau – Funktion „erinnerung“: verschickt die Erinnerung und die Mitteilungen zur Challenge als Web-Push.
 // Ganze Datei im Supabase-Dashboard einfügen (Edge Functions, Name genau: erinnerung) und die JWT-Prüfung der
 // Plattform ausschalten: Die Funktion prüft selbst.
-//   Zeitplan: Kopfzeile x-zeitplan-geheimnis → alle fälligen Geräte (belegt in der Datenbank, dann gesendet)
+//   Zeitplan: Kopfzeile x-zeitplan-geheimnis → alles Fällige (belegt in der Datenbank, dann gesendet)
 //   Probe:    Anmeldung der App + { adresse } → nur dieses eine eigene Gerät
 // Secrets: VAPID_OEFFENTLICH, VAPID_PRIVAT, ZEITPLAN_GEHEIMNIS (alle aus werkzeug/schluessel.mjs)
 // Ohne Paket, nur WebCrypto: Verschlüsselung RFC 8291, Ausweis RFC 8292.
@@ -12,6 +12,9 @@ const TITEL = 'Snoop', TEXT = 'Heute schon 🐰 geraucht?';
 const KONTAKT = 'https://snowp111.github.io/hasedb/';   // „sub“ im Ausweis: wer sendet
 type Bytes = Uint8Array<ArrayBuffer>;
 type Geraet = { adresse: string; p256dh: string; auth: string };
+type Inhalt = { titel: string; text: string; art?: string };   // art: Der Service Worker wählt danach tag und Ziel beim Antippen
+type Faellig = Geraet & { id: string; rest_sekunden: number };
+type ChallengeZeile = Faellig & { art: string; name: string | null; beginn: string; dauer: number; ab_heute: boolean };
 type Umgebung = (name: string) => string | undefined;
 
 // ------------------------------------------------------------------ Hilfen
@@ -71,12 +74,12 @@ export async function ausweis(adresse: string, oeffentlich: string, privat: stri
 }
 
 /** Sendet an ein Gerät. ttl = so viele Sekunden darf der Push-Dienst es noch versuchen (Gerät aus oder ohne Netz). */
-async function senden(g: Geraet, text: string, ttl: number, env: Umgebung): Promise<number> {
+async function senden(g: Geraet, inhalt: Inhalt, ttl: number, env: Umgebung): Promise<number> {
   if (!erlaubt(g.adresse)) return 0;
   const r = await fetch(g.adresse, {
     method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000),
     headers: { Authorization: await ausweis(g.adresse, env('VAPID_OEFFENTLICH')!, env('VAPID_PRIVAT')!), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(ttl), Urgency: 'high' },
-    body: await verschluesseln(JSON.stringify({ titel: TITEL, text }), g.p256dh, g.auth),
+    body: await verschluesseln(JSON.stringify(inhalt), g.p256dh, g.auth),
   });
   const grund = (await r.text().catch(() => '')).slice(0, 200);
   if (!r.ok) console.error('Push abgelehnt', new URL(g.adresse).hostname, r.status, grund);   // ohne Adresse: sie ist geheim
@@ -95,24 +98,49 @@ function serverKopf(env: Umgebung): Record<string, string> {
   return { apikey: alt, Authorization: 'Bearer ' + alt };
 }
 
-async function zeitplan(env: Umgebung): Promise<Response> {
+/** Belegt über eine Datenbankfunktion und sendet an jede Zeile. Wirft, wenn schon das Belegen scheitert. */
+async function belegenUndSenden<Z extends Faellig>(funktion: string, inhalt: (z: Z) => Inhalt, env: Umgebung) {
   const rest = env('SUPABASE_URL') + '/rest/v1/', kopf = { ...serverKopf(env), 'Content-Type': 'application/json' }, los = Date.now();
-  const r = await fetch(rest + 'rpc/geraete_belegen', { method: 'POST', headers: kopf, body: '{}' });
-  if (!r.ok) { console.error('Belegen fehlgeschlagen', r.status, (await r.text()).slice(0, 300)); return antwort(502, { fehler: 'datenbank' }); }
-  const faellig: (Geraet & { id: string; rest_sekunden: number })[] = await r.json();
+  const r = await fetch(rest + 'rpc/' + funktion, { method: 'POST', headers: kopf, body: '{}', signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0, 300));
+  const faellig: Z[] = await r.json();
   let gesendet = 0, entfernt = 0, fehler = 0;
   await Promise.all(faellig.map(async (g) => {
     try {
       const ttl = g.rest_sekunden - Math.ceil((Date.now() - los) / 1000);
-      if (ttl <= 0) return;                                  // schon Mitternacht: nichts nachholen
-      const s = await senden(g, TEXT, ttl, env);
+      if (ttl <= 0) return;                                  // Zeit vorbei: nichts nachholen
+      const s = await senden(g, inhalt(g), ttl, env);
       if (s === 404 || s === 410) {
         const weg = await fetch(rest + 'geraete?id=eq.' + g.id, { method: 'DELETE', headers: kopf });
         if (weg.ok) entfernt++; else fehler++;
       } else if (s >= 200 && s < 300) gesendet++; else fehler++;
     } catch (e) { fehler++; console.error('Senden fehlgeschlagen', String(e).slice(0, 200)); }
   }));
-  return antwort(200, { faellig: faellig.length, gesendet, entfernt, fehler });
+  return { faellig: faellig.length, gesendet, entfernt, fehler };
+}
+
+const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+/** Titel und Text zur Challenge, nur aus der Datenbank. Der Name kommt von einer Person: eine Zeile, höchstens 40 Zeichen. */
+export function challengeInhalt(z: Pick<ChallengeZeile, 'art' | 'name' | 'beginn' | 'dauer' | 'ab_heute'>): Inhalt {
+  if (z.art === 'ende') return { titel: TITEL, text: 'Die Challenge ist vorbei! Schau in HaseBau, wer gewonnen hat.', art: 'challenge-ende' };
+  // Steuerzeichen für die Schreibrichtung fallen weg, sie könnten den Titel verdrehen
+  const name = [...(z.name || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\s\p{Cc}]+/gu, ' ').trim()].slice(0, 40).join('').trim();
+  if (!/[\p{L}\p{N}\p{P}\p{S}]/u.test(name)) return { titel: TITEL, text: 'Es gibt eine neue Challenge. Schau in HaseBau, ob du mitmachen willst.', art: 'challenge-neu' };
+  const [, monat, tag] = z.beginn.split('-').map(Number);
+  const ab = z.ab_heute ? 'heute' : `${tag}. ${MONATE[monat - 1]}`;
+  return { titel: name, text: `Neue Challenge: ${z.dauer} ${z.dauer === 1 ? 'Tag' : 'Tage'} rauchfrei ab ${ab}. Machst du mit?`, art: 'challenge-neu' };
+}
+
+/** Erinnerung und Challenge laufen nebeneinander: Scheitert ein Teil (oder fehlt sein Umbau), geht der andere trotzdem raus. */
+async function zeitplan(env: Umgebung): Promise<Response> {
+  const [e, c] = await Promise.allSettled([
+    belegenUndSenden<Faellig>('geraete_belegen', () => ({ titel: TITEL, text: TEXT }), env),
+    belegenUndSenden<ChallengeZeile>('challenge_belegen', challengeInhalt, env),
+  ]);
+  if (e.status === 'rejected') console.error('Erinnerung: Belegen fehlgeschlagen', String(e.reason));
+  if (c.status === 'rejected') console.error('Challenge: Belegen fehlgeschlagen (umbau-challenge-mitteilungen.sql ausgeführt?)', String(c.reason));
+  const challenge = c.status === 'fulfilled' ? c.value : { fehler: 'datenbank' };
+  return e.status === 'fulfilled' ? antwort(200, { ...e.value, challenge }) : antwort(502, { fehler: 'datenbank', challenge });
 }
 
 /** Probe: Die Datenbank wird mit der Anmeldung der Person gefragt, die Regeln (RLS) zeigen nur eigene Geräte. */
@@ -127,7 +155,7 @@ async function probe(req: Request, env: Umgebung): Promise<Response> {
   if (!r.ok) return antwort(502, { fehler: 'datenbank' });
   const [g]: Geraet[] = await r.json();
   if (!g) return antwort(404, { fehler: 'geraet' });
-  let s = 0; try { s = await senden(g, 'Probe: ' + TEXT, 60, env); } catch (e) { console.error('Probe fehlgeschlagen', String(e).slice(0, 200)); }
+  let s = 0; try { s = await senden(g, { titel: TITEL, text: 'Probe: ' + TEXT }, 60, env); } catch (e) { console.error('Probe fehlgeschlagen', String(e).slice(0, 200)); }
   if (s === 404 || s === 410) { await fetch(url, { method: 'DELETE', headers: kopf }); return antwort(404, { fehler: 'geraet' }); }
   return s >= 200 && s < 300 ? antwort(200, { gesendet: 1 }) : antwort(502, { fehler: 'push', status: s });
 }
