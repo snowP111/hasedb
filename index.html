@@ -17,7 +17,7 @@
 <!-- Web Awesome (Dialog, Drawer, Schalter, Auswahl): nur Theme + Loader, lokal in vendor/ -->
 <link rel="stylesheet" href="vendor/webawesome/styles/themes/default.css">
 <script type="module" src="vendor/webawesome/webawesome.loader.js" data-webawesome="vendor/webawesome/"></script>
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 <!-- Homescreen-App am iPhone: WebKit meldet die Höhe dort um die Statusleiste zu klein, darunter blieb ein leerer Streifen.
      Darum die Bildschirmhöhe direkt nehmen (--hoch), noch vor dem ersten Bild. -->
 <script>if (navigator.standalone) { const setz = () => { const q = innerWidth > innerHeight, s = q ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); document.documentElement.style.setProperty('--hoch', s + 'px'); }; setz(); addEventListener('resize', setz); }</script>
@@ -179,6 +179,17 @@
           <p class="leise" id="profil-mail"></p>
           <button class="knopf" id="abmelden">Abmelden</button>
         </div>
+        <div class="kammer" id="erinnerung">
+          <h2>Erinnerung</h2>
+          <p class="hinweis">Kommt, wenn der Tag noch offen ist.</p>
+          <wa-switch id="er-an" disabled>Auf diesem Gerät erinnern</wa-switch>
+          <div class="leiste er-zeiten">
+            <div><label class="beschr" for="er-woche">Mo–Fr</label><select class="eingabe" id="er-woche"></select></div>
+            <div><label class="beschr" for="er-ende">Sa, So</label><select class="eingabe" id="er-ende"></select></div>
+          </div>
+          <button class="knopf" id="er-probe" disabled>Probe schicken</button>
+          <p class="hinweis" id="er-satz" role="status" hidden></p>
+        </div>
         <div class="kammer">
           <h2>Karte</h2>
           <wa-switch id="opt-3d" checked>3D-Gebäude</wa-switch>
@@ -240,11 +251,11 @@
 <script src="vendor/supabase/supabase.js"></script>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
 <script src="vendor/chartjs/chart.umd.min.js"></script>
-<script src="config.js?v=23"></script>
-<script src="logik.js?v=23"></script>
-<script src="graph.js?v=23"></script>
-<script src="karte.js?v=23"></script>
-<script type="module" src="snoop.js?v=23"></script>
-<script type="module" src="app.js?v=23"></script>
+<script src="config.js?v=24"></script>
+<script src="logik.js?v=24"></script>
+<script src="graph.js?v=24"></script>
+<script src="karte.js?v=24"></script>
+<script type="module" src="snoop.js?v=24"></script>
+<script type="module" src="app.js?v=24"></script>
 </body>
 </html>

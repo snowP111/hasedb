@@ -5,6 +5,10 @@ window.HASE_CONFIG = {
   supabaseUrl: "https://chszrsvyjjshpluljlzt.supabase.co",
   supabaseKey: "sb_publishable_9gs6XWNRmCqDfCAxrzYZdg_P9CakwGm",
 
+  // Erinnerung: öffentlicher Schlüssel aus werkzeug/schluessel.mjs (leer = Bereich zeigt nur einen Hinweis).
+  // Der private Schlüssel gehört nur in die Secrets der Funktion, nie hierher.
+  pushSchluessel: "BKYvdrbs63rVNmOOzg4OdlbrIKx-M_kgf_4-72m8T2jgPmFqFjiXBbxtt_8HgJi0cI6gWnFsMVU074FDJxChOBI",
+
   // Reiter KARTE
   karte: {
     muenchen: { s: 48.035, w: 11.335, n: 48.265, o: 11.745 },          // weiter raus geht die Karte nicht
