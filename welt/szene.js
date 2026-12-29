@@ -1,8 +1,8 @@
 /* HaseBau – setzt die Szene aus wenigen Ebenen zusammen (von hinten nach vorn):
  * himmel · innen (Wände hinter der Erde) · moebel · licht · erde (mit einer weichen Öffnung) · wiese · gras · vorn.
  * Jede Ebene ist ein fertiges SVG. Bewegt werden nur ganze Ebenen und wenige kleine Teile. */
-import * as F from './formen.js?v=23';
-import { hohl } from './hohl.js?v=23';
+import * as F from './formen.js?v=24';
+import { hohl } from './hohl.js?v=24';
 const { zufall, kammer, schatten } = F, n = (v) => Math.round(v * 10) / 10, PI = Math.PI;
 const svg = (m, inhalt, k = '') => `<svg class="ebene ${k}" viewBox="0 0 ${m.B} ${m.H}" preserveAspectRatio="xMidYMin meet" aria-hidden="true">${inhalt}</svg>`;
 const welle = (B, y, a, l, ph) => { let d = `M-40 ${n(y + a * Math.sin(ph))}`; const s = l / 2; for (let x = -40, k = 0; x < B + 40; x += s, k++) { const y1 = y + a * Math.sin(ph + (k + 1) * PI / 2 * 1.3), y0 = y + a * Math.sin(ph + k * PI / 2 * 1.3); d += `C${n(x + s * 0.4)} ${n(y0)} ${n(x + s * 0.6)} ${n(y1)} ${n(x + s)} ${n(y1)}`; } return d; };

@@ -2,10 +2,11 @@
  * Sorten je Gruppe (Lucas + patong teilen eine Liste) mit Reviews je Person, Statistik,
  * Smoke-Counter je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, profile, orte). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=23';
-import { kopfbild } from './welt/szene.js?v=23';
-import { Welt } from './welt/welt.js?v=23';
-import { Seiten } from './seiten.js?v=23';
+import * as F from './welt/formen.js?v=24';
+import { kopfbild } from './welt/szene.js?v=24';
+import { Welt } from './welt/welt.js?v=24';
+import { Seiten } from './seiten.js?v=24';
+import { erinnerung, ZEITEN } from './erinnerung.js?v=24';
 
 (function () {
   const C = window.HASE_CONFIG, L = window.Logik;
@@ -695,7 +696,30 @@ import { Seiten } from './seiten.js?v=23';
     Z.profile[ich()] = n.slice(0, 40); meldung('Name gespeichert'); return true;
   }
   $('#profil-speichern').addEventListener('click', async () => { if (await nameSpeichern($('#profil-name').value)) zeichne(); });
-  $('#abmelden').addEventListener('click', async () => { await sb.auth.signOut(); location.reload(); });
+  $('#abmelden').addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    await Erinnerung.abmelden().catch(() => {});                 // zuerst, solange die Zeile noch gelöscht werden darf
+    const { error } = await sb.auth.signOut().catch((x) => ({ error: x }));
+    // Ohne Netz lässt supabase-js die Anmeldung stehen: dann hier vergessen, abgemeldet heißt abgemeldet
+    if (error) try { for (const k of Object.keys(localStorage)) if (/^sb-.+-auth-token/.test(k)) localStorage.removeItem(k); } catch (x) { /* egal */ }
+    location.reload();
+  });
+
+  // ------------------------------------------------------------------ Erinnerung (Push auf diesem Gerät)
+  const zeitWahl = ZEITEN.map((z) => `<option>${z}</option>`).join('');
+  $('#er-woche').innerHTML = $('#er-ende').innerHTML = zeitWahl;
+  function zeigeErinnerung(s) {
+    $('#er-an').checked = s.an; $('#er-an').disabled = !s.bereit;
+    $('#er-woche').value = s.woche; $('#er-ende').value = s.ende;
+    $('#er-woche').disabled = $('#er-ende').disabled = !s.bereit; $('#er-probe').disabled = !(s.an && s.bereit);
+    $('#er-satz').textContent = s.satz; $('#er-satz').hidden = !s.satz;
+  }
+  const Erinnerung = erinnerung({ sb, schluessel: C.pushSchluessel || '', fenster: window, wechsel: zeigeErinnerung });
+  zeigeErinnerung(Erinnerung.stand);
+  $('#er-an').addEventListener('change', (e) => { const an = e.target.checked; e.target.disabled = true; if (an) Erinnerung.einschalten(ich()); else Erinnerung.ausschalten(); });
+  for (const art of ['woche', 'ende']) $('#er-' + art).addEventListener('change', async (e) => { const f = await Erinnerung.zeitSetzen(art, e.target.value); meldung(f || 'Uhrzeit gespeichert', f ? 5000 : undefined); });
+  $('#er-probe').addEventListener('click', async (e) => { const k = e.currentTarget; k.disabled = true; meldung(await Erinnerung.probe(ich()), 5000); zeigeErinnerung(Erinnerung.stand); });
+
   $('#opt-3d').addEventListener('change', (e) => { if (!window.Karte.gestartet()) try { localStorage.setItem('hasedb.karte.3d', JSON.stringify(e.target.checked)); } catch (err) { /* egal */ } });
   $('#knopf-daten').addEventListener('click', () => { if (!window.Karte.gestartet()) meldung('Öffne zuerst einmal die Karte'); });
 
@@ -734,12 +758,13 @@ import { Seiten } from './seiten.js?v=23';
     const ok = await laden();
     if (ok) zeigeAnsicht('start'); else keineVerbindung();
     window.Snoop.ladeEnde();
+    Erinnerung.pruefe(user.id);
     if (ok && !Z.profile[ich()]) fragNachName();
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && Z.user) neuZeichnen(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Z.user) { neuZeichnen(); Erinnerung.pruefe(ich()); } });
   (async () => {
-    const { data } = await sb.auth.getSession();
-    if (data.session) starten(data.session.user); else { $('#login').hidden = false; window.Snoop.ladeEnde(); }
+    const { data, error } = await sb.auth.getSession();
+    if (data.session) starten(data.session.user); else { $('#login').hidden = false; window.Snoop.ladeEnde(); if (!error) Erinnerung.ohneKonto(); }
   })();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   window.__hase = { Z, zeigeAnsicht, laden, zeichne };
