@@ -3,6 +3,7 @@
 Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau“ (v21) und „Hasezähler“, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
+- v25 (2026-12-29): Die Erinnerung kommt von „Snoop“ und fragt „Heute schon 🐰 geraucht?“ (Probe mit „Probe: “ davor). Titel und Text kommen aus dem Push, dieselben stehen als Rückfall in `sw.js`. Die Funktion muss dafür in Supabase neu eingefügt werden.
 - v24 (2026-12-29): Erinnerung per Push, wenn der Tag noch offen ist, je Gerät Mo–Fr (Vorgabe 18:00) und Sa/So (Vorgabe 14:00), im Profil. Kein Zähler am App-Icon.
   - `erinnerung.js`: Abo und Zeile gemeinsam verwalten, Prüfung bei jedem Start und beim Zurückkommen, Abmelden beendet das Abo auch ohne Netz. `sw.js` zeigt die Mitteilung.
   - `supabase/umbau-erinnerung.sql`: Tabelle `geraete`, Zeitplan alle 15 Minuten. Die Fälligkeit steht nur dort (`geraete_belegen`).
@@ -27,6 +28,7 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 - [ ] Am Mac mit dem echten Trackpad wischen: Schwung und Nachrollen, getestet ist bisher nur mit nachgestellten Ereignissen ➕ 2026-12-29
 
 ## Entscheidungen
+- 2026-12-29: Die Zeile „from HaseBau“ in der Mitteilung setzt iOS selbst, sie lässt sich nicht entfernen. Darum steht Snoop im Titel.
 - 2026-12-29: Eigenes Geheimnis für den Zeitplan statt des Supabase-Secret-Keys: pg_net legt es kurz lesbar ab, und mit ihm lässt sich nur die Erinnerung auslösen.
 - 2026-12-29: Scheitert ein Versand, gibt es an dem Tag keinen zweiten Versuch, sonst wären doppelte Mitteilungen möglich (Lucas).
 - 2026-12-29: Wer nach der Uhrzeit einschaltet, wird beim nächsten Lauf noch am selben Tag erinnert (Lucas).

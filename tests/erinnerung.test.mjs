@@ -77,7 +77,8 @@ const plan = { 'x-zeitplan-geheimnis': V.geheimnis };
 let f = await funktion({ kopf: plan, faellig: [zeile()] });
 ok('Zeitplan: gesendet', f.status === 200 && f.o.gesendet === 1 && f.push.length === 1);
 ok('Zeitplan: erst belegt, dann gesendet', f.rufe[0].u === 'https://db.test/rest/v1/rpc/geraete_belegen' && f.rufe[1].u === APPLE);
-ok('Zeitplan: neutraler Text', JSON.stringify(JSON.parse(auf(f.push[0].body))) === '{"titel":"HaseBau","text":"Heute noch nicht eingetragen."}');
+ok('Zeitplan: Snoop fragt', JSON.stringify(JSON.parse(auf(f.push[0].body))) === '{"titel":"Snoop","text":"Heute schon 🐰 geraucht?"}');
+ok('Emoji kommt nach dem Entschlüsseln unverändert an', Buffer.from(JSON.parse(auf(f.push[0].body)).text).includes(Buffer.from([0xf0, 0x9f, 0x90, 0xb0])));
 ok('Zeitplan: gilt höchstens bis Mitternacht', +f.push[0].headers.TTL <= 21600 && +f.push[0].headers.TTL > 21590 && f.push[0].redirect === 'manual');
 ok('neuer Server-Schlüssel nur in apikey', f.rufe[0].headers.apikey === 'sb_secret_test' && !f.rufe[0].headers.Authorization);
 f = await funktion({ kopf: plan, env: { ...ENV, SUPABASE_SECRET_KEYS: undefined, SUPABASE_SERVICE_ROLE_KEY: 'alt' } });
@@ -109,8 +110,10 @@ const fenster = (url, geht = true) => ({ url, focus: async () => { if (!geht) th
 vm.runInNewContext(lies('sw.js'), { URL, location: { origin: 'x' }, caches: {}, self: { addEventListener: (n, h) => { horcher[n] = h; }, registration: { scope: 'https://x/hasedb/', showNotification: async (t, o) => { gezeigt.push([t, o]); } }, clients: { matchAll: async () => offen, openWindow: async (u) => { geoeffnet.push('neu ' + u); } } } });
 const ruf = async (n, o) => { warten = null; horcher[n]({ ...o, waitUntil: (p) => { warten = p; } }); await warten; };
 const daten = (t) => ({ data: { json: () => JSON.parse(t) } });
-for (const [n, o, t] of [['Text', daten('{"text":"Probe"}'), 'Probe'], ['leer', { data: null }, 0], ['kaputt', daten('{'), 0], ['null', daten('null'), 0], ['falsche Art', daten('{"text":5}'), 0]]) {
-  gezeigt.length = 0; await ruf('push', o); ok('Push zeigt immer etwas: ' + n, gezeigt.length === 1 && gezeigt[0][0] === 'HaseBau' && gezeigt[0][1].body === (t || 'Heute noch nicht eingetragen.'));
+const TITEL = 'Snoop', TEXT = 'Heute schon 🐰 geraucht?';
+for (const [n, o, titel, text] of [['Titel und Text', daten('{"titel":"T","text":"Probe"}'), 'T', 'Probe'], ['ohne Titel', daten('{"text":"Probe"}'), TITEL, 'Probe'], ['ohne Text', daten('{"titel":"T"}'), 'T', TEXT],
+  ['beides leer', daten('{"titel":"","text":""}'), TITEL, TEXT], ['leer', { data: null }, TITEL, TEXT], ['kaputt', daten('{'), TITEL, TEXT], ['null', daten('null'), TITEL, TEXT], ['falsche Art', daten('{"titel":1,"text":5}'), TITEL, TEXT]]) {
+  gezeigt.length = 0; await ruf('push', o); ok('Push zeigt immer etwas: ' + n, gezeigt.length === 1 && gezeigt[0][0] === titel && gezeigt[0][1].body === text);
 }
 for (const [n, l, soll] of [['nichts offen', [], 'neu https://x/hasedb/'], ['App offen', [fenster('https://x/hamsterrad/'), fenster('https://x/hasedb/#a')], 'fokus https://x/hasedb/#a'], ['nur andere App', [fenster('https://x/hamsterrad/')], 'neu https://x/hasedb/'], ['Fokus verweigert', [fenster('https://x/hasedb/', false)], 'neu https://x/hasedb/']]) {
   offen = l; geoeffnet = []; let zu = 0; await ruf('notificationclick', { notification: { close() { zu++; } } }); ok('Antippen: ' + n, zu === 1 && geoeffnet.join() === soll, geoeffnet.join());
