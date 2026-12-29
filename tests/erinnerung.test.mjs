@@ -1,9 +1,9 @@
-// Tests für die Erinnerung: Verschlüsselung (Beispiel aus RFC 8291), Ausweis (RFC 8292), Funktion, Service Worker, Gerät.
-// Aufruf: node tests/erinnerung.test.mjs  (Node ab 22.18, liest TypeScript direkt). Die Fälligkeit steht in erinnerung-sql.test.mjs.
+// Tests für Erinnerung und Challenge-Mitteilungen: Verschlüsselung (Beispiel aus RFC 8291), Ausweis (RFC 8292), Funktion, Service Worker, Gerät.
+// Aufruf: node tests/erinnerung.test.mjs  (Node ab 22.18, liest TypeScript direkt). Die Fälligkeit steht in erinnerung-sql.test.mjs und challenge-mitteilungen-sql.test.mjs.
 // Alle Schlüssel hier sind Wegwerf-Schlüssel oder stammen aus dem RFC.
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { verschluesseln, ausweis, erlaubt, gleich, bearbeiten, ausB64, b64 } from '../supabase/functions/erinnerung/index.ts';
+import { verschluesseln, ausweis, erlaubt, gleich, bearbeiten, ausB64, b64, challengeInhalt } from '../supabase/functions/erinnerung/index.ts';
 import { erzeuge } from '../werkzeug/schluessel.mjs';
 import { erinnerung, ZEITEN, SATZ } from '../erinnerung.js';
 let gut = 0, schlecht = 0;
@@ -62,10 +62,11 @@ ok('Vergleich', await gleich('abc', 'abc') && !await gleich('abc', 'abd') && !aw
 const APPLE = 'https://web.push.apple.com/geraet1', ENV = { SUPABASE_URL: 'https://db.test', SUPABASE_SECRET_KEYS: '{"default":"sb_secret_test"}', VAPID_OEFFENTLICH: V.oeffentlich, VAPID_PRIVAT: V.privat, ZEITPLAN_GEHEIMNIS: V.geheimnis };
 const zeile = (o) => ({ id: 'id1', adresse: APPLE, p256dh: R.geraet, auth: R.auth, rest_sekunden: 21600, ...o });
 const JWT = 'Bearer aaa.bbb.ccc';
-async function funktion({ kopf = {}, body = {}, faellig = [], push = () => 201, eigene = [], env = ENV, methode = 'POST', dbStatus = 200 }) {
+async function funktion({ kopf = {}, body = {}, faellig = [], push = () => 201, eigene = [], env = ENV, methode = 'POST', dbStatus = 200, challenge = [], chStatus = 200 }) {
   const rufe = [], altF = globalThis.fetch, altE = console.error; console.error = () => {};
   globalThis.fetch = async (u, o = {}) => {
     u = String(u); rufe.push({ u, m: o.method || 'GET', ...o });
+    if (u.endsWith('/rpc/challenge_belegen')) { if (chStatus instanceof Error) throw chStatus; return new Response(JSON.stringify(challenge), { status: chStatus }); }
     if (u.startsWith('https://db.test/')) return o.method === 'DELETE' ? new Response(null, { status: 204 }) : new Response(JSON.stringify(u.includes('/rpc/') ? faellig : eigene), { status: dbStatus });
     const s = push(u); if (s instanceof Error) throw s; return new Response(null, { status: s });
   };
@@ -76,7 +77,7 @@ async function funktion({ kopf = {}, body = {}, faellig = [], push = () => 201, 
 const plan = { 'x-zeitplan-geheimnis': V.geheimnis };
 let f = await funktion({ kopf: plan, faellig: [zeile()] });
 ok('Zeitplan: gesendet', f.status === 200 && f.o.gesendet === 1 && f.push.length === 1);
-ok('Zeitplan: erst belegt, dann gesendet', f.rufe[0].u === 'https://db.test/rest/v1/rpc/geraete_belegen' && f.rufe[1].u === APPLE);
+ok('Zeitplan: erst belegt, dann gesendet', f.rufe[0].u === 'https://db.test/rest/v1/rpc/geraete_belegen' && f.rufe.at(-1).u === APPLE);
 ok('Zeitplan: Snoop fragt', JSON.stringify(JSON.parse(auf(f.push[0].body))) === '{"titel":"Snoop","text":"Heute schon 🐰 geraucht?"}');
 ok('Emoji kommt nach dem Entschlüsseln unverändert an', Buffer.from(JSON.parse(auf(f.push[0].body)).text).includes(Buffer.from([0xf0, 0x9f, 0x90, 0xb0])));
 ok('Zeitplan: gilt höchstens bis Mitternacht', +f.push[0].headers.TTL <= 21600 && +f.push[0].headers.TTL > 21590 && f.push[0].redirect === 'manual');
@@ -94,6 +95,25 @@ f = await funktion({ kopf: plan, faellig: [zeile({ adresse: APPLE + '/kaputt' })
 ok('ein Fehler hält die anderen nicht auf', f.o.gesendet === 1 && f.o.fehler === 1 && f.push.length === 2);
 f = await funktion({ kopf: plan, dbStatus: 500 }); ok('Datenbank weg: 502, kein Versand', f.status === 502 && !f.push.length);
 
+// Challenge
+const cz = (o) => zeile({ art: 'neu', name: 'Lucas', beginn: '2027-01-01', dauer: 14, ab_heute: false, ...o }), OHNE = 'Es gibt eine neue Challenge. Schau in HaseBau, ob du mitmachen willst.';
+f = await funktion({ kopf: plan, challenge: [cz({ rest_sekunden: 3600 })] });
+ok('Challenge: Titel, Text und Art', auf(f.push[0].body) === '{"titel":"Lucas","text":"Neue Challenge: 14 Tage rauchfrei ab 1. Januar. Machst du mit?","art":"challenge-neu"}', f.push[0] && auf(f.push[0].body));
+ok('Challenge: gilt nur bis zum Ende der Zeit, eigener Zähler', +f.push[0].headers.TTL <= 3600 && +f.push[0].headers.TTL > 3590 && f.o.faellig === 0 && f.o.challenge.gesendet === 1);
+f = await funktion({ kopf: plan, challenge: [cz({ rest_sekunden: 0 })] }); ok('Challenge: Zeit vorbei, nichts gesendet', !f.push.length);
+f = await funktion({ kopf: plan, challenge: [cz({ art: 'ende' })] });
+ok('Challenge vorbei: Snoop, ohne Namen', auf(f.push[0].body) === '{"titel":"Snoop","text":"Die Challenge ist vorbei! Schau in HaseBau, wer gewonnen hat.","art":"challenge-ende"}');
+for (const [n, name] of [['fehlt', null], ['leer', '   '], ['nur Umbruch', '\n\t'], ['nur unsichtbar', '\u202e\u200f']]) { const i = challengeInhalt(cz({ name })); ok('Name ' + n + ': Snoop', i.titel === 'Snoop' && i.text === OHNE && i.art === 'challenge-neu', JSON.stringify(i)); }
+ok('Name: Umbrüche und Steuerzeichen weg', challengeInhalt(cz({ name: ' Lu\r\ncas\u2028\u0000 \u202eX ' })).titel === 'Lu cas X');
+ok('Name: 40 Zeichen, Emoji bleibt ganz', challengeInhalt(cz({ name: 'a'.repeat(39) + '🐰🐰' })).titel === 'a'.repeat(39) + '🐰');
+ok('Text: 1 Tag, heute', challengeInhalt(cz({ dauer: 1, ab_heute: true })).text === 'Neue Challenge: 1 Tag rauchfrei ab heute. Machst du mit?');
+ok('Text: März', challengeInhalt(cz({ beginn: '2027-03-31' })).text.includes('ab 31. März.'));
+for (const [n, chStatus] of [['Umbau fehlt', 404], ['Datenbankfehler', 500], ['Netz weg', new Error('Netz')]]) { f = await funktion({ kopf: plan, faellig: [zeile()], chStatus }); ok('Challenge: ' + n + ', Erinnerung kommt trotzdem', f.status === 200 && f.o.gesendet === 1 && f.push.length === 1 && f.o.challenge.fehler === 'datenbank'); }
+f = await funktion({ kopf: plan, faellig: [zeile()], challenge: [cz({ beginn: null })] }); ok('Challenge: kaputte Zeile hält die Erinnerung nicht auf', f.status === 200 && f.o.gesendet === 1 && f.o.challenge.fehler === 1);
+f = await funktion({ kopf: plan, dbStatus: 500, challenge: [cz()] }); ok('Erinnerung gescheitert: Challenge kommt trotzdem, Fehler bleibt sichtbar', f.status === 502 && f.o.challenge.gesendet === 1);
+f = await funktion({ kopf: plan, challenge: [cz()], push: () => 410 }); ok('Challenge: 410 entfernt das Gerät', f.weg.length === 1 && f.o.challenge.entfernt === 1);
+f = await funktion({ kopf: { 'x-zeitplan-geheimnis': 'x' }, challenge: [cz()] }); ok('Challenge: falsches Geheimnis', f.status === 401 && !f.rufe.length);
+
 const ich = { authorization: JWT, apikey: 'sb_publishable_x' };
 f = await funktion({ kopf: ich, body: { adresse: APPLE }, eigene: [zeile()] });
 ok('Probe: ein Gerät, mit der Anmeldung der Person gefragt', f.status === 200 && f.push.length === 1 && f.rufe[0].headers.Authorization === JWT && f.rufe[0].headers.apikey === 'sb_publishable_x' && !f.rufe.some((x) => x.u.includes('/rpc/')));
@@ -106,7 +126,7 @@ f = await funktion({ kopf: ich, body: { adresse: APPLE }, eigene: [zeile()], pus
 
 // ------------------------------------------------------------------ Service Worker
 const horcher = {}, gezeigt = []; let offen = [], geoeffnet = [], warten;
-const fenster = (url, geht = true) => ({ url, focus: async () => { if (!geht) throw new Error('nein'); geoeffnet.push('fokus ' + url); } });
+const fenster = (url, geht = true) => ({ url, focus: async () => { if (!geht) throw new Error('nein'); geoeffnet.push('fokus ' + url); }, postMessage: (d) => geoeffnet.push('nachricht ' + JSON.stringify(d)) });
 vm.runInNewContext(lies('sw.js'), { URL, location: { origin: 'x' }, caches: {}, self: { addEventListener: (n, h) => { horcher[n] = h; }, registration: { scope: 'https://x/hasedb/', showNotification: async (t, o) => { gezeigt.push([t, o]); } }, clients: { matchAll: async () => offen, openWindow: async (u) => { geoeffnet.push('neu ' + u); } } } });
 const ruf = async (n, o) => { warten = null; horcher[n]({ ...o, waitUntil: (p) => { warten = p; } }); await warten; };
 const daten = (t) => ({ data: { json: () => JSON.parse(t) } });
@@ -118,13 +138,28 @@ for (const [n, o, titel, text] of [['Titel und Text', daten('{"titel":"T","text"
 for (const [n, l, soll] of [['nichts offen', [], 'neu https://x/hasedb/'], ['App offen', [fenster('https://x/hamsterrad/'), fenster('https://x/hasedb/#a')], 'fokus https://x/hasedb/#a'], ['nur andere App', [fenster('https://x/hamsterrad/')], 'neu https://x/hasedb/'], ['Fokus verweigert', [fenster('https://x/hasedb/', false)], 'neu https://x/hasedb/']]) {
   offen = l; geoeffnet = []; let zu = 0; await ruf('notificationclick', { notification: { close() { zu++; } } }); ok('Antippen: ' + n, zu === 1 && geoeffnet.join() === soll, geoeffnet.join());
 }
+gezeigt.length = 0;
+for (const art of [undefined, 'challenge-neu', 'challenge-ende', 'quatsch', 5]) await ruf('push', { data: { json: () => ({ titel: 'T', text: 'x', art }) } });
+ok('eigener tag je Art, Erinnerung unverändert', gezeigt.map((x) => x[1].tag).join() === 'erinnerung,challenge-neu,challenge-ende,erinnerung,erinnerung' && gezeigt.map((x) => x[1].data.ansicht).join() === ',smoke,smoke,,');
+for (const [n, l, soll] of [['App zu', [], 'neu https://x/hasedb/#smoke'], ['App offen', [fenster('https://x/hasedb/')], 'nachricht {"ansicht":"smoke"},fokus https://x/hasedb/'], ['Fokus verweigert', [fenster('https://x/hasedb/', false)], 'nachricht {"ansicht":"smoke"},neu https://x/hasedb/#smoke']]) {
+  offen = l; geoeffnet = []; await ruf('notificationclick', { notification: { close() {}, data: { ansicht: 'smoke' } } }); ok('Challenge antippen: ' + n, geoeffnet.join() === soll, geoeffnet.join());
+}
+// Übergang: neue Funktion, aber noch der Service Worker aus v26. Hier steht dessen push-Teil wörtlich
+const alt = {}, altGezeigt = [];
+vm.runInNewContext(`self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data.json() || {}; } catch (x) { /* dann der feste Titel und Text */ }
+  const aus = (w, sonst) => (typeof w === 'string' && w ? w : sonst);
+  const titel = aus(d.titel, 'Snoop'), text = aus(d.text, 'Heute schon 🐰 geraucht?');
+  e.waitUntil(self.registration.showNotification(titel, { body: text, icon: 'icons/icon-192.png?v=4', tag: 'erinnerung', renotify: true, lang: 'de' }));
+});`, { self: { addEventListener: (n, h) => { alt[n] = h; }, registration: { showNotification: async (t, o) => altGezeigt.push(t + '|' + o.body) } } });
+for (const o of [{}, { name: null }, { art: 'ende' }]) { f = await funktion({ kopf: plan, challenge: [cz(o)] }); const t = auf(f.push[0].body), i = JSON.parse(t); altGezeigt.length = 0; await alt.push({ ...daten(t), waitUntil() {} }); ok('neue Funktion, alte sw.js: ' + i.text, altGezeigt.join() === i.titel + '|' + i.text); }
 ok('keine Zahl am App-Icon', !['app.js', 'sw.js', 'erinnerung.js'].some((d) => /AppBadge/.test(lies(d))));
 
 // ------------------------------------------------------------------ Gerät (Browser und Datenbank nachgestellt)
 const KEY = V.oeffentlich;
 /** Ein Gerät mit eigenem Speicher; mehrere Starts der App teilen es sich. */
 function geraet(o = {}) {
-  const g = { erlaubnis: 'default', antwortet: 'granted', gefragt: 0, abo: null, nr: 0, lager: {}, netz: true, tabelle: true, zeilen: [], abmeldungen: 0, ich: 'lucas', kannBeenden: true, ...o };
+  const g = { erlaubnis: 'default', antwortet: 'granted', gefragt: 0, abo: null, nr: 0, lager: {}, netz: true, tabelle: true, umbau: true, zeilen: [], abmeldungen: 0, ich: 'lucas', kannBeenden: true, ...o };
   g.neuesAbo = (key = KEY) => { const url = 'https://web.push.apple.com/a' + (++g.nr); return { endpoint: url, options: { applicationServerKey: ausB64(key).buffer }, toJSON: () => ({ endpoint: url, keys: { p256dh: R.geraet, auth: R.auth } }), unsubscribe: async () => { if (!g.kannBeenden) return false; g.abmeldungen++; g.abo = null; return true; } }; };
   const pm = { getSubscription: async () => g.abo, subscribe: async (x) => { if (g.erlaubnis !== 'granted') throw new Error('subscribe ohne Erlaubnis'); if (!x.userVisibleOnly) throw new Error(); return (g.abo = g.neuesAbo(b64(x.applicationServerKey))); } };
   const w = { localStorage: { getItem: (k) => g.lager[k] ?? null, setItem: (k, v) => { g.lager[k] = v; }, removeItem: (k) => { delete g.lager[k]; } }, PushManager: 1,
@@ -133,20 +168,22 @@ function geraet(o = {}) {
   if (o.ohnePush) delete w.PushManager;
   const frage = (tu) => { const b = { filter: {}, eq(k, v) { b.filter[k] = v; return b; }, select() { return b; }, maybeSingle() { b.eins = true; return b; },
     then(ja, nein) { return Promise.resolve().then(() => { if (!g.netz) return { data: null, error: { message: 'TypeError: Load failed' } }; if (!g.tabelle) return { data: null, error: { message: "Could not find the table 'public.geraete' in the schema cache" } };
+      if (!g.umbau && /erinnerung,/.test(b.spalten || '')) return { data: null, error: { code: '42703', message: 'column geraete.erinnerung does not exist' } };
       const l = g.zeilen.filter((z) => z.user_id === g.ich && z.adresse === b.filter.adresse); tu(l); return { data: b.eins ? l[0] || null : l, error: null }; }).then(ja, nein); } }; return b; };
-  g.sb = { from: () => ({ select: () => frage(() => {}), delete: () => frage((l) => { g.zeilen = g.zeilen.filter((z) => !l.includes(z)); }), update: (x) => frage((l) => l.forEach((z) => Object.assign(z, x))) }),
+  g.sb = { from: () => ({ select: (s) => Object.assign(frage(() => {}), { spalten: s }), delete: () => frage((l) => { g.zeilen = g.zeilen.filter((z) => !l.includes(z)); }), update: (x) => frage((l) => l.forEach((z) => Object.assign(z, x))) }),
     rpc: async (n, p) => { if (!g.netz) return { error: { message: 'Load failed' } }; if (!g.tabelle) return { error: { message: 'Could not find the function public.geraet_anmelden' } };
-      g.letzte = p; g.zeilen = g.zeilen.filter((z) => z.adresse !== p.p_adresse && z.adresse !== p.p_alt); g.zeilen.push({ user_id: g.ich, adresse: p.p_adresse, zeit_woche: p.p_zeit_woche + ':00', zeit_ende: p.p_zeit_ende + ':00', zuletzt_erinnert: p.p_zuletzt }); return { error: null }; },
+      if (n === 'geraet_eintragen' && !g.umbau) throw new Error('neue Funktion ohne Umbau'); g.rpc = n; const war = g.zeilen.find((z) => z.user_id === g.ich && (z.adresse === p.p_adresse || z.adresse === p.p_alt)) || { erinnerung: true, challenges: false };
+      g.letzte = p; g.zeilen = g.zeilen.filter((z) => z.adresse !== p.p_adresse && z.adresse !== p.p_alt); g.zeilen.push({ user_id: g.ich, adresse: p.p_adresse, zeit_woche: p.p_zeit_woche + ':00', zeit_ende: p.p_zeit_ende + ':00', zuletzt_erinnert: p.p_zuletzt, erinnerung: p.p_erinnerung ?? war.erinnerung, challenges: p.p_challenges ?? war.challenges }); return { error: null }; },
     functions: { invoke: async (n, x) => { g.geprobt = x.body.adresse; return g.probe || { error: null }; } } };
   g.start = () => (g.app = erinnerung({ sb: g.sb, schluessel: o.schluessel ?? KEY, fenster: w, wechsel: () => {} }));
   g.start(); return g;
 }
-const an = async (o) => { const g = geraet(o); await g.app.pruefe('lucas'); await g.app.einschalten('lucas'); return g; };
+const an = async (o) => { const g = geraet(o); await g.app.pruefe('lucas'); await g.app.schalten('lucas', 'an', true); return g; };
 ok('96 Viertelstunden', ZEITEN.length === 96 && ZEITEN[0] === '00:00' && ZEITEN[73] === '18:15' && ZEITEN[95] === '23:45');
 
 let g = geraet(); await g.app.pruefe('lucas');
 ok('Start fragt nie nach der Erlaubnis', g.gefragt === 0 && !g.app.stand.an && g.app.stand.bereit && !g.abo);
-g.app.einschalten('lucas'); ok('Tipp fragt sofort', g.gefragt === 1);
+g.app.schalten('lucas', 'an', true); ok('Tipp fragt sofort', g.gefragt === 1);
 await g.app.pruefe('lucas');
 ok('eingeschaltet mit Vorgaben 18:00 und 14:00', g.app.stand.an && g.zeilen.length === 1 && g.zeilen[0].zeit_woche === '18:00:00' && g.zeilen[0].zeit_ende === '14:00:00');
 ok('Uhrzeit Sa/So ändern', await g.app.zeitSetzen('ende', '15:45') === '' && g.zeilen[0].zeit_ende === '15:45' && g.zeilen[0].zeit_woche === '18:00:00');
@@ -170,22 +207,43 @@ ok('Start ohne Netz: bleibt an, Abo bleibt', g.app.stand.an && g.abo && g.app.st
 await g.app.abmelden(); ok('Abmelden ohne Netz beendet das Abo', !g.abo && !g.lager['hasedb.erinnerung']);
 g = await an(); g.zeilen[0].zuletzt_erinnert = '2027-01-04'; await g.app.abmelden();
 ok('Abmelden löscht Zeile und Abo', !g.abo && !g.zeilen.length);
-await g.app.einschalten('lucas'); ok('wieder an: Tag der letzten Erinnerung geht mit', g.letzte.p_zuletzt === '2027-01-04');
-await g.app.ausschalten(); ok('Ausschalten', !g.app.stand.an && !g.abo && !g.zeilen.length);
+await g.app.schalten('lucas', 'an', true); ok('wieder an: Tag der letzten Erinnerung geht mit', g.letzte.p_zuletzt === '2027-01-04');
+await g.app.schalten('lucas', 'an', false); ok('Ausschalten', !g.app.stand.an && !g.abo && !g.zeilen.length);
 g = await an(); g.ich = 'patong'; g.start(); await g.app.pruefe('patong');
 ok('andere Person am Gerät: Abo beendet, Schalter aus', !g.app.stand.an && !g.abo && g.zeilen.every((z) => z.user_id === 'lucas'));
 g = await an(); g.start(); await g.app.ohneKonto(); ok('Start ohne Anmeldung beendet das Abo', !g.abo);
 g = await an(); g.lager = {}; g.start(); await g.app.pruefe('lucas'); ok('Speicher geleert: eigene Zeile erkannt', g.app.stand.an && g.zeilen.length === 1 && g.abmeldungen === 0);
 g = await an(); g.lager = {}; g.zeilen = []; g.start(); await g.app.pruefe('lucas'); ok('Abo ohne Zeile wird beendet', !g.app.stand.an && !g.abo);
-g = await an(); g.kannBeenden = false; await g.app.ausschalten(); ok('Beenden gescheitert: sagt es', g.app.stand.an && g.app.stand.satz !== '');
+g = await an(); g.kannBeenden = false; await g.app.schalten('lucas', 'an', false); ok('Beenden gescheitert: sagt es', g.app.stand.an && g.app.stand.satz !== '');
 
 g = await an({ antwortet: 'denied' }); ok('abgelehnt: Satz, was zu tun ist', !g.app.stand.an && !g.abo && g.app.stand.satz === SATZ.gesperrtHandy);
 g = await an({ antwortet: 'default' }); ok('weggewischt: aus, darf nochmal', !g.app.stand.an && g.app.stand.bereit);
 g = geraet({ tabelle: false }); await g.app.pruefe('lucas'); ok('Umbau fehlt: Hinweis', g.app.stand.satz === SATZ.umbau && !g.app.stand.bereit);
-g = geraet(); await g.app.pruefe('lucas'); g.netz = false; await g.app.einschalten('lucas'); ok('Einschalten ohne Netz: kein halbes Abo', !g.app.stand.an && !g.abo);
+g = geraet(); await g.app.pruefe('lucas'); g.netz = false; await g.app.schalten('lucas', 'an', true); ok('Einschalten ohne Netz: kein halbes Abo', !g.app.stand.an && !g.abo);
 g = geraet({ schluessel: '' }); await g.app.pruefe('lucas'); ok('ohne Schlüssel: Hinweis', g.app.stand.satz === SATZ.schluessel);
 g = geraet({ ohnePush: true, nav: { standalone: false } }); await g.app.pruefe('lucas'); ok('Safari am iPhone: Home-Bildschirm', g.app.stand.satz === SATZ.homescreen);
 g = geraet({ ohnePush: true, nav: { standalone: undefined, userAgent: 'Macintosh', maxTouchPoints: 0 } }); await g.app.pruefe('lucas'); ok('Browser ohne Push', g.app.stand.satz === SATZ.browser);
+
+// Zwei Schalter, ein Abo
+const stehen = (g) => `${+g.app.stand.an}${+g.app.stand.challenges}`, db = (g) => (g.zeilen.length ? `${+g.zeilen[0].erinnerung}${+g.zeilen[0].challenges}` : '-');
+const FAELLE = ['00', '10', '01', '11'], stelle = async (g, soll) => { for (const [i, art] of [[0, 'an'], [1, 'challenges']]) if (stehen(g)[i] !== soll[i]) await g.app.schalten('lucas', art, soll[i] === '1'); };
+for (const von of FAELLE) for (const nach of FAELLE) {
+  g = geraet(); await g.app.pruefe('lucas'); await stelle(g, von); const abo = g.abo; await stelle(g, nach);
+  const soll = nach === '00' ? '-' : nach, zu = stehen(g) === nach && db(g) === soll && !!g.abo === (nach !== '00');
+  // Von 10 nach 01 geht es über 00, dabei entsteht ein neues Abo. Sonst bleibt es dasselbe
+  const gleichesAbo = von === '00' || nach === '00' || (von === '10' && nach === '01') || g.abo === abo;
+  g.start(); await g.app.pruefe('lucas'); ok(`Schalter ${von} → ${nach}`, zu && gleichesAbo && stehen(g) === nach && db(g) === soll, stehen(g) + db(g));
+}
+g = geraet(); await g.app.pruefe('lucas'); g.app.schalten('lucas', 'challenges', true); ok('Challenges: Tipp fragt sofort', g.gefragt === 1); await g.app.pruefe('lucas');
+ok('nur Challenges: Erinnerung bleibt aus', stehen(g) === '01' && g.rpc === 'geraet_eintragen');
+ok('nur Challenges: Uhrzeit lässt sich merken, Probe geht', await g.app.zeitSetzen('woche', '19:00') === '' && g.zeilen[0].zeit_woche === '19:00' && await g.app.probe('lucas') === 'Probe ist unterwegs');
+g.abo = null; g.start(); await g.app.pruefe('lucas'); ok('Abo weg: Schalter bleiben', stehen(g) === '01' && db(g) === '01');
+g.zeilen = []; g.start(); await g.app.pruefe('lucas'); ok('Zeile weg: Schalter bleiben', stehen(g) === '01' && db(g) === '01');
+g.netz = false; g.start(); await g.app.pruefe('lucas'); ok('ohne Netz: Schalter wie gemerkt', stehen(g) === '01' && !g.app.stand.bereit);
+g = await an(); g.netz = false; await g.app.schalten('lucas', 'challenges', true); ok('zweiter Schalter ohne Netz: der erste bleibt, Abo auch', stehen(g) === '10' && g.abo && db(g) === '10' && g.app.stand.satz === SATZ.netz);
+g = await an({ umbau: false }); ok('ohne Umbau: Erinnerung geht, Challenges gesperrt', stehen(g) === '10' && g.rpc === 'geraet_anmelden' && !g.app.stand.mitChallenges && g.app.stand.bereit && g.app.stand.satz === '');
+Object.assign(g.zeilen[0], { challenges: true }); g.lager['hasedb.erinnerung'] = JSON.stringify({ user: 'lucas', adresse: g.abo.endpoint, woche: '18:00', ende: '14:00' }); g.umbau = true; vorher = g.abo; g.start(); await g.app.pruefe('lucas');
+ok('nach dem Umbau, Gerät aus v26: beide an, Abo bleibt', stehen(g) === '11' && g.abo === vorher);
 
 // Öffentlicher Schlüssel in config.js: leer oder ein gültiger Punkt, nie der private
 const C = vm.runInNewContext('window = {};' + lies('config.js') + ';window.HASE_CONFIG', {});
