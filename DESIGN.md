@@ -35,8 +35,10 @@ Eine Figur für alles (`F.snoopSvg` / `F.snoopIn`): Kopf, Ohren, Augen und Nase 
 
 ## Bewegung
 - Rückmeldung 140 ms, kleine Übergänge 160 bis 220 ms, aus einem Raum heraus 340 ms, Kurve `cubic-bezier(.23,1,.32,1)`. Die Tab-Leiste wechselt ohne Animation.
+- Wischen zwischen den Reitern: Finger nach links = Reiter rechts daneben. Seite, Nachbar und Markierung der Tab-Leiste gleiten gemeinsam unter dem Finger, nur mit `transform`. Beim Loslassen rastet eine Feder ohne Nachschwingen mit dem Schwung des Fingers ein, vor Start und nach Profil gibt die Seite zäh nach (15 %). Auf der Karte nur von den Rändern aus (je 28 px).
+- Unter dem Finger wird nichts neu gezeichnet oder geladen, sondern erst nach dem Einrasten.
 - Von selbst bewegt sich wenig: alle 2 bis 5 Sekunden ein Blinzeln, ein Ohr oder etwas Gras, dazu glimmen die vier Raumlampen. Im Hintergrund ruht alles.
-- „Weniger Bewegung“: keine Bewegung, nur Farbe und Deckkraft.
+- „Weniger Bewegung“: keine Bewegung, nur Farbe und Deckkraft. Nach einem Wisch wechselt der Reiter sofort.
 
 ## Maße
 Handy-Grenze 820 px. `--hoch` ist die Höhe der App (Homescreen-App am iPhone: Bildschirmhöhe), darum kein `position: fixed` und kein `height: 100%` für feste Leisten.

@@ -40,7 +40,9 @@ h1, h2, p { margin: 0; } h2 { font: 600 17px/1.3 var(--titel); margin-bottom: 14
 
 /* ===================================================================== Aufteilung */
 #app { position: absolute; inset: 0 0 auto; height: var(--hoch); overflow: hidden; isolation: isolate; }
-.ansicht { position: absolute; inset: 0; } .ansicht.kommt { z-index: 2; will-change: clip-path; }
+.ansicht { position: absolute; inset: 0; touch-action: pan-y pinch-zoom; } .ansicht.kommt { z-index: 2; will-change: clip-path; }
+/* Wischen: Seite und Nachbar gleiten nebeneinander (seiten.js). wartet = im Voraus gezeichnet, noch unsichtbar */
+.ansicht.wartet { visibility: hidden; } .wischt .ansicht { will-change: transform; } .wischt .ansicht button:active { transform: none !important; } .wischt .sorten button[data-hase]:active { background: none; }
 .werk { overflow: hidden auto; overscroll-behavior: contain; background: var(--erde); padding-bottom: calc(var(--dock) + 28px); }
 .kopf { position: relative; height: calc(var(--safe-t) + 176px); overflow: hidden; background: #4b3426; }
 .kopf-bild { position: absolute; left: 50%; bottom: 0; width: 390px; height: 210px; margin-left: -195px; } .bild { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; display: block; }
@@ -54,12 +56,13 @@ h1, h2, p { margin: 0; } h2 { font: 600 17px/1.3 var(--titel); margin-bottom: 14
 .raster { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; } .raster > * { min-width: 0; }
 #untergrund, #oberkante { position: absolute; z-index: 4; inset: auto 0 0; height: calc(var(--leiste) + 96px); background: linear-gradient(transparent, var(--erde) 46%); pointer-events: none; }
 #oberkante { inset: 0 0 auto; height: calc(var(--safe-t) + 14px); background: linear-gradient(var(--erde) 62%, transparent); opacity: 0; transition: opacity var(--zeit) ease; } .gerollt #oberkante { opacity: 1; }
-body:is([data-ansicht="start"], [data-ansicht="karte"]) #untergrund { display: none; }
+body:not(.wischt):is([data-ansicht="start"], [data-ansicht="karte"]) #untergrund { display: none; }
 
 /* Tab-Leiste: am iPhone unten, am Mac oben */
-.reiter { position: absolute; z-index: 11; left: 50%; bottom: var(--leiste); transform: translateX(-50%); width: min(calc(100% - 28px), 420px); height: var(--leiste-h); padding: 5px; display: flex; border-radius: 33px; background: var(--erde); box-shadow: var(--weich); }
+.reiter { position: absolute; z-index: 11; left: 50%; bottom: var(--leiste); transform: translateX(-50%); width: min(calc(100% - 28px), 420px); height: var(--leiste-h); padding: 5px; display: flex; border-radius: 33px; background: var(--erde); box-shadow: var(--weich); touch-action: pan-y pinch-zoom; }
+.marke { position: absolute; z-index: -1; left: 5px; top: 5px; width: calc((100% - 10px) / 5); height: calc(100% - 10px); border-radius: 28px; background: var(--erde-2); }
 .reiter button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 28px; color: var(--text-2); font-size: 12px; font-weight: 600; line-height: 1.2; transition: transform 140ms var(--raus), color 140ms ease, background 140ms ease; }
-.reiter button:active { transform: scale(.95); } .reiter .aktiv { color: var(--akzent); background: var(--erde-2); --innen: var(--erde-2); }
+.reiter button:active { transform: scale(.95); } .reiter .aktiv { color: var(--akzent); --innen: var(--erde-2); }
 
 /* ===================================================================== Start: Snoops Bau */
 #ansicht-start { overflow: hidden; background: var(--grund); }
@@ -181,7 +184,7 @@ wa-drawer[placement="end"]::part(dialog) { border-radius: 36px 0 0 36px; } wa-dr
 :is(wa-drawer, wa-dialog)::part(title) { font: 700 26px/1.15 var(--titel); letter-spacing: -.015em; overflow-wrap: anywhere; } :is(wa-drawer, wa-dialog)::part(close-button__button) { width: 44px; height: 44px; border-radius: 22px; background: var(--erde-2); color: var(--text); } :is(wa-drawer, wa-dialog)::part(body) { overscroll-behavior: contain; padding-top: 8px; }
 wa-drawer::part(body) { padding-bottom: calc(24px + var(--safe-b)); } wa-drawer::part(footer) { padding-bottom: calc(16px + var(--safe-b)); } [slot="footer"].knopfreihe { margin: 0; width: 100%; } #bestaetigen p { color: var(--text-2); }
 .zwei-felder { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 14px; margin-top: 22px; } .von-bis { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; }
-.detail-kopf { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; } .detail-kopf > svg { width: 62px; height: 80px; flex: none; } .detail-werte { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .detail-werte div { padding: 13px 16px; border-radius: 24px; background: var(--erde-2); } .detail-werte span { font-size: 14px; color: var(--text-2); } .detail-werte b { display: block; font: 700 25px/1.15 var(--titel); } .detail-terp { display: flex; flex-wrap: wrap; gap: 8px; }
+.detail-kopf { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; } .detail-kopf > svg { width: 62px; height: 80px; flex: none; } .detail-werte { flex: 1; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px; } .detail-werte div { padding: 13px 16px; border-radius: 24px; background: var(--erde-2); } .detail-werte span { font-size: 14px; color: var(--text-2); } .detail-werte b { display: block; font: 700 25px/1.15 var(--titel); white-space: nowrap; } .detail-terp { display: flex; flex-wrap: wrap; gap: 8px; }
 .review { padding: 14px 18px; border-radius: 24px; background: var(--erde-2); } .review + .review { margin-top: 8px; } .review-wer { display: flex; justify-content: space-between; align-items: center; min-height: 28px; font-weight: 600; } .review-wer .verlinkt { margin: -8px -6px; } .review-text { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; } .review-text.leer { color: var(--text-2); } .review textarea { margin-top: 8px; } .review .knopfreihe { margin-top: 8px; }
 wa-radio-group::part(form-control-label) { margin-bottom: 8px; font-size: 14px; line-height: 1.5; font-weight: 600; color: var(--text-2); } wa-drawer wa-radio-group { display: block; margin-top: 22px; } wa-drawer wa-radio-group:first-child, .zwei-felder wa-radio-group { margin-top: 0; }
 wa-radio-group::part(form-control-input) { display: flex; gap: 0; padding: 4px; border-radius: 26px; background: var(--erde-2); } .kammer wa-radio-group::part(form-control-input) { background: var(--erde-3); }
@@ -199,7 +202,7 @@ wa-switch { display: flex; align-items: center; width: fit-content; min-height: 
 /* ===================================================================== Mac: Navigation oben, Inhalt in einer Spalte, Karte mit Feldern links und rechts */
 @media (min-width: 821px) {
   :root { --dock: 0px; --seite: 28px; }
-  .reiter { bottom: auto; top: 20px; height: 58px; width: 560px; } .reiter button { flex-direction: row; gap: 8px; font-size: 15px; border-radius: 24px; } .reiter .sym { width: 21px; height: 21px; }
+  .reiter { bottom: auto; top: 20px; height: 58px; width: 560px; } .reiter button { flex-direction: row; gap: 8px; font-size: 15px; border-radius: 24px; } .marke { border-radius: 24px; } .reiter .sym { width: 21px; height: 21px; }
   #untergrund { display: none; } #oberkante { height: 124px; background: linear-gradient(var(--erde) 70%, transparent); }
   .kapsel { left: 24px; top: 23px; transform: none; }
   .kopf { height: 270px; } .kopf-bild { width: 446px; height: 240px; margin-left: -223px; } .kopf-snoop { width: 138px; margin-left: -213px; } .kopf-knoepfe, .zurueck { top: 23px; }
@@ -217,6 +220,7 @@ wa-switch { display: flex; align-items: center; width: fit-content; min-height: 
   wa-dialog::part(dialog) { width: 100%; max-width: 100%; margin: auto 0 calc(100dvh - var(--hoch)); border-radius: 36px 36px 0 0; padding-bottom: var(--safe-b); }
 }
 @media (max-width: 380px) { .kapsel { padding-left: 16px; } .kapsel .zaehler, .kapsel .knopf { margin-left: 11px; } .oben .zahlen { grid-template-columns: 1fr 1fr; } .knopf { padding-inline: 16px; } }
+@media (max-width: 350px) { .heute { gap: 8px; } .heute .zaehler button { width: 46px; } .heute .knopf { padding-inline: 10px; font-size: 16px; } .detail-kopf { gap: 12px; } .detail-werte div { padding-inline: 12px; } .detail-werte b { font-size: 22px; } }
 @media (hover: hover) and (pointer: fine) {
   .zaehler button:not(:disabled):hover { background: var(--erde-3); } .reiter button:not(.aktiv):hover, .sorten button[data-hase]:hover, .filter li:hover, .liste li:not(.leer):hover { background: var(--erde-2); } .knopf:not(.voll, .loeschen):hover:not(:disabled) { background: #6b4f3d; } .klein:hover { background: var(--erde-2); } .raum { cursor: pointer; }
 }
