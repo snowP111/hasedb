@@ -1,5 +1,5 @@
 // HaseBau – Service Worker: App-Dateien offline verfügbar (Netz zuerst, sonst Cache)
-const V = '24', CACHE = 'hasebau-v' + V, EIGENE = ['hasedb-', 'hasenbau-', 'hasebau-'];   // andere Apps auf derselben Domain behalten ihre Caches
+const V = '25', CACHE = 'hasebau-v' + V, EIGENE = ['hasedb-', 'hasenbau-', 'hasebau-'];   // andere Apps auf derselben Domain behalten ihre Caches
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest?v=4', 'icons/icon.svg?v=4', 'icons/icon-192.png?v=4', 'icons/icon-512.png?v=4', 'icons/apple-touch-icon.png?v=4',
   ...['style.css', 'app.js', 'seiten.js', 'wischen.js', 'erinnerung.js', 'snoop.js', 'logik.js', 'karte.js', 'graph.js', 'config.js', 'welt/plan.js', 'welt/hohl.js', 'welt/formen.js', 'welt/szene.js', 'welt/welt.js'].map((d) => d + '?v=' + V),
   'schriften/figtree.woff2', 'schriften/figtree-ext.woff2', 'schriften/bricolage-grotesque.woff2',
@@ -13,9 +13,10 @@ self.addEventListener('fetch', (e) => {
 });
 // Erinnerung: Jeder Push zeigt eine Mitteilung, auch bei leerem oder kaputtem Inhalt – sonst entzieht iOS die Erlaubnis
 self.addEventListener('push', (e) => {
-  let d = {}; try { d = e.data.json() || {}; } catch (x) { /* dann der feste Text */ }
-  const text = typeof d.text === 'string' && d.text ? d.text : 'Heute noch nicht eingetragen.';
-  e.waitUntil(self.registration.showNotification('HaseBau', { body: text, icon: 'icons/icon-192.png?v=4', tag: 'erinnerung', renotify: true, lang: 'de' }));
+  let d = {}; try { d = e.data.json() || {}; } catch (x) { /* dann der feste Titel und Text */ }
+  const aus = (w, sonst) => (typeof w === 'string' && w ? w : sonst);
+  const titel = aus(d.titel, 'Snoop'), text = aus(d.text, 'Heute schon 🐰 geraucht?');
+  e.waitUntil(self.registration.showNotification(titel, { body: text, icon: 'icons/icon-192.png?v=4', tag: 'erinnerung', renotify: true, lang: 'de' }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

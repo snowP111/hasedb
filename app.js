@@ -2,11 +2,11 @@
  * Sorten je Gruppe (Lucas + patong teilen eine Liste) mit Reviews je Person, Statistik,
  * Smoke-Counter je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, profile, orte). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=24';
-import { kopfbild } from './welt/szene.js?v=24';
-import { Welt } from './welt/welt.js?v=24';
-import { Seiten } from './seiten.js?v=24';
-import { erinnerung, ZEITEN } from './erinnerung.js?v=24';
+import * as F from './welt/formen.js?v=25';
+import { kopfbild } from './welt/szene.js?v=25';
+import { Welt } from './welt/welt.js?v=25';
+import { Seiten } from './seiten.js?v=25';
+import { erinnerung, ZEITEN } from './erinnerung.js?v=25';
 
 (function () {
   const C = window.HASE_CONFIG, L = window.Logik;

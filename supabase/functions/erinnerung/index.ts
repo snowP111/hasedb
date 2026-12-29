@@ -8,7 +8,7 @@
 
 declare const Deno: any;
 
-const TITEL = 'HaseBau', TEXT = 'Heute noch nicht eingetragen.';
+const TITEL = 'Snoop', TEXT = 'Heute schon 🐰 geraucht?';
 const KONTAKT = 'https://snowp111.github.io/hasedb/';   // „sub“ im Ausweis: wer sendet
 type Bytes = Uint8Array<ArrayBuffer>;
 type Geraet = { adresse: string; p256dh: string; auth: string };
