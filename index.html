@@ -17,7 +17,7 @@
 <!-- Web Awesome (Dialog, Drawer, Schalter, Auswahl): nur Theme + Loader, lokal in vendor/ -->
 <link rel="stylesheet" href="vendor/webawesome/styles/themes/default.css">
 <script type="module" src="vendor/webawesome/webawesome.loader.js" data-webawesome="vendor/webawesome/"></script>
-<link rel="stylesheet" href="style.css?v=29">
+<link rel="stylesheet" href="style.css?v=30">
 <!-- Homescreen-App am iPhone: WebKit meldet die Höhe dort um die Statusleiste zu klein, darunter blieb ein leerer Streifen.
      Darum die Bildschirmhöhe direkt nehmen (--hoch), noch vor dem ersten Bild. -->
 <script>if (navigator.standalone) { const setz = () => { const q = innerWidth > innerHeight, s = q ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); document.documentElement.style.setProperty('--hoch', s + 'px'); }; setz(); addEventListener('resize', setz); }</script>
@@ -90,6 +90,7 @@
     <div class="kopf"><div class="kopf-bild" id="smoke-bild"></div></div>
     <div class="platte">
       <button class="stand" hidden></button>
+      <div class="offene" id="offene" hidden><button class="knopf" id="offene-los"></button><button class="klein" id="offene-aus" aria-label="Ausblenden" data-s="zu"></button></div>
       <div class="raster oben">
         <div><div id="tag-editor"></div><div class="zahlen" id="smoke-kennzahlen"></div></div>
         <div>
@@ -185,6 +186,11 @@
           <p class="leise" id="profil-mail"></p>
           <button class="knopf" id="abmelden">Abmelden</button>
         </div>
+        <div class="kammer">
+          <h2>Deine Daten</h2>
+          <p class="hinweis">Deine Einträge und deine Sortenliste als Datei.</p>
+          <button class="knopf" id="daten-sichern">Meine Daten sichern</button>
+        </div>
         <div class="kammer" id="erinnerung">
           <h2>Mitteilungen</h2>
           <p class="hinweis">Gelten nur für dieses Gerät.</p>
@@ -253,16 +259,16 @@
     <button class="knopf loeschen" id="bestaetigen-ja">Löschen</button>
   </div>
 </wa-dialog>
-<div class="meldung" id="meldung" popover="manual" hidden></div>
+<div class="meldung" id="meldung" popover="manual" hidden><span id="meldung-text" role="status"></span><button id="meldung-knopf" hidden>Rückgängig</button></div>
 
 <script src="vendor/supabase/supabase.js"></script>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
 <script src="vendor/chartjs/chart.umd.min.js"></script>
-<script src="config.js?v=29"></script>
-<script src="logik.js?v=29"></script>
-<script src="graph.js?v=29"></script>
-<script src="karte.js?v=29"></script>
-<script type="module" src="snoop.js?v=29"></script>
-<script type="module" src="app.js?v=29"></script>
+<script src="config.js?v=30"></script>
+<script src="logik.js?v=30"></script>
+<script src="graph.js?v=30"></script>
+<script src="karte.js?v=30"></script>
+<script type="module" src="snoop.js?v=30"></script>
+<script type="module" src="app.js?v=30"></script>
 </body>
 </html>

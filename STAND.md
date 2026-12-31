@@ -3,6 +3,12 @@
 Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau“ (v21) und „Hasezähler“, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
+- v30 (2026-12-31): Fünf Erleichterungen. Kein SQL, keine neue Bibliothek.
+  - Smoke: Zeile „n Tage offen“ (`offeneTage` in `logik.js`: die 7 Tage vor heute, erst ab dem ersten Eintrag). Ausgeblendet werden genau diese Tage (`hasezaehler.offene.…`), ein neuer holt die Zeile zurück.
+  - `speichereTag` zeigt 5 s „Rückgängig“ (`gegenTat`: Schritte als Gegenschritt). Meldungen sind über einem offenen Blatt nicht antippbar, dort steht „Rückgängig“ im Blatt.
+  - Angefangene Reviews und eine neue Sorte: `entwuerfe` in `ablage.js` (`hasebau.entwurf.<Konto>`), weg beim Abmelden und bei einem anderen Konto.
+  - Profil „Meine Daten sichern“: JSON (`sicherung` in `logik.js`, nur Eigenes und die Sortenliste) und CSV der Rauchtage.
+  - Sorten, Reviews und Orte laden seitenweise (`alleZeilen`), Profile nicht.
 - v29 (2026-12-31): HaseBau ohne Netz. Kein SQL nötig.
   - `ablage.js` (ohne Oberfläche): gemerkter Stand und wartende Rauchtage je Konto im `localStorage`, getrennt gespeichert. Ist kein Platz, weicht der Stand, nie ein Eintrag. Aufbau eines Eintrags steht im Kopf der Datei.
   - Geschrieben wird nur, wenn auf dem Server noch der letzte bekannte Wert steht (`verbindung().schreibe`), auch mit Netz. Eigene Rauchtage nie direkt in `Z.tage` ändern, sondern über `speichereTag`; angezeigt wird immer `A.tage()` (Serverstand, darüber alles Wartende).
@@ -10,7 +16,7 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
   - Anfragen brechen nach 15 s ab. `sw.js` nimmt nach 3 s ohne Antwort die gemerkte Datei und merkt sich keine Fehlerseiten.
 - v28 (2026-12-31): „Rückblick“ unter dem Kalender im Reiter Smoke, für den gezeigten Monat (nur mit Einträgen). Bild 1080 × 1350, auf dem Gerät gezeichnet, „Teilen“ über das Menü des Geräts, sonst Speichern.
   - Rechnung `rueckblick()` in `logik.js`, Zeichnung und Teilen in `rueckblick.js`. Das Bild entsteht beim Öffnen, damit `navigator.share` direkt auf den Tipp folgt.
-  - `rauchtage` wird seitenweise geladen (`alleZeilen` in `logik.js`, sortiert nach `user_id`, `datum`). Reviews, Sorten und Profile noch nicht.
+  - `rauchtage` wird seitenweise geladen (`alleZeilen` in `logik.js`, sortiert nach `user_id`, `datum`). Sorten, Reviews und Orte seit v30 auch.
 - v27 (2026-12-29): Mitteilungen zur Challenge („neu“ und „vorbei“). Im Profil heißt der Bereich „Mitteilungen“, mit zwei Schaltern je Gerät. Sind beide aus, wird das Gerät abgemeldet.
   - `supabase/umbau-challenge-mitteilungen.sql` (nach den beiden anderen): Spalten `erinnerung` und `challenges` in `geraete`, Tabelle `challenge_mitteilungen`. Wer wann was bekommt, steht nur in `challenge_belegen`. Die App ab v27 meldet über `geraet_eintragen` an, ohne den Umbau weiter über `geraet_anmelden`.
   - `geraet_anmelden` und `geraete_belegen` stehen wortgleich in `umbau-erinnerung.sql` und im neuen Umbau, immer beide ändern (ein Test vergleicht sie). Nur so ist die Reihenfolge der Dateien egal.
@@ -35,6 +41,7 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 - Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `snoop.js`, `rueckblick.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen.
 
 ## Aufgaben
+- [ ] Auf dem echten iPhone (Homescreen-App): „Meine Daten sichern“, beide Knöpfe. Kommt das Teilen-Menü und landet die Datei in „Dateien“? ➕ 2026-12-31
 - [ ] Auf dem echten iPhone: Flugmodus an, eintragen, App schließen, öffnen, Flugmodus aus. Kommt der Eintrag von selbst an? Danach denselben Tag am Mac und ohne Netz am iPhone ändern: Kommt die Rückfrage? ➕ 2026-12-31
 - [ ] Challenge mit zwei Konten: verlassen und löschen ➕ 2026-12-29
 - [ ] iPhone 13, Homescreen-App: Ist der leere Streifen unter der Tab-Leiste weg? Die App nimmt dort jetzt die Bildschirmhöhe (`--hoch`), auf dem Gerät noch nicht bestätigt ➕ 2026-12-28
@@ -43,6 +50,8 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 - [ ] Am Mac mit dem echten Trackpad wischen: Schwung und Nachrollen, getestet ist bisher nur mit nachgestellten Ereignissen ➕ 2026-12-29
 
 ## Entscheidungen
+- 2026-12-31: Heute zählt nicht als offen (der Tag läuft noch), Tage vor dem allerersten Eintrag auch nicht.
+- 2026-12-31: Die Sicherung enthält keine Challenges und keine fremden Reviews oder Orte. Sie braucht Netz, sonst wäre sie unbemerkt unvollständig.
 - 2026-12-31: Bei Widerspruch zwischen zwei Geräten wird gefragt, aber nur bei Einträgen, die ohne Netz entstanden oder hängen geblieben sind (Lucas). Zusammenzählen könnte doppelt zählen, „der Letzte gewinnt“ überschreibt still.
 - 2026-12-31: Mit Netz auf veraltetem Stand: +1 und −1 gelten ab dem Serverwert („Stand aktualisiert“, Lucas). „Rauchfrei“ und „Entfernen“ überschreiben einen fremden Wert nicht, sondern zeigen ihn.
 - 2026-12-31: Grenze ohne SQL: Kommen zwei Geräte ohne Netz auf denselben Wert, gilt der Tag als gleich (zweimal +1 von 2 ergibt 3). Geräte mit v28 oder älter überschreiben weiter ungefragt.

@@ -167,6 +167,40 @@
     };
   }
 
+  // ---------------------------------------------------------------- Vergessene Tage
+  /** Tage ohne Eintrag in den letzten 7 Tagen vor heute, älteste zuerst. Vor dem allerersten Eintrag fehlt nichts. */
+  function offeneTage(tage, h) {
+    h = h || heute();
+    const erster = Object.keys(tage).sort()[0], offen = [];
+    for (let i = 7; i >= 1 && erster; i--) { const k = iso(plusTage(h, -i)); if (k > erster && tage[k] === undefined) offen.push(k); }
+    return offen;
+  }
+
+  // ---------------------------------------------------------------- Rückgängig
+  /**
+   * alt = Wert vor der Änderung, neu = danach (undefined = kein Eintrag), jetzt = Wert beim Antippen. tat wie in ablage.eintragen.
+   * Liefert die Gegen-Änderung oder null, wenn dort inzwischen etwas anderes steht.
+   * Schritte werden als Gegenschritt zurückgenommen: So bleibt erhalten, was ein anderes Gerät dazugezählt hat.
+   */
+  function gegenTat(tat, alt, neu, jetzt) {
+    if (tat.schritt && (alt !== undefined || jetzt !== neu)) return { schritt: -tat.schritt };
+    return jetzt === neu ? { wert: alt === undefined ? null : alt } : null;
+  }
+
+  /** Rauchtage als Tabelle für Excel und Numbers (deutsch: Semikolon). */
+  const rauchtageCsv = (tage) => ['Datum;Anzahl', ...Object.keys(tage).sort().map((k) => `${k};${tage[k]}`)].join('\r\n') + '\r\n';
+
+  /** Inhalt der Sicherung. Felder einzeln gewählt, damit nie eine fremde Kennung oder ein fremdes Review hineinrutscht. */
+  function sicherung({ uid, name, tage, hases, orte, stand }) {
+    return {
+      app: 'HaseBau', stand, name,
+      rauchtage: Object.keys(tage).sort().map((datum) => ({ datum, anzahl: tage[datum] })),
+      sorten: hases.map((h) => ({ id: h.id, name: h.name, thc: h.thc, terpene: h.terpene, bestrahlt: !!h.bestrahlt })),
+      reviews: hases.flatMap((h) => (h.reviews || []).filter((r) => r.user_id === uid).map((r) => ({ sorte_id: h.id, sorte: h.name, text: r.text, geaendert: r.geaendert }))),
+      orte: orte.filter((o) => o.user_id === uid).map((o) => ({ name: o.name, kategorie: o.kategorie, notiz: o.notiz || '', lat: o.lat, lon: o.lon, geteilt: !!o.geteilt, erstellt: o.erstellt })),
+    };
+  }
+
   // ---------------------------------------------------------------- Laden in Seiten
   /**
    * Supabase liefert je Abfrage höchstens 1000 Zeilen. abfrage(von, bis) → { data, error, count } mit fester Sortierung.
@@ -227,7 +261,7 @@
     return null;
   }
 
-  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, berlin, plusIso, challenge, feier, istMeilenstein, rueckblick, alleZeilen };
+  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, berlin, plusIso, challenge, feier, istMeilenstein, rueckblick, alleZeilen, offeneTage, gegenTat, rauchtageCsv, sicherung };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.Logik = api;
 })(typeof window !== 'undefined' ? window : globalThis);

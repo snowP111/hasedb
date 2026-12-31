@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
-import { ablage, verbindung, fremdeEintraege, verwirfFremde, vergissStaende } from '../ablage.js';
+import { ablage, verbindung, fremdeEintraege, verwirfFremde, vergissStaende, entwuerfe, vergissEntwuerfe } from '../ablage.js';
 import { Nachbau, LUCAS, PATONG } from './nachbau.mjs';
 globalThis.self ??= globalThis; globalThis.location ??= { href: 'https://nachbau.invalid/', toString() { return this.href; } }; globalThis.importScripts ??= () => {};   // das Paket erwartet einen Browser
 const supabase = createRequire(import.meta.url)('../vendor/supabase/supabase.js'), L = createRequire(import.meta.url)('../logik.js');
@@ -155,5 +155,37 @@ for (const [n, start] of [['Zeile da', { [T3]: 2 }], ['neuer Tag', {}]]) { const
   wie = async () => antwort('502', false); await frag(); await kurz(); gleich('Fehlerseite ersetzt nichts', inhalt.get('https://x/app.js'), 'alt');
   wie = async () => antwort('neu', true); gleich('mit Netz das Neue', (await frag()).name, 'neu'); await kurz(); gleich('und gemerkt', inhalt.get('https://x/app.js'), 'neu');
   gleich('Datenbank geht am Speicher vorbei', frag('https://db/rauchtage'), 'durchgelassen'); }
+
+// ---------------------------------------------------------------- Rückgängig (logik.js gegenTat über die Ablage)
+const mitZurueck = (g, k, tat) => { const alt = g.A.tage()[k]; g.A.eintragen(k, tat); const neu = g.A.tage()[k]; return () => { const gegen = L.gegenTat(tat, alt, neu, g.A.tage()[k]); if (gegen) g.A.eintragen(k, gegen); return !!gegen; }; };
+{ const { D, a } = await paar({ [T3]: 2 });
+  let z = mitZurueck(a, T3, { schritt: 1 }); await a.fertig(); z(); await a.fertig(); gleich('zurück nach +1', D.wert(LUCAS, T3), 2);
+  z = mitZurueck(a, T2, { wert: 0 }); await a.fertig(); z(); await a.fertig(); gleich('zurück nach rauchfrei: wieder kein Eintrag', D.wert(LUCAS, T2), null);
+  z = mitZurueck(a, T3, { wert: null }); await a.fertig(); z(); await a.fertig(); gleich('zurück nach Entfernen', D.wert(LUCAS, T3), 2);
+  z = mitZurueck(a, T1, { schritt: 1 }); z(); await a.fertig(); gleich('zurück, während noch gespeichert wird', D.wert(LUCAS, T1), null); ok('nichts wartet', leer(a)); }
+{ const { D, a } = await paar({ [T3]: 2 }); a.aus(); const z = mitZurueck(a, T3, { schritt: 1 }); z(); ok('ohne Netz hin und zurück: nichts wartet', leer(a)); gleich('Anzeige wie vorher', a.zeigt(T3), 2); }
+{ const { D, a, b } = await paar({ [T3]: 2 }); b.plus(T3); b.plus(T3); await b.fertig();
+  const z = mitZurueck(a, T3, { schritt: 1 }); await a.fertig(); gleich('veralteter Stand: ab dem Serverwert', D.wert(LUCAS, T3), 5); z(); await a.fertig(); gleich('zurück nimmt nur den eigenen Schritt', D.wert(LUCAS, T3), 4); }
+{ const { D, a, b } = await paar(); b.plus(T3); b.plus(T3); await b.fertig();
+  const z = mitZurueck(a, T3, { schritt: 1 }); z(); await a.fertig(); gleich('erster Tipp sofort zurück: fremde Einträge bleiben', D.wert(LUCAS, T3), 2); }
+
+// ---------------------------------------------------------------- Angefangene Texte
+{ const lager = new Lager(), f = geraet(new Nachbau(), LUCAS, lager).fenster, E = entwuerfe(f, LUCAS);
+  E.setz('review.7', 'halb'); E.setz('sorte', { name: 'Lava' });
+  gleich('Entwurf bleibt nach neuem Öffnen', [entwuerfe(f, LUCAS).lies('review.7'), entwuerfe(f, LUCAS).lies('sorte').name], ['halb', 'Lava']);
+  gleich('anderes Konto sieht nichts', entwuerfe(f, PATONG).lies('sorte'), null);
+  vergissStaende(f); gleich('Abmeldung durch Ablauf behält Entwürfe', E.lies('review.7'), 'halb');
+  vergissEntwuerfe(f, LUCAS); gleich('eigene bleiben beim Start', E.lies('review.7'), 'halb');
+  E.weg('review.7'); gleich('Verwerfen', [E.lies('review.7'), E.lies('sorte').name], [null, 'Lava']);
+  vergissEntwuerfe(f, PATONG); gleich('anderes Konto meldet sich an: weg', E.lies('sorte'), null);
+  E.setz('sorte', { name: 'x' }); const g = geraet(new Nachbau(), LUCAS, lager); g.A.vergessen(); gleich('Abmelden löscht Entwürfe', entwuerfe(g.fenster, LUCAS).lies('sorte'), null);
+  lager.zu = true; E.setz('sorte', { name: 'im Kopf' }); gleich('gesperrter Speicher: bis zum Schließen', E.lies('sorte').name, 'im Kopf'); E.weg('sorte'); gleich('und verwerfbar', E.lies('sorte'), null); }
+
+// ---------------------------------------------------------------- Mehr als 1000 Zeilen, über das echte Paket
+{ const viele = Array.from({ length: 2345 }, (_, i) => ({ id: i + 1 })), D = new Nachbau({ hases: viele, reviews: viele, orte: viele });
+  const sb = supabase.createClient('https://nachbau.invalid', 'schluessel', { accessToken: async () => 't-' + LUCAS, global: { fetch: async (u, o = {}) => { const x = D.antwort(o.method || 'GET', String(u), Object.fromEntries(new Headers(o.headers)), o.body); return new Response(x.text, { status: x.status, headers: x.kopf }); } } });
+  for (const t of ['hases', 'reviews', 'orte']) { const r = await L.alleZeilen((von, bis) => sb.from(t).select('*', { count: 'exact' }).order('id').range(von, bis)); gleich(t + ': alle Zeilen', [r.data.length, r.data.at(-1).id], [2345, 2345]); }
+  const app = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../karte.js', import.meta.url), 'utf8');
+  for (const t of ['hases', 'reviews', 'orte', 'rauchtage']) ok(t + ' wird seitenweise geladen', new RegExp(`alleZeilen\\(\\(von, bis\\) => (X\\.)?sb\\.from\\('${t}'\\)`).test(app)); }
 
 console.log(`${gut} bestanden, ${schlecht} fehlgeschlagen`); process.exit(schlecht ? 1 : 0);
