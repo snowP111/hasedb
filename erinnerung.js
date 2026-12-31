@@ -31,17 +31,20 @@ export function erinnerung({ sb, schluessel, fenster: w, wechsel }) {
   const e = { ...AUS, mitChallenges: false, bereit: false, satz: '', ...VORGABE };
 
   const lies = (k) => { try { return JSON.parse(lager.getItem(k) || 'null'); } catch (x) { return null; } };
-  const merke = (k, v) => { try { if (v == null) lager.removeItem(k); else lager.setItem(k, JSON.stringify(v)); } catch (x) { /* privates Fenster */ } };
+  const merke = (k, v) => { if (weg && v != null && k === MERK) return; try { if (v == null) lager.removeItem(k); else lager.setItem(k, JSON.stringify(v)); } catch (x) { /* privates Fenster */ } };
   const erlaubnis = () => w.Notification.permission;
   const zeige = (o) => { Object.assign(e, o); wechsel(e); };
   // Eins nach dem anderen, sonst kommen sich Prüfen beim Start und ein Tipp auf den Schalter in die Quere
   let kette = Promise.resolve();
   const nacheinander = (f) => { const p = kette.then(f); kette = p.catch(() => {}); return p; };
 
+  let weg = false;                                                             // Abmelden läuft: nichts mehr neu anlegen
   const anmeldung = () => frist(n.serviceWorker.ready, 8000);
   const abo = async () => (await anmeldung()).pushManager.getSubscription();
+  /** Zum Beenden: Ohne Service Worker gibt es kein Abo, dann nicht auf ready warten. */
+  const aboDa = async () => { const r = await n.serviceWorker.getRegistration(); return r ? r.pushManager.getSubscription() : null; };
   /** Abo im Browser beenden. Geht auch ohne Netz, danach zeigt das Gerät nichts mehr an. */
-  async function aboBeenden() { try { const a = await abo(); return !a || await a.unsubscribe(); } catch (x) { return false; } }
+  async function aboBeenden() { try { const a = await aboDa(); return !a || await a.unsubscribe(); } catch (x) { return false; } }
   const passtSchluessel = (a) => { const k = a.options && a.options.applicationServerKey; return !k || b64(k) === schluessel; };
   const dbSatz = (f) => (/geraete|geraet_anmelden|geraet_eintragen|does not exist|schema cache/i.test(f.message) ? SATZ.umbau : !n.onLine || /fetch|network|load failed|timeout|abgelaufen/i.test(f.message) ? SATZ.netz : 'Mitteilungen: ' + f.message);
   const db = async (frage) => { let r; try { r = await frist(frage, 10000); } catch (x) { r = { error: x }; } return r; };
@@ -56,7 +59,8 @@ export function erinnerung({ sb, schluessel, fenster: w, wechsel }) {
   async function eintragen(ich, zeiten, schalter, alt, frisch) {
     const pm = (await anmeldung()).pushManager; let a = await pm.getSubscription();
     if (a && (frisch || !passtSchluessel(a))) { await a.unsubscribe(); a = null; }
-    if (!a) a = await pm.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(schluessel) });
+    if (!a) { if (weg) return; a = await pm.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(schluessel) }); }
+    if (weg) { await a.unsubscribe(); return; }
     const s = a.toJSON(), glatt = (t) => t.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const { error } = await db(sb.rpc(e.mitChallenges ? 'geraet_eintragen' : 'geraet_anmelden', { p_adresse: s.endpoint, p_p256dh: glatt(s.keys.p256dh), p_auth: glatt(s.keys.auth), p_zeit_woche: zeiten.woche, p_zeit_ende: zeiten.ende, p_alt: alt || null, p_zuletzt: lies(ZULETZT), ...(e.mitChallenges ? { p_erinnerung: schalter.an, p_challenges: schalter.challenges } : {}) }));
     if (error) throw error;
@@ -64,7 +68,7 @@ export function erinnerung({ sb, schluessel, fenster: w, wechsel }) {
   }
   /** Abo beenden, Zeile löschen, vergessen. Der Tag der letzten Erinnerung bleibt gemerkt: höchstens eine je Gerät und Tag. */
   async function beenden(ms) {
-    const m = lies(MERK), a = await abo().catch(() => null), adresse = (m && m.adresse) || (a && a.endpoint);
+    const m = lies(MERK), a = await aboDa().catch(() => null), adresse = (m && m.adresse) || (a && a.endpoint);
     const weg = await aboBeenden();
     if (adresse) {
       try { const { data } = await frist(sb.from('geraete').delete().eq('adresse', adresse).select('zuletzt_erinnert'), ms); if (data && data[0] && data[0].zuletzt_erinnert) merke(ZULETZT, data[0].zuletzt_erinnert); }
@@ -149,8 +153,8 @@ export function erinnerung({ sb, schluessel, fenster: w, wechsel }) {
     return status ? `Probe nicht verschickt (${status}).` : 'Die Funktion „erinnerung“ antwortet nicht.';
   });
 
-  /** Vor dem Abmelden: Abo immer beenden, auch ohne Netz. */
-  const abmelden = () => nacheinander(() => (kann ? beenden(4000) : true));
+  /** Vor dem Abmelden: Abo immer beenden, auch wenn der Server nicht antwortet. Stellt sich nicht hinter einer laufenden Prüfung an, die legt ab jetzt nichts mehr an. */
+  const abmelden = (ms = 1000) => { weg = true; return kann ? beenden(ms) : Promise.resolve(true); };
   /** Start ohne Anmeldung (abgelaufen oder Beenden damals gescheitert): Hier soll nichts mehr ankommen. */
   const ohneKonto = () => nacheinander(async () => { if (kann && await aboBeenden()) merke(MERK, null); });
 

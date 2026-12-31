@@ -33,7 +33,7 @@ button { cursor: pointer; padding: 0; } button:disabled { cursor: default; }
 :focus-visible { outline: 3px solid var(--akzent); outline-offset: 2px; } .ansicht:focus { outline: 0; }
 ::selection { background: var(--akzent); color: var(--auf-akzent); }
 h1, h2, p { margin: 0; } h2 { font: 600 17px/1.3 var(--titel); margin-bottom: 14px; }
-.leise, .hinweis { color: var(--text-2); font-size: 14px; }
+.leise, .hinweis { color: var(--text-2); font-size: 14px; } .entwurf[hidden] { display: none; }
 .fehler { color: var(--fehler); font-size: 15px; margin-top: 12px; } .fehler:empty { display: none; }
 .sym { width: 24px; height: 24px; fill: currentColor; display: block; } .sym .h { opacity: .5; } .sym .aus { fill: var(--innen, var(--erde)); opacity: 1; }
 .ikon { width: 20px; height: 20px; flex: none; }
@@ -94,6 +94,10 @@ body:not(.wischt):is([data-ansicht="start"], [data-ansicht="karte"]) #untergrund
 /* ===================================================================== Bausteine */
 .knopf { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px 22px; border-radius: 24px; background: var(--erde-3); font-weight: 600; line-height: 1.2; white-space: nowrap; transition: transform 140ms var(--raus), background 140ms ease, opacity 140ms ease; }
 .knopf:active:not(:disabled) { transform: scale(.97); } .knopf:disabled { opacity: .5; }
+/* Wartet auf den Server (warten.js): Der längere Text hat seinen Platz schon vorher, die Breite ändert sich nie */
+.knopf[data-wartet] { display: inline-grid; place-content: center; justify-items: center; gap: 0; } .knopf[data-wartet]::after { content: attr(data-wartet); height: 0; overflow: hidden; visibility: hidden; }
+[aria-busy="true"] { cursor: default; } .knopf[aria-busy="true"]:active { transform: none; } .wartet-text { white-space: normal; text-align: center; line-height: 1.15; }
+.nur-vorlesen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .knopf.voll { background: var(--akzent); color: var(--auf-akzent); font-weight: 700; } .knopf.gefahr { color: var(--fehler); } .knopf.loeschen { background: var(--rot); color: #fff; font-weight: 700; font-size: 19px; }
 .knopfreihe { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; } .knopfreihe .knopf { flex: 1; } .knopfreihe .knopf.voll { flex: 1 1 100%; }
 .rund { width: 48px; height: 48px; flex: none; display: grid; place-items: center; border-radius: 24px; background: var(--erde-2); --innen: var(--erde-2); transition: transform 140ms var(--raus), background 140ms ease; } .rund:active { transform: scale(.94); } .rund:disabled { color: var(--matt); opacity: .6; }
@@ -210,10 +214,18 @@ wa-switch { display: flex; align-items: center; width: fit-content; min-height: 
 /* ===================================================================== Snoop, Anmeldung, Laden */
 .snoop { display: block; width: 100%; height: auto; overflow: visible; } .fremd .sn-nase { fill: #96694c; }   /* nur der eigene Snoop hat die rote Nase */
 .schnuppert .sn-kopf { transform-origin: 256px 460px; animation: suchen 2.6s ease-in-out infinite; } @keyframes suchen { 30% { transform: rotate(-7deg); } 65% { transform: rotate(6deg); } }
+/* Es dauert: graben, Zeiger. Bei „Weniger Bewegung“ steht das Bild still */
+.sn-pfote-l, .sn-pfote-r { animation: graben 560ms ease-in-out infinite; } .sn-pfote-r { animation-delay: -280ms; } @keyframes graben { 0%, 100% { transform: translateY(8px); } 50% { transform: translateY(-34px); } }
+.sn-krume { animation: krume 1120ms cubic-bezier(.2, .7, .4, 1) infinite; } @keyframes krume { 0% { transform: translateY(46px); opacity: 0; } 25% { opacity: 1; } 60% { transform: translateY(-26px); opacity: 1; } 100% { transform: translateY(30px); opacity: 0; } }
+.sn-zeiger { transform-origin: 256px 632px; animation: zeiger 4s linear infinite; } @keyframes zeiger { to { transform: rotate(360deg); } }
+.lade-grube { animation: grube 200ms ease var(--ab, 1s) both; } @keyframes grube { from { opacity: 0; } }
+.warte-snoop { position: fixed; inset: auto; margin: 0; padding: 8px 22px 8px 12px; border: 0; border-radius: 34px; background: var(--erde-2); color: var(--text); font-weight: 600; font-size: 15px; box-shadow: var(--weich); pointer-events: none; overflow: visible; }
+.warte-snoop:popover-open, .warte-snoop:not([popover], [hidden]) { display: flex; align-items: center; gap: 12px; top: calc(var(--safe-t) + 66px + var(--tiefer, 0px)); left: 50%; transform: translateX(-50%); white-space: nowrap; animation: rein 160ms var(--raus); } @keyframes rein { from { opacity: 0; } }
+.warte-snoop .snoop-figur { width: 46px; }
 .konfetti { position: fixed; z-index: 900; pointer-events: none; overflow: hidden; } .konfetti i { position: absolute; top: 0; border-radius: 50%; }
 .login { position: absolute; inset: 0 0 auto; height: var(--hoch); overflow: auto; display: flex; flex-direction: column; background: var(--erde); } .login .kopf { flex: 1 0 auto; min-height: calc(var(--safe-t) + 250px); max-height: 46%; background: #33231b; } .login h1 { position: absolute; z-index: 1; top: calc(var(--safe-t) + 28px); left: 0; right: 0; text-align: center; font: 700 40px/1.1 var(--titel); letter-spacing: -.025em; } .login .platte { flex: 1 0 auto; width: 100%; padding: 26px max(22px, calc(50% - 200px)) calc(var(--safe-b) + 24px); } .login .knopf { width: 100%; min-height: 54px; margin-top: 26px; border-radius: 27px; font-size: 17px; }
-.lade { position: fixed; inset: 0 0 auto; height: var(--hoch); z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; background: radial-gradient(80% 80% at 50% 56%, #b98a66, #70503b 45%, #2c1e17); } .lade-snoop { width: 190px; } .lade-snoop svg { display: block; width: 100%; height: auto; }
-.lade-weg { width: 150px; height: 12px; border-radius: 6px; background: rgb(44 30 23 / .5); overflow: hidden; } .lade-weg i { display: block; height: 100%; border-radius: 6px; background: var(--creme); transform-origin: 0 50%; animation: fort 2.6s cubic-bezier(.1, .6, .2, 1) both; } @keyframes fort { from { transform: translateX(-92%); } to { transform: translateX(-14%); } } .lade.weg { opacity: 0; transition: opacity 300ms ease; }
+.lade { position: fixed; inset: 0 0 auto; height: var(--hoch); z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; background: radial-gradient(80% 80% at 50% 56%, #b98a66, #70503b 45%, #2c1e17); } .lade-snoop { width: 190px; } .lade-snoop svg { display: block; width: 100%; height: auto; overflow: visible; }
+.lade.weg { opacity: 0; pointer-events: none; transition: opacity 160ms ease; }
 
 /* ===================================================================== Mac: Navigation oben, Inhalt in einer Spalte, Karte mit Feldern links und rechts */
 @media (min-width: 821px) {
@@ -242,5 +254,5 @@ wa-switch { display: flex; align-items: center; width: fit-content; min-height: 
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-property: opacity, background-color, color, visibility !important; }
-  .moebel.gedrueckt { transform: none; } .lade-weg i { transform: translateX(-40%); }
+  .moebel.gedrueckt { transform: none; }
 }

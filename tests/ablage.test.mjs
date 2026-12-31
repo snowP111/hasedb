@@ -145,15 +145,17 @@ for (const [n, start] of [['Zeile da', { [T3]: 2 }], ['neuer Tag', {}]]) { const
 { const { D, a } = await paar(); a.lager.setItem(`hasebau.wartet.${LUCAS}.${T3}`, JSON.stringify({ n: 999, basis: null, ohneNetz: true })); a.aus(); a.plus(T2); a.an(); await a.fertig(); gleich('abgelehnter Eintrag hält die anderen nicht auf', [D.wert(LUCAS, T2), a.A.anzahl(), /Nicht gespeichert/.test(a.meldungen[0])], [1, 1, true]); }
 
 // ---------------------------------------------------------------- Service Worker: Dateien ohne Netz, bei schlechtem Netz und bei Fehlerseiten
-{ const horcher = {}, inhalt = new Map([['https://x/app.js', 'alt']]); let wie, uhr;
-  const caches = { match: async (r) => inhalt.get(r.url), open: async () => ({ put: async (r, a) => { inhalt.set(r.url, a.name); } }) };
-  vm.runInNewContext(fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), { self: { addEventListener: (n, f) => { horcher[n] = f; } }, caches, URL, Promise, location: { origin: 'https://x' }, fetch: () => wie(), setTimeout: (f) => { uhr = f; } });
-  const frag = (url = 'https://x/app.js', method = 'GET') => { let a = 'durchgelassen'; horcher.fetch({ request: { url, method }, respondWith: (p) => { a = p; } }); return a; }, antwort = (name, gutso) => ({ name, ok: gutso, clone() { return this; } }), kurz = () => new Promise((f) => setTimeout(f, 5));
+{ const horcher = {}, SEITE = 'https://x/hasedb/', inhalt = new Map([[SEITE, 'alt'], ['https://x/app.js?v=1', 'alt']]); let wie, uhr, rufe = 0;
+  const fach = { match: async (r) => inhalt.get(r.url), put: async (r, a) => { inhalt.set(r.url, a.name); } }, caches = { match: fach.match, open: async () => fach };
+  vm.runInNewContext(fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), { self: { addEventListener: (n, f) => { horcher[n] = f; } }, caches, URL, Promise, location: { origin: 'https://x' }, fetch: () => { rufe++; return wie(); }, setTimeout: (f, ms) => { uhr = f; uhr.ms = ms; } });
+  const frag = (url = SEITE, method = 'GET') => { let a = 'durchgelassen'; horcher.fetch({ request: { url, method }, respondWith: (p) => { a = p; } }); return a; }, antwort = (name, gutso) => ({ name, ok: gutso, clone() { return this; } }), kurz = () => new Promise((f) => setTimeout(f, 5));
   wie = async () => { throw new TypeError('weg'); }; gleich('ohne Netz aus dem Speicher', await frag(), 'alt');
   let nein = false; await frag('https://x/fehlt.js').catch(() => { nein = true; }); ok('fehlt die Datei auch dort: Fehler', nein);
-  wie = () => new Promise(() => {}); const p = frag(); uhr(); gleich('hängt das Netz, kommt der Speicher', await p, 'alt');
-  wie = async () => antwort('502', false); await frag(); await kurz(); gleich('Fehlerseite ersetzt nichts', inhalt.get('https://x/app.js'), 'alt');
-  wie = async () => antwort('neu', true); gleich('mit Netz das Neue', (await frag()).name, 'neu'); await kurz(); gleich('und gemerkt', inhalt.get('https://x/app.js'), 'neu');
+  wie = () => new Promise(() => {}); const p = frag(); uhr(); gleich('hängt das Netz, kommt die Startseite aus dem Speicher', [await p, uhr.ms], ['alt', 1000]);
+  rufe = 0; gleich('Dateien der Version sofort aus dem Speicher, ohne Netz', [await frag('https://x/app.js?v=1'), rufe], ['alt', 0]);
+  wie = async () => antwort('502', false); await frag(); await kurz(); gleich('Fehlerseite ersetzt nichts', inhalt.get(SEITE), 'alt');
+  wie = async () => antwort('neu', true); gleich('mit Netz die neue Startseite', (await frag()).name, 'neu'); await kurz(); gleich('und gemerkt', inhalt.get(SEITE), 'neu');
+  gleich('neue Version einer Datei kommt aus dem Netz', (await frag('https://x/app.js?v=2')).name, 'neu'); await kurz(); gleich('und ist gemerkt', inhalt.get('https://x/app.js?v=2'), 'neu');
   gleich('Datenbank geht am Speicher vorbei', frag('https://db/rauchtage'), 'durchgelassen'); }
 
 // ---------------------------------------------------------------- Rückgängig (logik.js gegenTat über die Ablage)

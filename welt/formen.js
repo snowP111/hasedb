@@ -46,13 +46,21 @@ const pfote = (x, y, w, rx = 34, ry = 58) => E(x, y, rx, ry, u('pfote'), `transf
 const fuss = (x) => E(x, 712, 70, 37, u('pfote'));
 const kinn = `<ellipse cx="256" cy="486" rx="136" ry="46" fill="url(#schatten)" opacity=".62"/>`;
 const TASSE = `${R(300, 590, 46, 40, 20, 'none', 'stroke="#c99879" stroke-width="15"')}${R(206, 566, 116, 98, 34, u('rose'))}${E(264, 574, 50, 13, '#70503b')}`;
-/** Haltung (offen, frei, geraucht, feiert, schlaf, augen-zu) → { box, bild } im Maß des Icons (512). */
+// Es dauert: Snoop gräbt (Pfoten und Krümel bewegt style.css) oder schaut auf die Taschenuhr
+const KRUEMEL = [[96, 560, 11], [142, 524, 8], [404, 552, 12], [366, 520, 7]];
+/** Erde und Pfoten vor dem Kopf, der Rand bei y = 600. Ein Teil für die Figur und den Ladebildschirm. */
+const grube = `<g class="sn-krume">${KRUEMEL.map(([x, y, r]) => E(x, y, r, r * 0.86, u('huegel2'))).join('')}</g><path d="M-26 752C-30 672 40 606 128 590C200 577 312 577 384 590C472 606 542 672 538 752Q256 776-26 752Z" fill="${u('huegel')}"/><g class="sn-pfote-l">${pfote(152, 602, 14, 40, 54)}</g><g class="sn-pfote-r">${pfote(360, 602, -14, 40, 54)}</g>`;
+export const ladeSvg = (zeug) => `<svg viewBox="0 0 512 512" aria-hidden="true">${ZUBEHOER[zeug]?.[0] === 'hals' ? ZUBEHOER[zeug][1] : ''}${kopf('auf', [0, 0], ZUBEHOER[zeug])}<g class="lade-grube" transform="translate(0 -136)">${grube}</g></svg>`;
+const UHR = `${E(256, 560, 15, 15, 'none', 'stroke="#c9975f" stroke-width="9"')}${E(256, 632, 68, 68, u('goldig'))}${E(256, 632, 53, 53, '#fdf6ea')}<g fill="none" stroke="#33231b" stroke-width="9" stroke-linecap="round"><path d="M256 632l22 14"/><path class="sn-zeiger" d="M256 632v-36"/></g>${E(256, 632, 7, 7, '#33231b')}`;
+/** Haltung (offen, frei, geraucht, feiert, schlaf, augen-zu, graebt, uhr) → { box, bild } im Maß des Icons (512). */
 export function snoop(haltung = 'offen', zeugName = '') {
   const z = ZUBEHOER[zeugName], hals = z?.[0] === 'hals' ? z[1] : '';
   const sitz = (arme) => `${E(420, 664, 46, 44, u('creme'))}<path d="${RUMPF}" fill="url(#rumpf)"/>${E(256, 622, 104, 88, '#fdf6ea', 'opacity=".55"')}${kinn}${fuss(162)}${fuss(350)}${arme}${hals}`;
   switch (haltung) {
     case 'frei': return { box: [36, 28, 440, 726], bild: `${sitz(pfote(176, 586, -22) + pfote(336, 586, 22))}<g><g class="sn-kopf">${kopf('froh', [0, 0], z)}</g></g>` };
     case 'geraucht': return { box: [10, 60, 492, 694], bild: `${sitz(TASSE + pfote(184, 606, -56, 34, 54) + pfote(342, 612, 56, 34, 54))}<g transform="rotate(-3 256 460)"><g class="sn-kopf">${kopf('auf', [-30, 34], z)}</g></g>` };
+    case 'graebt': return { box: [-30, 60, 572, 710], bild: `<path d="${RUMPF}" fill="url(#rumpf)"/>${kinn}${hals}<g transform="translate(0 70)"><g class="sn-kopf">${kopf('auf', [-6, 6], z)}</g></g>${grube}` };
+    case 'uhr': return { box: [20, 28, 480, 726], bild: `${sitz('')}${UHR}${pfote(170, 640, 62, 32, 52)}${pfote(342, 640, -62, 32, 52)}<g transform="rotate(-4 256 460)"><g class="sn-kopf">${kopf('auf', [-12, 10], z)}</g></g>` };
     case 'feiert': return { box: [0, 0, 512, 754], bild: `${pfote(78, 508, -40, 38, 84)}${pfote(434, 508, 40, 38, 84)}${sitz('')}<g><g class="sn-kopf">${kopf('froh', [-9, 9], z)}</g></g>` };
     case 'schlaf': return { box: [-50, 262, 740, 484], bild: `${E(646, 616, 44, 42, u('creme'))}<path d="M300 716C210 600 300 462 440 462C576 462 660 552 660 640C660 704 616 732 540 732C440 732 360 730 300 716Z" fill="url(#rumpf)"/>${E(456, 706, 82, 34, u('pfote'))}${E(400, 610, 120, 120, 'url(#schatten)', 'opacity=".5"')}<g class="sn-kopf" transform="translate(0 244)">${ohr(1, 74)}${ohr(0, -58)}<path d="${KOPF}" fill="url(#fell)"/><g class="sn-augen" style="transform-origin:256px 338px">${AUGEN.zu}</g><ellipse class="sn-nase" cx="256" cy="382" rx="32" ry="24" fill="#e5483a"/>${z?.[0] === 'kopf' ? z[1] : ''}</g>${hals ? `<g transform="translate(0 214)">${zeugName === 'schal' ? R(140, 470, 232, 44, 22, u('rose')) : ''}</g>` : ''}` };
     case 'augen-zu': return { box: [16, 28, 480, 726], bild: `${sitz('')}<g class="sn-kopf">${kopf('zu', [-8, 8], z)}</g>${[[176, 14], [336, -14]].map(([x, w]) => `<g opacity=".5" fill="#b9977b"><ellipse cx="${x}" cy="384" rx="51" ry="77" transform="rotate(${w} ${x} 384)"/></g><ellipse cx="${x}" cy="370" rx="47" ry="74" transform="rotate(${w} ${x} 370)" fill="url(#creme)"/><g fill="#dcc3a8"><rect x="${x - 17}" y="306" width="7" height="26" rx="3.500" transform="rotate(${w} ${x} 370)"/><rect x="${x + 10}" y="306" width="7" height="26" rx="3.500" transform="rotate(${w} ${x} 370)"/></g>`).join('')}` };

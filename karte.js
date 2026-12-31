@@ -1,5 +1,5 @@
 /* HaseBau – Reiter Karte (ehemals mapApp): 3D-Karte München, Orte (für alle oder für die eigene Gruppe), A*-Wegfinder, eigener Standort.
- * Wird erst beim ersten Öffnen des Reiters gestartet: Karte.start({ sb, user, name(uid), gruppeVon(uid), meldung }) */
+ * Wird erst beim ersten Öffnen des Reiters gestartet: Karte.start({ sb, user, name(uid), gruppeVon(uid), meldung }). MapLibre kommt erst dann dazu, oder vorher in Ruhe über Karte.voraus() */
 window.Karte = (function () {
   'use strict';
   const CFG = window.HASE_CONFIG.karte;
@@ -70,9 +70,38 @@ window.Karte = (function () {
     $('#kompass-nadel').style.transform = `rotate(${-CFG.start.bearing}deg)`;
   }
 
+  // ------------------------------------------------------------------ Dateien holen, erst wenn die Karte gebraucht wird oder die App ruhig ist
+  let bib = null, stil = null;
+  /** MapLibre laden. Scheitert es, versucht es der nächste Aufruf neu. */
+  function bibliothek() {
+    if (window.maplibregl) return Promise.resolve();
+    return bib = bib || Promise.all([['link', { rel: 'stylesheet', href: 'vendor/maplibre/maplibre-gl.css' }], ['script', { src: 'vendor/maplibre/maplibre-gl.js' }]].map(([art, o]) => new Promise((ja, nein) => {
+      const e = Object.assign(document.createElement(art), o); e.onload = ja; e.onerror = () => { e.remove(); nein(new Error('Datei fehlt')); };
+      document.head.insertBefore(e, $('link[href^="style.css"]'));             // vor style.css, damit die eigenen Regeln gewinnen
+    }))).catch((x) => { bib = null; throw x; });
+  }
+  function stilHolen() { return stil = stil || fetch(CFG.kartenstil).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((x) => { stil = null; throw x; }); }
+  const orteHolen = (sb) => window.Logik.alleZeilen((von, bis) => sb.from('orte').select('*', { count: 'exact' }).order('erstellt').order('id').range(von, bis));
+  /** Vor dem ersten Öffnen: Bibliothek, Kartenstil mit seinen Beschreibungen und die Orte. Ohne Karte, ohne Standort, ohne Meldung. darf() = weitermachen? */
+  async function voraus({ sb, user, darf }) {
+    try {
+      await bibliothek(); if (map || !darf()) return;
+      const st = await stilHolen(); if (map || !darf()) return;
+      const s = st.sprite && typeof st.sprite === 'string' ? ['.json', '.png'].map((e) => st.sprite + (devicePixelRatio > 1 ? '@2x' : '') + e) : [];
+      await Promise.all([...Object.values(st.sources).map((q) => q.url).filter(Boolean), ...s].map((u) => fetch(u).then((r) => r.blob()).catch(() => {})));   // liegt danach im Speicher des Browsers
+      if (map || !darf()) return;
+      const { data, error } = await orteHolen(sb); if (!error && !map && darf()) lokal.set('orte-' + user.id, data);
+    } catch (e) { /* dann lädt sie beim Öffnen */ }
+  }
+  let startet = null;
+  /** Liefert true, sobald die Karte zu sehen ist, false, wenn sie sich nicht laden ließ. */
   function start(ctx) {
+    vorschau();
+    return startet = startet || bibliothek().then(() => new Promise((da) => { baue(ctx, da); setTimeout(da, 20000); })).then(() => true, () => { startet = null; ctx.meldung('Die Karte ließ sich nicht laden. Versuch es gleich noch einmal.', 5000); return false; });
+  }
+
+  function baue(ctx, zuSehen) {
   X = ctx;
-  vorschau();
   // ------------------------------------------------------------------ Zustand
   const S = {
     orte: lokal.get('orte-' + X.user.id, []),
@@ -157,9 +186,10 @@ window.Karte = (function () {
   }
   async function stilLaden() {
     try {
-      const r = await fetch(CFG.kartenstil); if (!r.ok) throw new Error(r.status);
-      map.setStyle(umfaerben(await r.json()), { diff: false });   // ohne diff: sonst bleiben eigene Ebenen (Route, Gebiet) weg
+      map.setStyle(umfaerben(await stilHolen()), { diff: false });   // ohne diff: sonst bleiben eigene Ebenen (Route, Gebiet) weg
+      map.once('idle', zuSehen);
     } catch (e) {
+      zuSehen();
       meldung('Kartenstil konnte nicht geladen werden – Internet?', 5000);
     }
   }
@@ -269,7 +299,7 @@ window.Karte = (function () {
     if (X.nurMitNetz()) return;
     const o = S.orte.find((x) => x.id === S.gewaehlt); if (!o || !eigen(o)) return;
     if (!(await X.frage(`„${o.name}“ löschen?`, 'Das lässt sich nicht rückgängig machen.'))) return;
-    await loescheOrt(o); schliesseOrt();
+    if (await X.warteAuf($('#ort-loeschen'), 'Wird gelöscht …', () => loescheOrt(o)) && S.gewaehlt === o.id) schliesseOrt();
   });
 
   // Liste
@@ -310,9 +340,11 @@ window.Karte = (function () {
     e.preventDefault();
     const name = $('#f-name').value.trim(); if (!name) return;
     const daten = { name, kategorie: fKat, notiz: $('#f-notiz').value.trim(), lat: S.neuPos.lat, lon: S.neuPos.lon, geteilt: $('#f-geteilt').checked };
-    $('#fenster-ort').open = false;
-    const o = S.bearbeite ? await aendereOrt(S.bearbeite, daten) : await neuerOrt(daten);
-    if (o) waehle(o.id);
+    // Das Fenster bleibt offen, bis der Server geantwortet hat: Scheitert es, ist nichts verloren
+    const pos = S.neuPos, o = await X.warteAuf(e.target.querySelector('[type="submit"]'), 'Wird gespeichert …', () => (S.bearbeite ? aendereOrt(S.bearbeite, daten) : neuerOrt(daten)));
+    if (!o) return;
+    if (S.neuPos === pos) $('#fenster-ort').open = false;
+    waehle(o.id);
   });
   function setzenModus(an) {
     S.setzen = an; document.body.classList.toggle('setzen', an);
@@ -357,11 +389,11 @@ window.Karte = (function () {
   }
   async function loescheOrt(o) {
     const { error } = await X.sb.from('orte').delete().eq('id', o.id);
-    if (error) { meldung('Löschen fehlgeschlagen: ' + error.message, 4000); return; }
-    S.orte = S.orte.filter((x) => x.id !== o.id); sichern();
+    if (error) { meldung('Löschen fehlgeschlagen: ' + error.message, 4000); return false; }
+    S.orte = S.orte.filter((x) => x.id !== o.id); sichern(); return true;
   }
   async function orteLaden() {
-    const { data, error } = await window.Logik.alleZeilen((von, bis) => X.sb.from('orte').select('*', { count: 'exact' }).order('erstellt').order('id').range(von, bis));
+    const { data, error } = await orteHolen(X.sb);
     if (error && X.ohneNetz()) return;   // die gemerkten Orte stehen schon da
     if (error) { meldung('Orte konnten nicht geladen werden: ' + error.message, 4000); return; }
     S.orte = data; sichern(); if (S.gewaehlt) waehle(S.gewaehlt);
@@ -443,7 +475,7 @@ window.Karte = (function () {
     return ladeLaeuft;
   }
   const infoText = () => '';
-  $('#knopf-daten').addEventListener('click', () => datenLaden(true).catch(() => {}));
+  $('#knopf-daten').addEventListener('click', (e) => X.warteAuf(e.currentTarget, 'Wird geladen …', () => datenLaden(true).catch(() => {}), 'graebt'));
   function graph(modus, eintrag) {
     const key = (eintrag ? eintrag.key : 'pasing') + ':' + modus;
     if (!S.graphen[key]) S.graphen[key] = W.baueGraph(eintrag ? eintrag.daten : S.daten, modus);
@@ -538,13 +570,12 @@ window.Karte = (function () {
   const fmtMin = (s) => s < 3600 ? Math.max(1, Math.round(s / 60)) + ' min' : Math.floor(s / 3600) + ' h ' + Math.round((s % 3600) / 60) + ' min';
   function imGebiet(p) { const g = CFG.gebiet; return p.lat >= g.s && p.lat <= g.n && p.lon >= g.w && p.lon <= g.o; }
 
-  $('#knopf-route').addEventListener('click', () => berechne());
+  $('#knopf-route').addEventListener('click', (e) => X.warteAuf(e.currentTarget, 'Wird berechnet …', berechne, 'graebt'));
 
   async function berechne() {
-    const knopf = $('#knopf-route'); knopf.disabled = true; knopf.textContent = 'Berechne …';
     try {
       const [a, b] = await Promise.all([punkt('start'), punkt('ziel')]);
-      if (!imGebiet(a) || !imGebiet(b)) { knopf.textContent = 'Lade Straßen …'; await grenzeLaden(); }
+      if (!imGebiet(a) || !imGebiet(b)) await grenzeLaden();
       const eintrag = await datenFuer(a, b);
       const g = graph(S.modus, eintrag);
       const na = W.naechster(g, a.lat, a.lon), nb = W.naechster(g, b.lat, b.lon);
@@ -561,7 +592,7 @@ window.Karte = (function () {
         `<ol>${r.strassen.filter((s) => s.meter >= 15).map((s) => `<li>${esc(s.name)}<span>${Math.round(s.meter)} m</span></li>`).join('')}</ol>`;
     } catch (err) {
       const e = $('#route-ergebnis'); e.hidden = false; e.innerHTML = `<div class="hinweis fehler" style="margin:0">${esc(err.message || 'Standort nicht verfügbar')}</div>`;
-    } finally { knopf.disabled = false; knopf.textContent = 'Route berechnen'; }
+    }
   }
   const gesamtVorab = (r, na, nb) => r.meter + na.meter + nb.meter;
   function zeigeRoute(R) {
@@ -687,7 +718,7 @@ window.Karte = (function () {
   new ResizeObserver(passen).observe($('#karte-map'));
 
   return {
-    start,
+    start, voraus,
     gestartet: () => !!map,
     vorschau,
     zeigen() { if (map) setTimeout(passen, 30); },

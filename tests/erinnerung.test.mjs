@@ -164,7 +164,7 @@ function geraet(o = {}) {
   const pm = { getSubscription: async () => g.abo, subscribe: async (x) => { if (g.erlaubnis !== 'granted') throw new Error('subscribe ohne Erlaubnis'); if (!x.userVisibleOnly) throw new Error(); return (g.abo = g.neuesAbo(b64(x.applicationServerKey))); } };
   const w = { localStorage: { getItem: (k) => g.lager[k] ?? null, setItem: (k, v) => { g.lager[k] = v; }, removeItem: (k) => { delete g.lager[k]; } }, PushManager: 1,
     Notification: { get permission() { return g.erlaubnis; }, requestPermission: async () => { g.gefragt++; return (g.erlaubnis = g.antwortet); } },
-    navigator: { userAgent: 'iPhone', standalone: true, get onLine() { return g.netz; }, serviceWorker: { ready: Promise.resolve({ pushManager: pm }) }, ...o.nav } };
+    navigator: { userAgent: 'iPhone', standalone: true, get onLine() { return g.netz; }, serviceWorker: { ready: Promise.resolve({ pushManager: pm }), getRegistration: async () => ({ pushManager: pm }) }, ...o.nav } };
   if (o.ohnePush) delete w.PushManager;
   const frage = (tu) => { const b = { filter: {}, eq(k, v) { b.filter[k] = v; return b; }, select() { return b; }, maybeSingle() { b.eins = true; return b; },
     then(ja, nein) { return Promise.resolve().then(() => { if (!g.netz) return { data: null, error: { message: 'TypeError: Load failed' } }; if (!g.tabelle) return { data: null, error: { message: "Could not find the table 'public.geraete' in the schema cache" } };
@@ -175,7 +175,7 @@ function geraet(o = {}) {
       if (n === 'geraet_eintragen' && !g.umbau) throw new Error('neue Funktion ohne Umbau'); g.rpc = n; const war = g.zeilen.find((z) => z.user_id === g.ich && (z.adresse === p.p_adresse || z.adresse === p.p_alt)) || { erinnerung: true, challenges: false };
       g.letzte = p; g.zeilen = g.zeilen.filter((z) => z.adresse !== p.p_adresse && z.adresse !== p.p_alt); g.zeilen.push({ user_id: g.ich, adresse: p.p_adresse, zeit_woche: p.p_zeit_woche + ':00', zeit_ende: p.p_zeit_ende + ':00', zuletzt_erinnert: p.p_zuletzt, erinnerung: p.p_erinnerung ?? war.erinnerung, challenges: p.p_challenges ?? war.challenges }); return { error: null }; },
     functions: { invoke: async (n, x) => { g.geprobt = x.body.adresse; return g.probe || { error: null }; } } };
-  g.start = () => (g.app = erinnerung({ sb: g.sb, schluessel: o.schluessel ?? KEY, fenster: w, wechsel: () => {} }));
+  g.w = w; g.start = () => (g.app = erinnerung({ sb: g.sb, schluessel: o.schluessel ?? KEY, fenster: w, wechsel: () => {} }));
   g.start(); return g;
 }
 const an = async (o) => { const g = geraet(o); await g.app.pruefe('lucas'); await g.app.schalten('lucas', 'an', true); return g; };
@@ -207,10 +207,15 @@ ok('Start ohne Netz: bleibt an, Abo bleibt', g.app.stand.an && g.abo && g.app.st
 await g.app.abmelden(); ok('Abmelden ohne Netz beendet das Abo', !g.abo && !g.lager['hasedb.erinnerung']);
 g = await an(); g.zeilen[0].zuletzt_erinnert = '2027-01-04'; await g.app.abmelden();
 ok('Abmelden löscht Zeile und Abo', !g.abo && !g.zeilen.length);
+g.start();   // nach dem Abmelden lädt die Seite neu
 await g.app.schalten('lucas', 'an', true); ok('wieder an: Tag der letzten Erinnerung geht mit', g.letzte.p_zuletzt === '2027-01-04');
 await g.app.schalten('lucas', 'an', false); ok('Ausschalten', !g.app.stand.an && !g.abo && !g.zeilen.length);
 g = await an(); g.ich = 'patong'; g.start(); await g.app.pruefe('patong');
 ok('andere Person am Gerät: Abo beendet, Schalter aus', !g.app.stand.an && !g.abo && g.zeilen.every((z) => z.user_id === 'lucas'));
+{ const nie = new Promise(() => {}), bald = (p, ms) => Promise.race([p.then(() => true), new Promise((f) => setTimeout(() => f(false), ms))]);
+  g = await an(); g.w.navigator.serviceWorker = { ready: nie, getRegistration: async () => undefined }; g.start(); ok('ohne Service Worker wartet Abmelden nicht', await bald(g.app.abmelden(), 200));
+  g = await an(); const echt = g.abo; g.w.navigator.serviceWorker = { ready: nie, getRegistration: async () => ({ pushManager: { getSubscription: async () => echt } }) }; g.start(); g.app.pruefe('lucas');
+  ok('Abmelden stellt sich nicht hinter einer hängenden Prüfung an', await bald(g.app.abmelden(), 200)); ok('und beendet das Abo', !g.abo); }
 g = await an(); g.start(); await g.app.ohneKonto(); ok('Start ohne Anmeldung beendet das Abo', !g.abo);
 g = await an(); g.lager = {}; g.start(); await g.app.pruefe('lucas'); ok('Speicher geleert: eigene Zeile erkannt', g.app.stand.an && g.zeilen.length === 1 && g.abmeldungen === 0);
 g = await an(); g.lager = {}; g.zeilen = []; g.start(); await g.app.pruefe('lucas'); ok('Abo ohne Zeile wird beendet', !g.app.stand.an && !g.abo);

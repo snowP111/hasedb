@@ -3,6 +3,13 @@
 Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau“ (v21) und „Hasezähler“, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
+- v31 (2026-12-31): Warten verschwindet oder ist zu sehen. Kein SQL, keine neue Bibliothek. Regeln in `DESIGN.md` („Warten“).
+  - Start: Der gemerkte Stand steht sofort da (`Z.laedt`), auch vor der Anmeldung (`hatStand`). Von selbst Geladenes geht über `nachladen()` und `leise()`, nie direkt über `zeichne()`: Es wartet auf Finger, Tippen, Blatt und Wisch und hält Lage und Fokus. `Z.laedt` sperrt Challenge-Ergebnis, Feiern und „Tage offen“.
+  - `speichern.js`: Review, Sorte ändern, Name und Snoop liegen als Schicht über dem Serverstand (`Z.roh`, `belege()`), bis ein später begonnenes Laden sie enthält. Der Text bleibt so lange Entwurf (`review.…`, `sorte.<id>`, `name`).
+  - `warten.js`: `warteAuf(knopf, text, f)` für jeden Knopf, der auf den Server wartet, `snoopWartet` für alles andere. Ist der Text länger als der Knopf, reserviert `data-wartet` den Platz.
+  - `sw.js`: Nur die Startseite fragt zuerst das Netz (1 s), alles andere kommt gleich aus dem Speicher. **Wer etwas in `vendor/` oder `schriften/` tauscht, muss die Version hochzählen**, sonst sieht es niemand.
+  - MapLibre lädt erst mit der Karte oder in Ruhe voraus (`Karte.voraus`, Bedingung `darfVoraus` in `logik.js`).
+  - Abmelden: höchstens dreimal 1 s, das Abo endet ohne auf `ready` zu warten.
 - v30 (2026-12-31): Fünf Erleichterungen. Kein SQL, keine neue Bibliothek.
   - Smoke: Zeile „n Tage offen“ (`offeneTage` in `logik.js`: die 7 Tage vor heute, erst ab dem ersten Eintrag). Ausgeblendet werden genau diese Tage (`hasezaehler.offene.…`), ein neuer holt die Zeile zurück.
   - `speichereTag` zeigt 5 s „Rückgängig“ (`gegenTat`: Schritte als Gegenschritt). Meldungen sind über einem offenen Blatt nicht antippbar, dort steht „Rückgängig“ im Blatt.
@@ -13,7 +20,7 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
   - `ablage.js` (ohne Oberfläche): gemerkter Stand und wartende Rauchtage je Konto im `localStorage`, getrennt gespeichert. Ist kein Platz, weicht der Stand, nie ein Eintrag. Aufbau eines Eintrags steht im Kopf der Datei.
   - Geschrieben wird nur, wenn auf dem Server noch der letzte bekannte Wert steht (`verbindung().schreibe`), auch mit Netz. Eigene Rauchtage nie direkt in `Z.tage` ändern, sondern über `speichereTag`; angezeigt wird immer `A.tage()` (Serverstand, darüber alles Wartende).
   - `Z.ohne` = es gilt der gemerkte Stand, `Z.getrennt` = es gibt keinen (nur dann schläft Snoop). Alles außer Rauchtagen ist ohne Netz gesperrt (`nurMitNetz`).
-  - Anfragen brechen nach 15 s ab. `sw.js` nimmt nach 3 s ohne Antwort die gemerkte Datei und merkt sich keine Fehlerseiten.
+  - Anfragen brechen nach 15 s ab. `sw.js` merkt sich keine Fehlerseiten.
 - v28 (2026-12-31): „Rückblick“ unter dem Kalender im Reiter Smoke, für den gezeigten Monat (nur mit Einträgen). Bild 1080 × 1350, auf dem Gerät gezeichnet, „Teilen“ über das Menü des Geräts, sonst Speichern.
   - Rechnung `rueckblick()` in `logik.js`, Zeichnung und Teilen in `rueckblick.js`. Das Bild entsteht beim Öffnen, damit `navigator.share` direkt auf den Tipp folgt.
   - `rauchtage` wird seitenweise geladen (`alleZeilen` in `logik.js`, sortiert nach `user_id`, `datum`). Sorten, Reviews und Orte seit v30 auch.
@@ -37,10 +44,11 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 - Startseite: Snoops Bau füllt den Bildschirm. Hügel = Rauchtag, kleine Kammer = rauchfrei, vier große Räume führen zu Sorten, Smoke, Karte und Profil. Reines SVG ohne Bibliothek, Code in `welt/`.
 - Statistik ist über den Knopf oben in Sorten erreichbar. Sortieren steht im Filterblatt.
 - Schriften und Bibliotheken liegen lokal. Von außen kommen nur Datenbank, Kartenkacheln und Straßendaten.
-- Tests: `node tests/logik.test.js`, `node tests/graph.test.js`, `node tests/welt.test.mjs` (Tage → Welt, Trefferflächen, Versionsnummern), `node tests/wischen.test.mjs` (Wischen, Caches), `node tests/ablage.test.mjs` (ohne Netz, zwei Geräte, Konten, Speicher; Datenbank nachgebaut in `tests/nachbau.mjs`), `node tests/erinnerung.test.mjs` (Verschlüsselung, Funktion, Service Worker, Gerät), `node tests/erinnerung-sql.test.mjs`, `node tests/challenge-sql.test.mjs` und `node tests/challenge-mitteilungen-sql.test.mjs` (SQL mit PGlite, Aufruf im Kopf der Datei).
+- Tests: `node tests/logik.test.js`, `node tests/graph.test.js`, `node tests/welt.test.mjs` (Tage → Welt, Trefferflächen, Versionsnummern), `node tests/wischen.test.mjs` (Wischen, Caches), `node tests/ablage.test.mjs` (ohne Netz, zwei Geräte, Konten, Speicher; Datenbank nachgebaut in `tests/nachbau.mjs`), `node tests/speichern.test.mjs` (Speichern dahinter), `node tests/schneller.test.mjs` (echter Browser: Start, Speichern, Knöpfe, Karte, Abmelden, mit `MAC=1` in Mac-Breite; Aufruf im Kopf von `tests/browser.mjs`), `node tests/tempo.mjs` (misst Wartezeiten), `node tests/erinnerung.test.mjs` (Verschlüsselung, Funktion, Service Worker, Gerät), `node tests/erinnerung-sql.test.mjs`, `node tests/challenge-sql.test.mjs` und `node tests/challenge-mitteilungen-sql.test.mjs` (SQL mit PGlite, Aufruf im Kopf der Datei).
 - Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `snoop.js`, `rueckblick.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen.
 
 ## Aufgaben
+- [ ] Auf dem echten iPhone: App öffnen (sofort da?), Review speichern, abmelden, erste Karte. Zählt Safari beim Vorausladen und „Weniger Bewegung“ wie erwartet? ➕ 2026-12-31
 - [ ] Auf dem echten iPhone (Homescreen-App): „Meine Daten sichern“, beide Knöpfe. Kommt das Teilen-Menü und landet die Datei in „Dateien“? ➕ 2026-12-31
 - [ ] Auf dem echten iPhone: Flugmodus an, eintragen, App schließen, öffnen, Flugmodus aus. Kommt der Eintrag von selbst an? Danach denselben Tag am Mac und ohne Netz am iPhone ändern: Kommt die Rückfrage? ➕ 2026-12-31
 - [ ] Challenge mit zwei Konten: verlassen und löschen ➕ 2026-12-29
@@ -50,6 +58,9 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 - [ ] Am Mac mit dem echten Trackpad wischen: Schwung und Nachrollen, getestet ist bisher nur mit nachgestellten Ereignissen ➕ 2026-12-29
 
 ## Entscheidungen
+- 2026-12-31: Scheitert das Laden, gelten Challenge-Ergebnis und „Tage offen“ wie bisher aus dem gemerkten Stand. Gewartet wird nur, solange der frische unterwegs ist.
+- 2026-12-31: Ein geleertes Review ist Löschen und wartet auf den Server.
+- 2026-12-31: Vorausgeladen werden MapLibre, Kartenstil mit Beschreibungen und Orte, nicht die Straßendaten (2,5 MB) und keine Kacheln. Safari nennt die Netzqualität nicht, dort zählt, ob der Stand in unter 1,5 s da war.
 - 2026-12-31: Heute zählt nicht als offen (der Tag läuft noch), Tage vor dem allerersten Eintrag auch nicht.
 - 2026-12-31: Die Sicherung enthält keine Challenges und keine fremden Reviews oder Orte. Sie braucht Netz, sonst wäre sie unbemerkt unvollständig.
 - 2026-12-31: Bei Widerspruch zwischen zwei Geräten wird gefragt, aber nur bei Einträgen, die ohne Netz entstanden oder hängen geblieben sind (Lucas). Zusammenzählen könnte doppelt zählen, „der Letzte gewinnt“ überschreibt still.

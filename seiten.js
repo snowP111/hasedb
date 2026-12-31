@@ -1,18 +1,18 @@
 /* HaseBau – Wischen zwischen den Reitern: nimmt Finger und Trackpad entgegen, rechnet mit wischen.js und sagt der App,
  * wo die Seiten gerade liegen. Gezeichnet wird höchstens einmal je Bild. */
-import { achse, AB, fingerWeg, fingerTempo, gummi, ungummi, naechster, federn, radSchritt, radWisch } from './wischen.js?v=30';
+import { achse, AB, fingerWeg, fingerTempo, gummi, ungummi, naechster, federn, radSchritt, radWisch } from './wischen.js?v=31';
 
 export class Seiten {
   /** app: letzter (Nummer), reiter() = aktueller, darf(ziel, x) = '' | 'ja' | 'rand', beginn(), lege(lage), fertig(reiter), ruhig() */
   constructor(flaeche, app) {
-    this.flaeche = flaeche; this.app = app; this.zustand = ''; this.r = 0; this.pos = 0; this.finger = null; this.wischEnde = 0;
+    this.flaeche = flaeche; this.app = app; this.zustand = ''; this.r = 0; this.pos = 0; this.finger = null; this.wischEnde = -1000;   // nicht 0: Sonst gälte in den ersten 400 ms nach dem Laden jeder Tipp als Ende eines Wischs
     const o = { capture: true, passive: false };
     flaeche.addEventListener('touchstart', (e) => this.auf(e), { capture: true, passive: true });
     flaeche.addEventListener('touchmove', (e) => this.zieht(e), o);
     flaeche.addEventListener('touchend', (e) => this.ab(e, false), o);
     flaeche.addEventListener('touchcancel', (e) => this.ab(e, true), o);
     // Nach einem Wisch zählt kein Tipp auf das, was unter dem Finger lag
-    flaeche.addEventListener('click', (e) => { if (performance.now() - this.wischEnde > 400) return; this.wischEnde = 0; e.stopPropagation(); e.preventDefault(); }, true);
+    flaeche.addEventListener('click', (e) => { if (performance.now() - this.wischEnde > 400) return; this.wischEnde = -1000; e.stopPropagation(); e.preventDefault(); }, true);
     this.rad = radWisch(); this.radArt = ''; this.sx = this.sy = 0;
     flaeche.addEventListener('wheel', (e) => this.rollt(e), o);
     addEventListener('resize', () => { if (!this.zustand) return; const r = this.r; this.weg(); this.r = r; this.app.fertig(r); });
@@ -54,7 +54,7 @@ export class Seiten {
   // ------------------------------------------------------------------ Finger
   auf(e) {
     if (e.touches.length > 1) { if (this.finger) this.lass(0); return; }   // zweiter Finger: kein Wisch mehr
-    this.wischEnde = 0; this.finger = null;
+    this.wischEnde = -1000; this.finger = null;
     const t = e.changedTouches[0], art = this.app.darf(e.target, t.clientX); if (!art) return;
     this.finger = { id: t.identifier, x: t.clientX, y: t.clientY, ziel: e.target, rand: art === 'rand', stand: '', spur: [[e.timeStamp, t.clientX]] };
     // Unterwegs angefasst: Die Seite bleibt stehen, wo sie ist. Ist sie so gut wie da, zählt es als normaler Tipp, auf der Tab-Leiste immer.

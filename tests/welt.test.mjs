@@ -59,6 +59,10 @@ const wa = new Set(), folge = (d) => { if (wa.has(d) || !fs.existsSync(new URL('
 folge('vendor/webawesome/webawesome.loader.js'); for (const k of new Set([...(html + lies('app.js')).matchAll(/<wa-([a-z-]+)/g)].map((t) => t[1]))) folge(`vendor/webawesome/components/${k}/${k}.js`);
 const alleDateien = vm.runInNewContext(sw.slice(0, sw.indexOf('self.add')) + ';DATEIEN', {}).map((d) => d.split('?')[0]);
 ok('alle Teile von Web Awesome im Offline-Speicher', wa.size > 50 && [...wa].every((d) => alleDateien.includes(d)), [...wa].filter((d) => !alleDateien.includes(d)).join());
+// Stildateien: alles, was die Seite direkt oder über @import lädt. Fehlt eine, bleibt der Bildschirm bei langsamem Netz leer
+const stile = new Set(), stil = (d) => { if (stile.has(d)) return; stile.add(d); for (const t of lies(d).matchAll(/@import url\('([^']+)'\)/g)) stil(new URL(t[1], 'x:/' + d).pathname.slice(1)); };
+for (const t of html.matchAll(/<link rel="stylesheet" href="([^"?]+)/g)) stil(t[1]);
+ok('alle Stildateien im Offline-Speicher', stile.size > 9 && [...stile].every((d) => alleDateien.includes(d)), [...stile].filter((d) => !alleDateien.includes(d)).join());
 ok('auch die zusammengesetzten Namen gibt es', alleDateien.every((d) => d === './' || fs.existsSync(new URL('../' + d, import.meta.url))));
 ok('Name HaseBau', /<title>HaseBau</.test(html) && /"name": "HaseBau"/.test(lies('manifest.webmanifest')) && !/Hasenbau/.test(html));
 

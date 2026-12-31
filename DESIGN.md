@@ -19,7 +19,7 @@ Grundlage ist das App-Icon `icons/icon.svg`. Alles soll aussehen, als käme es v
 Text mindestens 4,5:1. Text steht nie auf einer Zeichnung, sondern auf einer Fläche.
 
 ## Snoop
-Eine Figur für alles (`F.snoopSvg` / `F.snoopIn`): Kopf, Ohren, Augen und Nase genau wie im Icon, dazu ein runder Körper. Haltungen: offen, frei, geraucht, feiert, schlaf (keine Verbindung und kein gemerkter Stand), augen-zu (Passwort). Andere Personen haben keine rote Nase (`.fremd`). `snoop.js` hält ihn lebendig.
+Eine Figur für alles (`F.snoopSvg` / `F.snoopIn`): Kopf, Ohren, Augen und Nase genau wie im Icon, dazu ein runder Körper. Haltungen: offen, frei, geraucht, feiert, schlaf (keine Verbindung und kein gemerkter Stand), augen-zu (Passwort), graebt (etwas wird geholt) und uhr (eine Antwort steht aus). Andere Personen haben keine rote Nase (`.fremd`). `snoop.js` hält ihn lebendig.
 
 ## Der Bau (Startseite)
 - `welt/plan.js` ordnet zu, `welt/szene.js` zeichnet, `welt/hohl.js` verschmilzt Räume und Gänge zu einer Kontur, `welt/welt.js` setzt Trefferflächen und bewegt die Ebenen.
@@ -33,6 +33,12 @@ Eine Figur für alles (`F.snoopSvg` / `F.snoopIn`): Kopf, Ohren, Augen und Nase 
 - Unten schwebt nur die Tab-Leiste (am Mac oben). Höchstens ein blauer Hauptknopf je Ansicht. Ziele mindestens 44 px.
 - Ohne Netz steht der Stand als leise Zeile oben auf der Platte, blau nur, wenn etwas zu klären ist. Wartende Tage tragen im Kalender einen kleinen Punkt.
 - Felder und Knöpfe sind rahmenlose, runde Flächen. Gewählt = Creme, Hauptaktion = Blau.
+
+## Warten
+- Was auf dem Gerät liegt, steht sofort da. Neue Werte kommen leise nach: nichts springt, verliert den Fokus oder ändert sich unter dem Finger, beim Tippen oder in einem offenen Blatt.
+- Ein Knopf, der auf den Server wartet, sagt nach 0,3 s, was passiert („Wird gelöscht …“). Größe und Fokus bleiben, er wird nicht blass.
+- Dauert es über 1 s, erscheint Snoop in einer Kapsel oben: Er gräbt oder schaut auf die Uhr. Mit „Weniger Bewegung“ ein stilles Bild. Bei einer Rückfrage ruht er.
+- Keine künstlichen Pausen, keine erfundenen Fortschrittsbalken.
 
 ## Bewegung
 - Rückmeldung 140 ms, kleine Übergänge 160 bis 220 ms, aus einem Raum heraus 340 ms, Kurve `cubic-bezier(.23,1,.32,1)`. Die Tab-Leiste wechselt ohne Animation.
