@@ -19,18 +19,19 @@ Grundlage ist das App-Icon `icons/icon.svg`. Alles soll aussehen, als käme es v
 Text mindestens 4,5:1. Text steht nie auf einer Zeichnung, sondern auf einer Fläche.
 
 ## Snoop
-Eine Figur für alles (`F.snoopSvg` / `F.snoopIn`): Kopf, Ohren, Augen und Nase genau wie im Icon, dazu ein runder Körper. Haltungen: offen, frei, geraucht, feiert, schlaf (keine Verbindung), augen-zu (Passwort). Andere Personen haben keine rote Nase (`.fremd`). `snoop.js` hält ihn lebendig.
+Eine Figur für alles (`F.snoopSvg` / `F.snoopIn`): Kopf, Ohren, Augen und Nase genau wie im Icon, dazu ein runder Körper. Haltungen: offen, frei, geraucht, feiert, schlaf (keine Verbindung und kein gemerkter Stand), augen-zu (Passwort). Andere Personen haben keine rote Nase (`.fremd`). `snoop.js` hält ihn lebendig.
 
 ## Der Bau (Startseite)
 - `welt/plan.js` ordnet zu, `welt/szene.js` zeichnet, `welt/hohl.js` verschmilzt Räume und Gänge zu einer Kontur, `welt/welt.js` setzt Trefferflächen und bewegt die Ebenen.
 - Rauchtag = weicher Erdhügel auf der Wiese, rauchfrei = kleine Kammer, kein Eintrag = nichts. Ein Tipp zeigt Tag und Anzahl. Kein Vorwurf: Der Bau ist auch nach vielen Rauchtagen warm und eingerichtet.
 - Vier große Räume führen zu den Reitern: Vorratskammer → Sorten, Wohnzimmer (Kalender) → Smoke, Kartenzimmer → Karte, Schlafzimmer (Garderobe) → Profil. Keine Beschriftung, keine Pfeile, aber ein Name für VoiceOver.
 - Trefferflächen: mindestens 44 px, nichts überlappt. `tests/welt.test.mjs` prüft das auf acht Bildschirmgrößen.
-- Darüber liegen nur Kapsel, Tab-Leiste und, solange heute offen ist, „Heute rauchfrei“ als Sprechblase.
+- Darüber liegen nur Kapsel, Tab-Leiste und, solange heute offen ist, „Heute rauchfrei“ als Sprechblase. Ohne Netz kommt unter die Kapsel eine kleinere mit dem Stand und der Zahl wartender Einträge.
 
 ## Seiten zum Arbeiten
 - Oben ein Kopfbild aus derselben Welt (`kopfbild`), darunter eine ruhige Platte ohne Textur. Keine sichtbaren Seitentitel, die Ansicht heißt nur für VoiceOver.
 - Unten schwebt nur die Tab-Leiste (am Mac oben). Höchstens ein blauer Hauptknopf je Ansicht. Ziele mindestens 44 px.
+- Ohne Netz steht der Stand als leise Zeile oben auf der Platte, blau nur, wenn etwas zu klären ist. Wartende Tage tragen im Kalender einen kleinen Punkt.
 - Felder und Knöpfe sind rahmenlose, runde Flächen. Gewählt = Creme, Hauptaktion = Blau.
 
 ## Bewegung

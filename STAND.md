@@ -3,6 +3,11 @@
 Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau“ (v21) und „Hasezähler“, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
+- v29 (2026-12-31): HaseBau ohne Netz. Kein SQL nötig.
+  - `ablage.js` (ohne Oberfläche): gemerkter Stand und wartende Rauchtage je Konto im `localStorage`, getrennt gespeichert. Ist kein Platz, weicht der Stand, nie ein Eintrag. Aufbau eines Eintrags steht im Kopf der Datei.
+  - Geschrieben wird nur, wenn auf dem Server noch der letzte bekannte Wert steht (`verbindung().schreibe`), auch mit Netz. Eigene Rauchtage nie direkt in `Z.tage` ändern, sondern über `speichereTag`; angezeigt wird immer `A.tage()` (Serverstand, darüber alles Wartende).
+  - `Z.ohne` = es gilt der gemerkte Stand, `Z.getrennt` = es gibt keinen (nur dann schläft Snoop). Alles außer Rauchtagen ist ohne Netz gesperrt (`nurMitNetz`).
+  - Anfragen brechen nach 15 s ab. `sw.js` nimmt nach 3 s ohne Antwort die gemerkte Datei und merkt sich keine Fehlerseiten.
 - v28 (2026-12-31): „Rückblick“ unter dem Kalender im Reiter Smoke, für den gezeigten Monat (nur mit Einträgen). Bild 1080 × 1350, auf dem Gerät gezeichnet, „Teilen“ über das Menü des Geräts, sonst Speichern.
   - Rechnung `rueckblick()` in `logik.js`, Zeichnung und Teilen in `rueckblick.js`. Das Bild entsteht beim Öffnen, damit `navigator.share` direkt auf den Tipp folgt.
   - `rauchtage` wird seitenweise geladen (`alleZeilen` in `logik.js`, sortiert nach `user_id`, `datum`). Reviews, Sorten und Profile noch nicht.
@@ -25,24 +30,24 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 - MapLibre 5.24.1. `sw.js` räumt nur Caches mit `hasedb-`, `hasenbau-` und `hasebau-` am Anfang auf.
 - Startseite: Snoops Bau füllt den Bildschirm. Hügel = Rauchtag, kleine Kammer = rauchfrei, vier große Räume führen zu Sorten, Smoke, Karte und Profil. Reines SVG ohne Bibliothek, Code in `welt/`.
 - Statistik ist über den Knopf oben in Sorten erreichbar. Sortieren steht im Filterblatt.
-- Zähler und „Heute rauchfrei“ ändern die Zahl sofort und speichern dahinter. Schlägt das fehl, springt die Zahl zurück und eine Meldung erscheint.
 - Schriften und Bibliotheken liegen lokal. Von außen kommen nur Datenbank, Kartenkacheln und Straßendaten.
-- Tests: `node tests/logik.test.js`, `node tests/graph.test.js`, `node tests/welt.test.mjs` (Tage → Welt, Trefferflächen, Versionsnummern), `node tests/wischen.test.mjs` (Wischen, Caches), `node tests/erinnerung.test.mjs` (Verschlüsselung, Funktion, Service Worker, Gerät), `node tests/erinnerung-sql.test.mjs`, `node tests/challenge-sql.test.mjs` und `node tests/challenge-mitteilungen-sql.test.mjs` (SQL mit PGlite, Aufruf im Kopf der Datei).
+- Tests: `node tests/logik.test.js`, `node tests/graph.test.js`, `node tests/welt.test.mjs` (Tage → Welt, Trefferflächen, Versionsnummern), `node tests/wischen.test.mjs` (Wischen, Caches), `node tests/ablage.test.mjs` (ohne Netz, zwei Geräte, Konten, Speicher; Datenbank nachgebaut in `tests/nachbau.mjs`), `node tests/erinnerung.test.mjs` (Verschlüsselung, Funktion, Service Worker, Gerät), `node tests/erinnerung-sql.test.mjs`, `node tests/challenge-sql.test.mjs` und `node tests/challenge-mitteilungen-sql.test.mjs` (SQL mit PGlite, Aufruf im Kopf der Datei).
 - Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `snoop.js`, `rueckblick.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen.
 
 ## Aufgaben
-- [ ] `supabase/umbau-challenge-mitteilungen.sql` ausführen, dann die Funktion `erinnerung` neu einfügen (JWT-Prüfung bleibt aus), erst danach v27 übernehmen ➕ 2026-12-29
-- [ ] Auf dem echten iPhone: Kommt „Neue Challenge“ an, öffnet Antippen den Reiter Smoke bei offener und bei geschlossener App? ➕ 2026-12-29
-- [ ] Zwei wirklich gleichzeitige Läufe von `challenge_belegen` mit echtem PostgreSQL prüfen, PGlite hat nur eine Verbindung ➕ 2026-12-29
-- [ ] `supabase/umbau-challenge.sql` im SQL Editor ausführen, danach mit zwei Konten eine Challenge starten, mitmachen, verlassen und löschen ➕ 2026-12-29
-- [ ] Auf dem echten iPhone: Rückblick teilen (Menü, Bild kommt in der Gruppe an, Abbrechen), Schrift und Snoop im Bild in Safari prüfen ➕ 2026-12-31
-- [ ] Erinnerung einrichten: Secrets, Funktion, SQL, danach auf dem iPhone die Probe und die Erinnerung um 18:00 prüfen ➕ 2026-12-29
+- [ ] Auf dem echten iPhone: Flugmodus an, eintragen, App schließen, öffnen, Flugmodus aus. Kommt der Eintrag von selbst an? Danach denselben Tag am Mac und ohne Netz am iPhone ändern: Kommt die Rückfrage? ➕ 2026-12-31
+- [ ] Challenge mit zwei Konten: verlassen und löschen ➕ 2026-12-29
 - [ ] iPhone 13, Homescreen-App: Ist der leere Streifen unter der Tab-Leiste weg? Die App nimmt dort jetzt die Bildschirmhöhe (`--hoch`), auf dem Gerät noch nicht bestätigt ➕ 2026-12-28
 - [ ] Auf dem echten iPhone prüfen: Abstand der Leiste zum Home-Balken, Tastatur, Homescreen-Start ➕ 2026-12-28
 - [ ] Auf dem echten iPhone wischen: Gefühl und Flüssigkeit, schräge Wische (scrollt die Seite dabei mit?), Karte vom linken Rand in Safari (dort gibt es auch die Zurück-Geste), Karte noch sichtbar beim Zurückwischen ➕ 2026-12-29
 - [ ] Am Mac mit dem echten Trackpad wischen: Schwung und Nachrollen, getestet ist bisher nur mit nachgestellten Ereignissen ➕ 2026-12-29
 
 ## Entscheidungen
+- 2026-12-31: Bei Widerspruch zwischen zwei Geräten wird gefragt, aber nur bei Einträgen, die ohne Netz entstanden oder hängen geblieben sind (Lucas). Zusammenzählen könnte doppelt zählen, „der Letzte gewinnt“ überschreibt still.
+- 2026-12-31: Mit Netz auf veraltetem Stand: +1 und −1 gelten ab dem Serverwert („Stand aktualisiert“, Lucas). „Rauchfrei“ und „Entfernen“ überschreiben einen fremden Wert nicht, sondern zeigen ihn.
+- 2026-12-31: Grenze ohne SQL: Kommen zwei Geräte ohne Netz auf denselben Wert, gilt der Tag als gleich (zweimal +1 von 2 ergibt 3). Geräte mit v28 oder älter überschreiben weiter ungefragt.
+- 2026-12-31: Einträge eines anderen Kontos: Beim Anmelden wird nur die Anzahl genannt, nie Tag oder Wert (Lucas).
+- 2026-12-31: Aus einem gemerkten Stand von vor dem Ende einer Challenge zeigt die App kein Ergebnis, es könnten Einträge der anderen fehlen.
 - 2026-12-31: Rückblick des laufenden Monats vergleicht den Vormonat nur bis zum selben Tag (gestern, solange heute offen ist), sonst stünde ein halber Monat gegen einen ganzen. Abgeschlossene Monate vergleichen ganz.
 - 2026-12-29: „Neue Challenge“ verfällt um 22:00, „Challenge vorbei“ um Mitternacht. Wer nach 22:00 für denselben Tag startet, löst keine Mitteilung aus (Lucas).
 - 2026-12-29: Vorhandene Geräte bekamen „Challenges“ beim Umbau an, für neue ist es aus, bis jemand es einschaltet (Lucas).

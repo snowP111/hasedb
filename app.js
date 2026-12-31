@@ -2,12 +2,13 @@
  * Sorten je Gruppe (Lucas + patong teilen eine Liste) mit Reviews je Person, Statistik,
  * Smoke-Counter je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, profile, orte, challenges, challenge_teilnahme). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=28';
-import { kopfbild } from './welt/szene.js?v=28';
-import { Welt } from './welt/welt.js?v=28';
-import { Seiten } from './seiten.js?v=28';
-import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=28';
-import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
+import * as F from './welt/formen.js?v=29';
+import { kopfbild } from './welt/szene.js?v=29';
+import { Welt } from './welt/welt.js?v=29';
+import { Seiten } from './seiten.js?v=29';
+import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=29';
+import { ablage, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende } from './ablage.js?v=29';
+import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=29';
 
 (function () {
   const C = window.HASE_CONFIG, L = window.Logik;
@@ -20,11 +21,14 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
   const WT_KURZ = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
   const langesDatum = (d) => `${WT[d.getDay()]}, ${d.getDate()}. ${MONATE[d.getMonth()]} ${d.getFullYear()}`;
 
-  const sb = window.supabase.createClient(C.supabaseUrl.replace(/\/rest\/v1\/?$/, ''), C.supabaseKey);
+  // Schlechtes Netz antwortet manchmal nie: nach 15 Sekunden gilt eine Anfrage als gescheitert
+  const mitFrist = (u, o) => { const ab = new AbortController(), uhr = setTimeout(() => ab.abort(), 15000); return fetch(u, { ...o, signal: ab.signal }).finally(() => clearTimeout(uhr)); };
+  const sb = window.supabase.createClient(C.supabaseUrl.replace(/\/rest\/v1\/?$/, ''), C.supabaseKey, { global: { fetch: mitFrist } });
+  const warte = (ms) => new Promise((f) => setTimeout(f, ms));
 
   const Z = {
     user: null, profile: {}, gruppe: {}, hases: [], tage: {}, ansicht: 'start',
-    sort: { k: 'name', um: false }, getrennt: false,
+    sort: { k: 'name', um: false }, getrennt: false, ohne: false,   // getrennt = kein Stand da, ohne = nur der gemerkte
     filter: { name: '', thcMin: null, thcMax: null, terpene: [], bestrahlt: null, mitReview: null },
     monat: null, tag: null, vglTage: 30, vglSort: 'serie', vglMit: null,
   };
@@ -78,10 +82,10 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
     }));
   }
 
-  /** Rückfrage vor dem Löschen (Dialog statt confirm()). Liefert true bei „Löschen“. ja = anderer Knopftext für etwas, das nichts löscht. */
-  function frage(titel, text, ja) {
+  /** Rückfrage vor dem Löschen (Dialog statt confirm()). Liefert true bei „Löschen“. ja = anderer Knopftext für etwas, das nichts löscht (rot = löscht doch). */
+  function frage(titel, text, ja, rot) {
     const d = $('#bestaetigen'), k = $('#bestaetigen-ja');
-    k.textContent = ja || 'Löschen'; k.classList.toggle('loeschen', !ja); k.classList.toggle('voll', !!ja);
+    k.textContent = ja || 'Löschen'; k.classList.toggle('loeschen', !ja || !!rot); k.classList.toggle('voll', !!ja && !rot);
     d.label = titel; $('#bestaetigen-text').textContent = text || '';
     return new Promise((fertig) => {
       let antwort = false;
@@ -115,8 +119,22 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
   }
 
   // ------------------------------------------------------------------ Laden
+  let A = null, ladeNr = 0;   // Ablage: gemerkter Stand und wartende Rauchtage des angemeldeten Kontos (ablage.js)
+  const ohneNetz = () => !navigator.onLine || Z.ohne;
+  /** Sorten, Reviews, Karte, Challenge und Profil sind ohne Netz nur lesbar. */
+  function nurMitNetz() { if (!ohneNetz()) return false; meldung('Geht nur mit Netz'); if (navigator.onLine) neuZeichnen(); return true; }
+
+  /** true = neuer Stand. Sonst bleibt stehen, was da ist. */
   async function laden() {
-    const beginn = Date.now(), [h, r, t, p, zb, ch] = await Promise.all([
+    const seit = A.beginn(), nr = ++ladeNr, d = await holeStand();
+    if (!d) { if (nr === ladeNr) Z.ohne = true; return false; }
+    if (!A.neuerStand(d, seit)) return true;                                  // ein jüngeres Laden war schneller
+    uebernimm(d, Date.now()); Z.ohne = false; return true;
+  }
+  async function holeStand() {
+    // Ohne gültige Anmeldung käme eine leere Liste statt eines Fehlers. Die darf den gemerkten Stand nicht ersetzen.
+    if (!navigator.onLine || (await Promise.race([A.sitzung(), warte(15000)])) !== ich()) return null;
+    const [h, r, t, p, zb, ch] = await Promise.all([
       sb.from('hases').select('id,name,thc,terpene,bestrahlt').order('id'),
       sb.from('reviews').select('hase_id,user_id,text,geaendert'),
       L.alleZeilen((von, bis) => sb.from('rauchtage').select('user_id,datum,anzahl', { count: 'exact' }).order('user_id').order('datum').range(von, bis)),
@@ -128,27 +146,53 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
     const fehler = h.error || r.error || t.error || p.error;
     if (fehler) {
       const umbau = /reviews|profile|user_id|gruppe|does not exist|schema cache/i.test(fehler.message);
-      const netz = !navigator.onLine || /fetch|network|load failed|timeout/i.test(fehler.message);   // dann erklärt Snoop es selbst
-      if (!netz) meldung(umbau ? 'Datenbank noch nicht umgebaut – bitte supabase/umbau-gruppen.sql ausführen.' : 'Laden fehlgeschlagen: ' + fehler.message, 8000);
-      return false;
+      if (navigator.onLine && !netzFehler(fehler)) meldung(umbau ? 'Datenbank noch nicht umgebaut – bitte supabase/umbau-gruppen.sql ausführen.' : 'Laden fehlgeschlagen: ' + fehler.message, 8000);
+      return null;
     }
-    const rev = new Map();
+    if ((await A.sitzung()) !== ich()) return null;
+    const rev = new Map(), tage = {}, je = (zeilen, wert) => Object.fromEntries(zeilen.map((x) => [x.user_id, wert(x)]));
     for (const x of r.data) { if (!rev.has(x.hase_id)) rev.set(x.hase_id, []); rev.get(x.hase_id).push(x); }
-    Z.hases = h.data.map((x) => ({ ...x, reviews: (rev.get(x.id) || []).filter((y) => y.text && y.text.trim()) }));
-    Z.tage = {};
-    for (const x of t.data) { (Z.tage[x.user_id] = Z.tage[x.user_id] || {})[x.datum] = x.anzahl; }
-    if (Object.keys(wunsch).length) Z.tage[ich()] = Object.assign(Z.tage[ich()] || {}, wunsch);   // was gerade gespeichert wird, gilt schon
-    Z.profile = {}; Z.gruppe = {}; Z.getrennt = false;
-    for (const x of p.data) { Z.profile[x.user_id] = x.name; Z.gruppe[x.user_id] = x.gruppe; }
-    Z.snoopSpalte = !zb.error;
-    Z.zubehoer = {};
-    if (!zb.error) for (const x of zb.data) Z.zubehoer[x.user_id] = x.snoop || '';
-    if (Z.snoopSpalte && Z.zubehoer[ich()] !== undefined) window.Snoop.merkeZubehoer(Z.zubehoer[ich()]);
-    Z.challenges = ch.error ? null : ch.data; Z.geladen = beginn;
-    Z.challengeFehlt = !!ch.error && /^(42P01|42501|PGRST200|PGRST205)$/.test(ch.error.code || '');
-    return true;
+    for (const x of t.data) { (tage[x.user_id] = tage[x.user_id] || {})[x.datum] = x.anzahl; }
+    return {
+      hases: h.data.map((x) => ({ ...x, reviews: (rev.get(x.id) || []).filter((y) => y.text && y.text.trim()) })), tage,
+      profile: je(p.data, (x) => x.name), gruppe: je(p.data, (x) => x.gruppe), snoopSpalte: !zb.error, zubehoer: zb.error ? {} : je(zb.data, (x) => x.snoop || ''),
+      challenges: ch.error ? null : ch.data, challengeFehlt: !!ch.error && /^(42P01|42501|PGRST200|PGRST205)$/.test(ch.error.code || ''),
+    };
   }
-  async function neuZeichnen() { if (await laden()) zeichne(); }
+  /** Stand vom Server oder aus dem Gerät anzeigen. Wartende Einträge liegen darüber, sonst spränge die Zahl zurück. */
+  function uebernimm(d, zeit) {
+    for (const k of ['hases', 'profile', 'gruppe', 'snoopSpalte', 'zubehoer', 'challenges', 'challengeFehlt']) Z[k] = d[k];
+    Z.tage = { ...d.tage, [ich()]: A.tage() }; Z.geladen = zeit; Z.getrennt = false;
+    if (Z.snoopSpalte && Z.zubehoer[ich()] !== undefined) window.Snoop.merkeZubehoer(Z.zubehoer[ich()]);
+  }
+  async function neuZeichnen() { await laden(); if (!Z.getrennt) { zeichne(); } klaere(); }
+
+  // ------------------------------------------------------------------ Hinweis auf Stand und wartende Einträge, Rückfrage bei Widerspruch
+  const uhrzeit = (d) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  function standText(ms) { const d = new Date(ms), t = L.iso(d), h = L.iso(L.heute()); return `${t === h ? 'heute' : t === L.plusIso(h, -1) ? 'gestern' : `${d.getDate()}.${d.getMonth() + 1}.`}, ${uhrzeit(d)}`; }
+  const wartetText = (n) => `${n} ${n === 1 ? 'Eintrag wartet' : 'Einträge warten'}`;
+  function zeichneHinweis() {
+    const w = A.wartend().length, q = A.konflikte().length;
+    const text = [ohneNetz() && Z.geladen && 'Stand: ' + standText(Z.geladen), w && wartetText(w), q && (q === 1 ? '1 Tag klären' : q + ' Tage klären')].filter(Boolean).join(' · ');
+    for (const b of $$('.stand')) { b.hidden = !text || Z.getrennt; if (b.textContent !== text) b.textContent = text; b.classList.toggle('klaeren', !!q); }
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest('.stand'); if (!b) return; if (A.konflikte().length) zeigeKlaerung(); else { A.senden(); erneut(b); } });
+  const gefragt = new Set(), wertText = (n) => (n === null ? 'kein Eintrag' : n === 0 ? 'rauchfrei' : n + '×');
+  /** Von selbst höchstens einmal je Widerspruch, und nie über ein offenes Fenster. Danach erinnert der Hinweis. */
+  function klaere() {
+    const q = A.konflikte().map((x) => JSON.stringify(x)); if (!bereit || $('wa-drawer[open], wa-dialog[open]') || q.every((x) => gefragt.has(x))) return;
+    zeigeKlaerung();
+  }
+  function zeigeKlaerung() {
+    const q = A.konflikte(); if (!q.length) { blattZu(); return; }
+    q.forEach((x) => gefragt.add(JSON.stringify(x)));
+    blatt('Welcher Wert stimmt?', `<p class="hinweis">Ein anderes Gerät hat ${q.length === 1 ? 'diesen Tag' : 'diese Tage'} inzwischen geändert.</p>${q.map((x) => `<div class="klaerung"><b>${esc(langesDatum(L.ausIso(x.tag)).replace(/ \d{4}$/, ''))}</b>
+      <div class="knopfreihe">${[['hier', 'Hier', x.hier], ['dort', 'Anderes Gerät', x.dort]].map(([w, t, n]) => `<button class="knopf" data-wahl="${w}" data-tag="${x.tag}" data-dort="${x.dort ?? ''}"><span><small>${t}</small>${wertText(n)}</span></button>`).join('')}</div></div>`).join('')}`);
+    $('#blatt-inhalt').onclick = (e) => {
+      const b = e.target.closest('[data-wahl]'); if (!b) return;
+      A.antwort(b.dataset.tag, b.dataset.wahl === 'hier', b.dataset.dort === '' ? null : +b.dataset.dort); zeigeKlaerung();
+    };
+  }
 
   // ------------------------------------------------------------------ iPhone: schwarzer Balken unten
   // Homescreen-Web-Apps auf iOS: Nach dem ersten Öffnen der Tastatur bleibt der Anzeigebereich zu klein,
@@ -208,7 +252,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
   }
   const nurDiese = (s) => $$('.ansicht').forEach((x) => { x.hidden = x !== s; });
   function karteAuf() {
-    if (!window.Karte.gestartet()) window.Karte.start({ sb, user: Z.user, name, gruppeVon, meldung, frage });
+    if (!window.Karte.gestartet()) window.Karte.start({ sb, user: Z.user, name, gruppeVon, meldung, frage, nurMitNetz, ohneNetz });
     window.Karte.zeigen();
   }
   /** Gescrollter Inhalt läuft unter Uhrzeit (iPhone) und Navigation (Mac) weich aus. */
@@ -219,7 +263,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
   function zeichne() { if (wisch.aktiv) { nachholen = true; return; } frisch.clear(); zeichneAnsicht(Z.ansicht); }
   /** still = im Voraus für den Wisch: ohne Feier, ohne Einblenden der Diagramme. */
   function zeichneAnsicht(a, still) {
-    vorab = !!still; frisch.set(a, stand());
+    vorab = !!still; frisch.set(a, stand()); zeichneHinweis();
     const werk = $('#ansicht-' + a).querySelector('.platte'), leer = Z.getrennt && ['sorten', 'statistik', 'smoke'].includes(a);
     if (werk) { werk.classList.toggle('getrennt', leer); if (leer && !werk.querySelector('.ruhe')) werk.append(ruheBlock()); }
     if (leer) bild(`#${a}-bild`, a === 'smoke' ? 'smoke' : 'sorten', { sorten: 0 });
@@ -328,7 +372,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
   }
 
   function zeichneStart() {
-    const r = L.rauch(Z.tage[ich()] || {}, L.heute()), h = r.heute, offline = !navigator.onLine || Z.getrennt;
+    const r = L.rauch(Z.tage[ich()] || {}, L.heute()), h = r.heute, offline = Z.getrennt;   // Snoop schläft nur, wenn es gar keinen Stand gibt
     // Zahlen zuerst, die Welt danach
     $('#kapsel').hidden = Z.getrennt; $('#getrennt').hidden = !Z.getrennt;
     $('#serie').textContent = r.serie; $('#serie-t').textContent = `${r.serie === 1 ? 'Tag' : 'Tage'} rauchfrei`;
@@ -362,9 +406,9 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
     const g = e.target.closest('[data-geh]'); if (g) { zeigeAnsicht(g.dataset.geh); return; }
     const h = e.target.closest('[data-hase]'); if (h) { details(Z.hases.find((x) => x.id === +h.dataset.hase)); return; }
     const sm = e.target.closest('[data-smoke]');
-    if (sm) { const k = L.iso(L.heute()), jetzt = (Z.tage[ich()] || {})[k] || 0; freude = true; speichereTag(k, sm.dataset.smoke === 'plus' ? jetzt + 1 : Math.max(0, jetzt - 1)); }
+    if (sm) { const k = L.iso(L.heute()); freude = true; speichereTag(k, { schritt: sm.dataset.smoke === 'plus' ? 1 : -1 }); }
   });
-  $('#start-frei').addEventListener('click', () => { freude = true; speichereTag(L.iso(L.heute()), 0); });
+  $('#start-frei').addEventListener('click', () => { freude = true; speichereTag(L.iso(L.heute()), { wert: 0 }); });
 
   // ------------------------------------------------------------------ Sorten (Datenbank + Filter & Suche)
   function filterLesen() {
@@ -438,7 +482,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
     const inhalt = $('#blatt-inhalt');
     inhalt.onclick = async (e) => {
       const a = e.target.closest('[data-aktion]'); if (!a) return;
-      const art = a.dataset.aktion;
+      const art = a.dataset.aktion; if (nurMitNetz()) return;
       if (art === 'bearbeiten') formular(h);
       if (art === 'loeschen') {
         if (!(await frage(`„${h.name}“ löschen?`, 'Auch alle Reviews dazu werden gelöscht. Das lässt sich nicht rückgängig machen.'))) return;
@@ -464,6 +508,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
   }
 
   function formular(h) {
+    if (nurMitNetz()) return;
     const neu = !h, meinReview = '';
     blatt(neu ? 'Neuer Eintrag' : 'Eintrag bearbeiten', `<form id="hase-form">
       <label class="beschr">Name</label><input class="eingabe" name="name" placeholder="z. B. Lava Cake" value="${neu ? '' : esc(h.name)}" autocomplete="off">
@@ -477,6 +522,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
     if (!neu) $('#form-abbrechen').onclick = () => details(h);
     form.onsubmit = async (e) => {
       e.preventDefault();
+      if (ohneNetz()) { $('#form-fehler').textContent = 'Geht nur mit Netz.'; return; }
       const nameT = form.name.value.trim(), thcT = form.thc.value.trim().replace(',', '.'), terp = form.terpene.value.trim();
       if (!nameT || !thcT || !terp) { $('#form-fehler').textContent = 'Bitte fülle Name, THC und Terpene aus.'; return; }
       const thc = Number(thcT);
@@ -518,25 +564,24 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
   }
 
   // ------------------------------------------------------------------ Smoke-Counter
-  // Die Zahl springt sofort um, gespeichert wird dahinter der Reihe nach. Klappt es nicht, gilt wieder der letzte gesicherte Stand.
-  const wunsch = {}, sicher = {};
-  let kette = Promise.resolve();
-  const lokalSetzen = (k, n) => { const t = Z.tage[ich()] = Z.tage[ich()] || {}; if (n === null) delete t[k]; else t[k] = n; };
-  /** n = Anzahl, null = Eintrag entfernen */
-  function speichereTag(k, n) {
-    const t = Z.tage[ich()] || {}, r = L.rauch(t, L.heute()), vorher = { serie: r.serie, rekord: r.rekord };
-    if (!(k in sicher)) sicher[k] = k in t ? t[k] : null;
-    lokalSetzen(k, n); if (n === null) delete wunsch[k]; else wunsch[k] = n;
-    zeichne();
-    kette = kette.then(async () => {
-      if (!(k in sicher)) return;                                           // schon vom vorigen Schritt mitgesichert
-      const jetzt = (Z.tage[ich()] || {})[k] ?? null; let error = null;
-      if (jetzt !== sicher[k]) ({ error } = await (jetzt === null ? sb.from('rauchtage').delete().eq('user_id', ich()).eq('datum', k) : sb.from('rauchtage').upsert({ user_id: ich(), datum: k, anzahl: jetzt }, { onConflict: 'user_id,datum' })));
-      if (error) { lokalSetzen(k, sicher[k]); delete sicher[k]; delete wunsch[k]; zeichne(); meldung(navigator.onLine ? 'Nicht gespeichert: ' + error.message : 'Keine Verbindung – nicht gespeichert.', 5000); return; }
-      sicher[k] = jetzt;
-      if (((Z.tage[ich()] || {})[k] ?? null) === jetzt) { delete sicher[k]; delete wunsch[k]; }   // inzwischen nicht weiter geändert
-      if (jetzt === 0) { pruefeFeier(vorher); if (feierJetzt && Z.ansicht === 'start') zeichne(); }
-    }).catch((e) => { meldung('Nicht gespeichert: ' + e.message, 5000); });
+  // Die Zahl springt sofort um, gespeichert wird dahinter (ablage.js). Ohne Netz wartet der Eintrag auf dem Gerät.
+  const vorher = new Map();   // Tag → Serie und Rekord vor dem Tipp, für die Feier
+  /** tat: { schritt: ±1 } oder { wert: 0 | null } (null = Eintrag entfernen) */
+  function speichereTag(k, tat) {
+    const r = L.rauch(Z.tage[ich()] || {}, L.heute());
+    if (!vorher.has(k)) vorher.set(k, { serie: r.serie, rekord: r.rekord });
+    if (A.eintragen(k, tat) === 'frage') { vorher.delete(k); zeigeKlaerung(); }
+    freude = false;
+  }
+  /** Sicher auf dem Server oder auf dem Gerät: Jetzt darf Snoop feiern, je Tipp nur einmal. */
+  function tagErledigt(k, wert) {
+    const v = vorher.get(k); vorher.delete(k);
+    if (v && wert === 0) { pruefeFeier(v); if (feierJetzt && Z.ansicht === 'start') zeichne(); }
+  }
+  function neueAblage() {
+    const db = verbindung(sb, ich());
+    A = ablage({ uid: ich(), db, fenster: window, melde: meldung, erledigt: tagErledigt, wechsel: () => { Z.tage[ich()] = A.tage(); zeichne(); klaere(); } });
+    A.sitzung = db.sitzung;
   }
   // Meilenstein oder neuer Rekord: Snoop feiert – einmal pro Tag und Person (gemerkt im Browser)
   const FEIER_KEY = () => 'hasezaehler.feier.' + ich();
@@ -577,6 +622,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
     const heute = L.heute(), hIso = L.iso(heute), tage = Z.tage[ich()] || {}, r = L.rauch(tage, heute);
     if (!Z.monat) Z.monat = new Date(heute.getFullYear(), heute.getMonth(), 1);
     if (!Z.tag) Z.tag = hIso;
+    if (Z.tagHeute && Z.tagHeute !== hIso && Z.tag === Z.tagHeute) { Z.tag = hIso; Z.monat = new Date(heute.getFullYear(), heute.getMonth(), 1); }   // nach Mitternacht mitgehen
+    Z.tagHeute = hIso;
     const m = r.monat(heute.getFullYear(), heute.getMonth());
     bild('#smoke-bild', 'smoke', { zeug: zubehoerVon(ich()), haltung: r.heute === undefined ? 'offen' : r.heute ? 'geraucht' : feierHeute() ? 'feiert' : 'frei' });
     $('#smoke-kennzahlen').innerHTML =
@@ -589,19 +636,21 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
     $('#kal-titel').textContent = `${MONATE[mo]} ${j}`;
     $('#kal-vor').disabled = new Date(j, mo + 1, 1) > heute;
     const versatz = (new Date(j, mo, 1).getDay() + 6) % 7, tageImMonat = new Date(j, mo + 1, 0).getDate();
+    const warten = new Set([...A.wartend(), ...A.konflikte().map((x) => x.tag)]);
     let k = WT_KURZ.map((w) => `<span>${w}</span>`).join('');
     for (let d = 1; d <= tageImMonat; d++) {
-      const dat = new Date(j, mo, d), iso = L.iso(dat), a = tage[iso], zuk = dat > heute;
-      k += `<button class="${a === undefined ? '' : a === 0 ? 'frei' : 'rauch'}${iso === hIso ? ' heute' : ''}" ${d === 1 ? `style="grid-column:${versatz + 1}"` : ''} data-tag="${iso}" aria-pressed="${iso === Z.tag}" aria-label="${tagText({ datum: dat, anzahl: a ?? null })}" ${zuk ? 'disabled' : ''}>${d}${a > 0 ? `<em>${a}</em>` : ''}</button>`;
+      const dat = new Date(j, mo, d), iso = L.iso(dat), a = tage[iso], zuk = dat > heute, w = warten.has(iso);
+      k += `<button class="${a === undefined ? '' : a === 0 ? 'frei' : 'rauch'}${iso === hIso ? ' heute' : ''}${w ? ' offen' : ''}" ${d === 1 ? `style="grid-column:${versatz + 1}"` : ''} data-tag="${iso}" aria-pressed="${iso === Z.tag}" aria-label="${tagText({ datum: dat, anzahl: a ?? null })}${w ? ', wartet' : ''}" ${zuk ? 'disabled' : ''}>${d}${a > 0 ? `<em>${a}</em>` : ''}</button>`;
     }
     $('#kal-rueckblick').hidden = L.rueckblick(tage, j, mo, heute).leer;
     const kal = $('#kalender'), fokus = kal.contains(document.activeElement) ? document.activeElement.dataset.tag : ''; kal.innerHTML = k;
     if (fokus) kal.querySelector(`[data-tag="${fokus}"]`)?.focus({ preventScroll: true });
     // Editor: der gewählte Tag, sonst heute
     const a = tage[Z.tag], istHeute = Z.tag === hIso, ed = $('#tag-editor');
-    if (!ed.firstChild) ed.innerHTML = `<div class="tag-zeile"><span></span><button class="textlink" data-ed="weg">Entfernen</button></div>
+    if (!ed.firstChild) ed.innerHTML = `<div class="tag-zeile"><div><span></span><small></small></div><button class="textlink" data-ed="weg">Entfernen</button></div>
       <div class="heute"><div class="zaehler" role="group" aria-label="Anzahl"><button data-ed="minus" aria-label="Eins weniger">−1</button><output></output><button data-ed="plus" aria-label="Einmal geraucht">+1</button></div><button class="knopf voll" data-ed="frei"></button></div>`;
     ed.querySelector('.tag-zeile span').textContent = istHeute ? 'Heute' : langesDatum(L.ausIso(Z.tag)).replace(/ \d{4}$/, '');
+    ed.querySelector('.tag-zeile small').textContent = A.konflikte().some((x) => x.tag === Z.tag) ? 'zu klären' : warten.has(Z.tag) ? 'wartet auf Netz' : '';
     ed.querySelector('[data-ed="weg"]').hidden = a === undefined; ed.querySelector('[data-ed="minus"]').disabled = !(a > 0);
     zaehlerSetzen(ed.querySelector('output'), a);
     const frei = ed.querySelector('[data-ed="frei"]'); frei.hidden = a === 0; frei.textContent = istHeute ? 'Heute rauchfrei' : 'Rauchfrei';
@@ -617,8 +666,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
   $('#kalender').addEventListener('click', (e) => { const b = e.target.closest('[data-tag]'); if (!b || b.disabled) return; Z.tag = b.dataset.tag; zeichneSmoke(); });
   $('#tag-editor').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ed]'); if (!b || b.disabled) return;
-    const a = (Z.tage[ich()] || {})[Z.tag];
-    speichereTag(Z.tag, { plus: (a || 0) + 1, minus: Math.max(0, (a || 0) - 1), frei: 0, weg: null }[b.dataset.ed]);
+    speichereTag(Z.tag, { plus: { schritt: 1 }, minus: { schritt: -1 }, frei: { wert: 0 }, weg: { wert: null } }[b.dataset.ed]);
   });
 
   // ------------------------------------------------------------------ Challenge (Rechnung: logik.js, Rechte: supabase/umbau-challenge.sql)
@@ -627,6 +675,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
   /** Mit Stand versehen: aktuell = geplant, laufend oder in Auswertung, letzte = jüngstes Ergebnis. */
   function challengeStand() {
     const alle = (Z.challenges || []).map((c) => ({ ...c, stand: L.challenge(c, c.challenge_teilnahme.map((t) => ({ id: t.user_id, name: name(t.user_id), tage: Z.tage[t.user_id] || {} })), new Date()) }));
+    // Aus einem Stand von vor dem Ende lässt sich kein Ergebnis ablesen: Einträge der anderen fehlen vielleicht
+    for (const c of alle) if (c.stand.phase === 'beendet' && L.challenge(c, [], new Date(Z.geladen)).phase !== 'beendet') { c.stand.phase = 'auswertung'; c.stand.gewinner = []; c.ohneErgebnis = true; }
     return { aktuell: alle.find((c) => c.stand.phase !== 'beendet'), letzte: alle.find((c) => c.stand.phase === 'beendet') };
   }
   function wann(iso, heute) {
@@ -651,7 +701,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
   }
   function chAktuell(c) {
     const s = c.stand, ichR = s.reihe.find((r) => r.id === ich()), geplant = s.phase === 'geplant', auswertung = s.phase === 'auswertung';
-    const kopf = geplant ? tageWort(s.dauer) : auswertung ? 'Auswertung ab 12:00' : `Tag ${s.tagNr} von ${s.dauer}`;
+    const kopf = geplant ? tageWort(s.dauer) : auswertung ? (c.ohneErgebnis ? 'Ergebnis gibt es mit Netz' : 'Auswertung ab 12:00') : `Tag ${s.tagNr} von ${s.dauer}`;
     let stand = '';
     if (geplant) stand = chStand('offen', `Startet ${wann(c.beginn, s.heute)}`, s.reihe.length ? `Dabei: ${undListe(s.reihe.map((r) => name(r.id)))}` : 'Noch macht niemand mit.');
     else if (ichR) stand = chStand(ichR.heuteOffen ? 'offen' : 'frei', `Platz ${ichR.platz}${s.reihe.filter((r) => r.platz === ichR.platz).length > 1 ? ', geteilt' : ''}`,
@@ -660,7 +710,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
     const knopf = [!ichR && s.mitmachen && '<button class="knopf" data-ch="mit">Mitmachen</button>', ichR && '<button class="knopf" data-ch="raus">Verlassen</button>',
       c.ersteller === ich() && '<button class="knopf gefahr" data-ch="weg">Löschen</button>'].filter(Boolean).join('');
     return `<div class="box-kopf"><h2>Challenge</h2><span class="leise">${kopf}</span></div>${stand}${geplant ? '' : chTabelle(s)}
-      ${!ichR && s.mitmachen && !geplant ? '<p class="hinweis">Mitmachen geht nur noch heute.</p>' : ''}${auswertung ? '<p class="hinweis">Fehlende Tage lassen sich noch bis 12:00 nachtragen.</p>' : ''}
+      ${!ichR && s.mitmachen && !geplant ? '<p class="hinweis">Mitmachen geht nur noch heute.</p>' : ''}${auswertung && !c.ohneErgebnis ? '<p class="hinweis">Fehlende Tage lassen sich noch bis 12:00 nachtragen.</p>' : ''}
       ${!geplant && s.reihe.length > 1 ? '<p class="hinweis">Bei Gleichstand zählen weniger fehlende Einträge, dann weniger geraucht.</p>' : ''}
       ${knopf ? `<div class="knopfreihe">${knopf}</div>` : ''}`;
   }
@@ -671,7 +721,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
   }
   /** Ergebnis einmal je Gerät feiern, nur wer mitgemacht hat und erst mit Einträgen, die nach der Auswertung geladen sind. */
   function feiereChallenge() {
-    if (Z.ansicht !== 'smoke' || Z.getrennt || !Z.challenges) return;
+    if (Z.ansicht !== 'smoke' || Z.getrennt || Z.ohne || !Z.challenges || A.anzahl()) return;   // wartende Einträge könnten das Ergebnis noch ändern
     const c = challengeStand().letzte, key = 'hasezaehler.challenge.' + ich();
     if (!c || !c.stand.reihe.some((r) => r.id === ich()) || L.challenge(c, [], new Date(Z.geladen)).phase !== 'beendet') return;
     try { if (localStorage.getItem(key) === c.id) return; localStorage.setItem(key, c.id); } catch (e) { return; }   // ohne Merken lieber keine als jedes Mal
@@ -681,7 +731,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
   // Bleibt die App offen, gelten Tageswechsel und 12:00 trotzdem (Berliner Zeit)
   const chZeit = () => { const b = L.berlin(); return b.tag + (b.stunde < 12); };
   let chZuletzt = chZeit();
-  setInterval(() => { const z = chZeit(); if (z === chZuletzt || document.hidden || !Z.user) return; chZuletzt = z; neuZeichnen(); }, 20000);
+  setInterval(() => { const z = chZeit(); if (document.hidden || !A) return; if (z !== chZuletzt) { chZuletzt = z; neuZeichnen(); } else if (navigator.onLine && (Z.ohne || Z.getrennt || A.wartend().length)) nachholenVomNetz(); }, 20000);
 
   function challengeFormular() {
     const heute = L.berlin().tag;
@@ -705,10 +755,10 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
       meldung(error ? 'Jemand war schneller: Es gibt schon eine Challenge. Hier siehst du sie.' : 'Challenge angelegt', error ? 6000 : undefined);
     };
   }
-  const chFehler = (f) => (!navigator.onLine || /fetch|network|load failed|timeout/i.test(f.message) ? 'Keine Verbindung. Versuch es gleich noch einmal.'
+  const chFehler = (f) => (!navigator.onLine || netzFehler(f) ? 'Keine Verbindung. Versuch es gleich noch einmal.'
     : f.code === '22023' ? f.message : f.code === '23503' ? 'Diese Challenge gibt es nicht mehr.' : 'Das hat nicht geklappt: ' + f.message);
   $('#challenge').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-ch]'); if (!b || b.disabled) return;
+    const b = e.target.closest('[data-ch]'); if (!b || b.disabled || nurMitNetz()) return;
     if (b.dataset.ch === 'neu') { challengeFormular(); return; }
     const c = challengeStand().aktuell; if (!c) { zeichne(); return; }
     const nurJetzt = !c.stand.mitmachen;
@@ -800,7 +850,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
     $$('#snoop-teile .snoop-teil').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.zub === k)));
   }
   $('#snoop-teile').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-zub]'); if (!b) return;
+    const b = e.target.closest('[data-zub]'); if (!b || nurMitNetz()) return;
     const k = b.dataset.zub;
     window.Snoop.merkeZubehoer(k);
     (Z.zubehoer = Z.zubehoer || {})[ich()] = k; frisch.clear(); bereiteVor();
@@ -812,25 +862,28 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
   function zeichneEinstellungen() {
     bild('#profil-bild', 'profil', {});
     zeigeSnoopWahl();
-    $('#profil-name').value = name(ich());
+    if (document.activeElement !== $('#profil-name')) $('#profil-name').value = name(ich());
     $('#profil-mail').textContent = 'Angemeldet als ' + (Z.user.email || '');
     try { $('#opt-3d').checked = JSON.parse(localStorage.getItem('hasedb.karte.3d') ?? 'true'); } catch (e) { /* Standard */ }
   }
   async function nameSpeichern(n) {
     n = String(n || '').trim();
     if (!n) { meldung('Bitte einen Namen eingeben'); return false; }
+    if (nurMitNetz()) return false;
     const { error } = await sb.from('profile').upsert({ user_id: ich(), name: n.slice(0, 40), geaendert: new Date().toISOString() }, { onConflict: 'user_id' });
     if (error) { meldung('Name nicht gespeichert: ' + error.message, 5000); return false; }
     Z.profile[ich()] = n.slice(0, 40); meldung('Name gespeichert'); return true;
   }
   $('#profil-speichern').addEventListener('click', async () => { if (await nameSpeichern($('#profil-name').value)) zeichne(); });
   $('#abmelden').addEventListener('click', async (e) => {
-    e.currentTarget.disabled = true;
+    const knopf = e.currentTarget; knopf.disabled = true;
+    if (A.anzahl() && navigator.onLine) await Promise.race([A.senden(), warte(8000)]);
+    const n = A.anzahl();
+    if (n && !(await frage('Trotzdem abmelden?', `${n === 1 ? '1 Eintrag ist' : n + ' Einträge sind'} noch nicht gespeichert und ${n === 1 ? 'geht' : 'gehen'} beim Abmelden verloren.`, 'Verwerfen und abmelden', true))) { knopf.disabled = false; return; }
+    geht = true; A.vergessen();
     await Erinnerung.abmelden().catch(() => {});                 // zuerst, solange die Zeile noch gelöscht werden darf
-    const { error } = await sb.auth.signOut().catch((x) => ({ error: x }));
-    // Ohne Netz lässt supabase-js die Anmeldung stehen: dann hier vergessen, abgemeldet heißt abgemeldet
-    if (error) try { for (const k of Object.keys(localStorage)) if (/^sb-.+-auth-token/.test(k)) localStorage.removeItem(k); } catch (x) { /* egal */ }
-    location.reload();
+    await abmeldenHier();
+    vergissStaende(window); location.reload();
   });
 
   // ------------------------------------------------------------------ Mitteilungen (Push auf diesem Gerät): Erinnerung und Challenges
@@ -871,17 +924,20 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
     e.preventDefault();
     $('#login-fehler').textContent = '';
     const { data, error } = await sb.auth.signInWithPassword({ email: $('#login-mail').value.trim(), password: $('#login-pw').value });
-    if (error) { $('#login-fehler').textContent = 'Anmeldung fehlgeschlagen: ' + error.message; window.Snoop.haltung(snoopLogin, 'geraucht'); setTimeout(() => window.Snoop.haltung(snoopLogin, 'offen'), 1600); return; }
+    if (error) { $('#login-fehler').textContent = !navigator.onLine || netzFehler(error) ? 'Zum Anmelden brauchst du Netz.' : 'Anmeldung fehlgeschlagen: ' + error.message; window.Snoop.haltung(snoopLogin, 'geraucht'); setTimeout(() => window.Snoop.haltung(snoopLogin, 'offen'), 1600); return; }
     window.Snoop.haltung(snoopLogin, 'frei'); window.Snoop.hopp(snoopLogin);
     starten(data.user);
   });
-  /** Laden fehlgeschlagen (meist offline): Snoop schläft im Bau, ein Knopf versucht es erneut. */
-  function keineVerbindung() { Z.getrennt = true; $('#getrennt-t').textContent = navigator.onLine ? 'Laden fehlgeschlagen' : 'Keine Verbindung'; zeigeAnsicht('start'); }
-  async function erneut(b) { b.disabled = true; const ok = await laden(); b.disabled = false; if (ok) { zeichne(); if (Z.ansicht === 'start') window.Snoop.hopp($('#welt')); } else meldung('Immer noch keine Verbindung.'); }
+  /** Laden fehlgeschlagen (meist offline) und kein gemerkter Stand: Snoop schläft im Bau, ein Knopf versucht es erneut. */
+  function keineVerbindung() { const n = A.anzahl(); Z.getrennt = true; $('#getrennt-t').textContent = n ? wartetText(n) : navigator.onLine ? 'Laden fehlgeschlagen' : 'Keine Verbindung'; zeigeAnsicht('start'); }
+  async function erneut(b) { b.disabled = true; const ok = await laden(); b.disabled = false; if (ok) { zeichne(); klaere(); if (Z.ansicht === 'start') window.Snoop.hopp($('#welt')); } else meldung('Immer noch keine Verbindung.'); }
   function ruheBlock() { const d = document.createElement('div'); d.className = 'ruhe'; d.append(window.Snoop.erzeuge({ haltung: 'schlaf' })); d.insertAdjacentHTML('beforeend', '<p>Keine Verbindung</p><button class="knopf voll">Erneut versuchen</button>'); d.querySelector('button').onclick = (e) => erneut(e.currentTarget); return d; }
   $('#erneut').addEventListener('click', (e) => erneut(e.currentTarget));
-  window.addEventListener('offline', () => { meldung('Offline', 4000); if (Z.user) zeichne(); });
-  window.addEventListener('online', () => { if (Z.user) neuZeichnen(); });
+  /** Wieder Netz, zurück in der App oder von Zeit zu Zeit: erst schicken, was wartet, und neu laden. */
+  function nachholenVomNetz() { A.senden(); return neuZeichnen(); }
+  window.addEventListener('offline', () => { if (A && !Z.getrennt) zeichne(); });
+  window.addEventListener('online', () => { if (A) nachholenVomNetz(); });
+  window.addEventListener('storage', (e) => { if (A) A.andererTab(e.key); });
   // Mitteilung zur Challenge angetippt: sw.js schickt der offenen App eine Nachricht oder öffnet sie mit „#smoke“
   let ziel = '', bereit = false;   // erst nach dem Laden wechseln, bis dahin bleibt das Ziel gemerkt
   function zumZiel() { if (!ziel || !bereit) return; const a = ziel; ziel = ''; blattZu(); if (Z.ansicht !== a) zeigeAnsicht(a); }
@@ -890,19 +946,49 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.ansicht === 'smoke') { ziel = 'smoke'; zumZiel(); } });
   async function starten(user) {
     Z.user = user;
+    // Einträge eines anderen Kontos: nie anzeigen, nie unter diesem speichern. Nur die Anzahl nennen
+    const fremd = fremdeEintraege(window, user.id);
+    if (fremd) {
+      window.Snoop.ladeEnde(); await customElements.whenDefined('wa-dialog');
+      if (!(await frage('Anderes Konto', `Auf diesem Gerät ${fremd === 1 ? 'wartet noch 1 Eintrag' : `warten noch ${fremd} Einträge`} eines anderen Kontos. Wenn du weitermachst, ${fremd === 1 ? 'geht er' : 'gehen sie'} verloren.`, 'Verwerfen und weiter', true))) { geht = true; await abmeldenHier(); location.reload(); return; }
+      verwirfFremde(window, user.id);
+    }
+    vergissStaende(window, user.id); neueAblage();
     $('#login').hidden = true; $('#app').hidden = false;
-    const ok = await laden();
-    if (ok) zeigeAnsicht('start'); else keineVerbindung();
-    bereit = true; zumZiel();
+    const gemerkt = A.gemerkt(), l = laden();
+    let ok = await (gemerkt ? Promise.race([l, warte(2500)]) : l);            // undefined = dauert, dann erst einmal der gemerkte Stand
+    if (!ok && gemerkt) {
+      Z.ohne = true; uebernimm(gemerkt.daten, gemerkt.zeit);
+      if (ok === undefined) l.then((da) => { if (da) { zeichne(); klaere(); } });
+    }
+    if (ok || gemerkt) zeigeAnsicht('start'); else keineVerbindung();
+    bereit = true; zumZiel(); klaere();
     window.Snoop.ladeEnde();
-    Erinnerung.pruefe(user.id);
+    A.senden(); Erinnerung.pruefe(user.id);
     if (ok && !Z.profile[ich()]) fragNachName();
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && Z.user) { neuZeichnen(); Erinnerung.pruefe(ich()); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && A) { nachholenVomNetz(); Erinnerung.pruefe(ich()); } });
+
+  let geht = false;   // Abmelden läuft, die Seite lädt gleich neu
+  const SITZUNG = /^sb-.+-auth-token$/;
+  /** Ohne Netz lässt supabase-js die Anmeldung stehen: dann hier vergessen, abgemeldet heißt abgemeldet */
+  async function abmeldenHier() {
+    const { error } = await sb.auth.signOut().catch((x) => ({ error: x }));
+    if (error) try { for (const k of Object.keys(localStorage)) if (/^sb-.+-auth-token/.test(k)) localStorage.removeItem(k); } catch (x) { /* egal */ }
+  }
+  /** Anmeldung aus dem Gerät, auch wenn sie abgelaufen ist und sich ohne Netz nicht erneuern lässt. Zeigt nur den gemerkten Stand. */
+  function alteAnmeldung() { try { const k = Object.keys(localStorage).find((x) => SITZUNG.test(x)), s = k && JSON.parse(localStorage.getItem(k)); return s && s.refresh_token && s.user && s.user.id ? s : null; } catch (e) { return null; } }
+  // Abgemeldet oder anderes Konto (auch in einem anderen Tab): neu beginnen, nie mit den Daten des alten Kontos weiter
+  sb.auth.onAuthStateChange((art, s) => { if (geht || !Z.user) return; if (art === 'SIGNED_OUT' || (s && s.user && s.user.id !== ich())) { geht = true; location.reload(); } });
   (async () => {
-    const { data, error } = await sb.auth.getSession();
-    if (data.session) starten(data.session.user); else { $('#login').hidden = false; window.Snoop.ladeEnde(); if (!error) Erinnerung.ohneKonto(); }
+    const alt = alteAnmeldung(), abgelaufen = alt && alt.expires_at <= Date.now() / 1000 + 10;
+    if (abgelaufen && !navigator.onLine) { starten(alt.user); return; }
+    const { data, error } = (await Promise.race([sb.auth.getSession(), ...(alt ? [warte(4000)] : [])])) || { data: {}, error: true };
+    if (data.session) { starten(data.session.user); return; }
+    const noch = error && alteAnmeldung(); if (noch) { starten(noch.user); return; }
+    if (!error) vergissStaende(window);                                       // abgemeldet: Der Stand geht, wartende Einträge bleiben bis zur Anmeldung
+    $('#login').hidden = false; window.Snoop.ladeEnde(); if (!error) Erinnerung.ohneKonto();
   })();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.__hase = { Z, zeigeAnsicht, laden, zeichne };
+  window.__hase = { Z, zeigeAnsicht, laden, zeichne, ablage: () => A };
 })();
