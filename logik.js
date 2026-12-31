@@ -139,6 +139,50 @@
     return { tage, summen, rauchfrei, eingetragen, serien: r.map((x) => x.serie), rekorde: r.map((x) => x.rekord), wochentage: r.map((x) => x.proWochentag()) };
   }
 
+  // ---------------------------------------------------------------- Rückblick auf einen Monat (Bild: rueckblick.js)
+  /**
+   * m: 0–11. Zählt nur Einträge dieses Monats bis h, die Serie endet an den Monatsgrenzen.
+   * vormonat: null ohne Einträge dort, sonst { monat, rauchfrei }. Beim laufenden Monat nur bis zum selben Tag
+   * (gestern, solange heute offen ist), sonst stünde ein halber Monat gegen einen ganzen.
+   */
+  function rueckblick(tage, j, m, h) {
+    h = h || heute();
+    const hIso = iso(h), erster = new Date(j, m, 1), laenge = new Date(j, m + 1, 0).getDate(), laufend = j === h.getFullYear() && m === h.getMonth();
+    const felder = [];
+    let rauchfrei = 0, geraucht = 0, offen = 0, serie = 0, lauf = 0;
+    for (let d = 1; d <= laenge; d++) {
+      const k = iso(new Date(j, m, d)), a = k > hIso ? undefined : tage[k];
+      const art = k > hIso ? 'zukunft' : a === undefined ? 'offen' : a === 0 ? 'frei' : 'rauch';
+      if (art === 'frei') { rauchfrei++; lauf++; if (lauf > serie) serie = lauf; } else lauf = 0;
+      if (art === 'rauch') geraucht++; else if (art === 'offen') offen++;
+      felder.push(art);
+    }
+    const davor = new Date(j, m - 1, 1), davorLaenge = new Date(j, m, 0).getDate();
+    const bis = laufend ? Math.min(davorLaenge, tage[hIso] === undefined ? h.getDate() - 1 : h.getDate()) : davorLaenge;
+    let eintraege = 0, frei = 0;
+    for (let d = 1; d <= bis; d++) { const a = tage[iso(new Date(davor.getFullYear(), davor.getMonth(), d))]; if (a !== undefined) { eintraege++; if (a === 0) frei++; } }
+    return {
+      jahr: j, monat: m, laufend, leer: !(rauchfrei + geraucht), rauchfrei, geraucht, offen, serie, felder,
+      versatz: (erster.getDay() + 6) % 7, vormonat: eintraege ? { monat: davor.getMonth(), rauchfrei: frei } : null,
+    };
+  }
+
+  // ---------------------------------------------------------------- Laden in Seiten
+  /**
+   * Supabase liefert je Abfrage höchstens 1000 Zeilen. abfrage(von, bis) → { data, error, count } mit fester Sortierung.
+   * Weiter um so viele Zeilen, wie wirklich kamen (die Grenze kann auch niedriger eingestellt sein).
+   */
+  async function alleZeilen(abfrage, je) {
+    je = je || 1000;
+    const data = [];
+    for (;;) {
+      const r = await abfrage(data.length, data.length + je - 1);
+      if (r.error) return { data: null, error: r.error };
+      data.push(...r.data);
+      if (!r.data.length || (r.count != null && data.length >= r.count)) return { data, error: null };
+    }
+  }
+
   // ---------------------------------------------------------------- Challenge (Regeln: STAND.md, Rechte: supabase/umbau-challenge.sql)
   const BERLIN = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Berlin', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit' });
   /** Zeitpunkt → Tag und Stunde in Berlin, egal wo das Gerät gerade ist. */
@@ -183,7 +227,7 @@
     return null;
   }
 
-  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, berlin, plusIso, challenge, feier, istMeilenstein };
+  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, berlin, plusIso, challenge, feier, istMeilenstein, rueckblick, alleZeilen };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.Logik = api;
 })(typeof window !== 'undefined' ? window : globalThis);

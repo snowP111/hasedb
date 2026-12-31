@@ -17,7 +17,7 @@
 <!-- Web Awesome (Dialog, Drawer, Schalter, Auswahl): nur Theme + Loader, lokal in vendor/ -->
 <link rel="stylesheet" href="vendor/webawesome/styles/themes/default.css">
 <script type="module" src="vendor/webawesome/webawesome.loader.js" data-webawesome="vendor/webawesome/"></script>
-<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style.css?v=28">
 <!-- Homescreen-App am iPhone: WebKit meldet die Höhe dort um die Statusleiste zu klein, darunter blieb ein leerer Streifen.
      Darum die Bildschirmhöhe direkt nehmen (--hoch), noch vor dem ersten Bild. -->
 <script>if (navigator.standalone) { const setz = () => { const q = innerWidth > innerHeight, s = q ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); document.documentElement.style.setProperty('--hoch', s + 'px'); }; setz(); addEventListener('resize', setz); }</script>
@@ -91,6 +91,7 @@
         <div>
           <div class="monat"><button class="rund" id="kal-zurueck" aria-label="Voriger Monat" data-s="links"></button><span id="kal-titel" aria-live="polite"></span><button class="rund" id="kal-vor" aria-label="Nächster Monat" data-s="rechts"></button></div>
           <div class="kalender" id="kalender"></div>
+          <div class="knopfreihe rueckblick-reihe"><button class="knopf" id="kal-rueckblick" hidden>Rückblick</button></div>
         </div>
       </div>
       <div class="raster">
@@ -253,11 +254,11 @@
 <script src="vendor/supabase/supabase.js"></script>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
 <script src="vendor/chartjs/chart.umd.min.js"></script>
-<script src="config.js?v=27"></script>
-<script src="logik.js?v=27"></script>
-<script src="graph.js?v=27"></script>
-<script src="karte.js?v=27"></script>
-<script type="module" src="snoop.js?v=27"></script>
-<script type="module" src="app.js?v=27"></script>
+<script src="config.js?v=28"></script>
+<script src="logik.js?v=28"></script>
+<script src="graph.js?v=28"></script>
+<script src="karte.js?v=28"></script>
+<script type="module" src="snoop.js?v=28"></script>
+<script type="module" src="app.js?v=28"></script>
 </body>
 </html>
