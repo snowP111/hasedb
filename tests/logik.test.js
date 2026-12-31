@@ -116,5 +116,40 @@ eq('Challenge: Winterzeit am Folgetag', ['2027-10-31T11:59:00+01:00', '2027-10-3
 eq('Challenge: Winterzeit, Tage zählen', ch('2027-10-30', 3, { Anna: [0, 0, 0] }, '2027-11-01T09:00:00+01:00').tagNr, 3);
 eq('Berlin statt UTC', [L.berlin(um('2026-12-31T23:30:00Z')), L.berlin(um('2027-07-01T22:00:00Z'))], [{ tag: '2027-01-01', stunde: 0 }, { tag: '2027-07-02', stunde: 0 }]);
 
-console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);
-process.exit(fail ? 1 : 0);
+// Rückblick: Monat mit Tagen von–bis alle gleich füllen
+const fuelle = (o, j, m, von, bis, a) => { for (let d = von; d <= bis; d++) o[L.iso(new Date(j, m, d))] = a; return o; };
+const HEUTE = new Date(2027, 5, 15);
+eq('Rückblick: 28 bis 31 Tage', [[2027, 1], [2028, 1], [2027, 3], [2027, 0]].map(([j, m]) => { const r = L.rueckblick(fuelle({}, j, m, 1, 31, 0), j, m, new Date(2029, 0, 1)); return [r.felder.length, r.rauchfrei, r.serie]; }), [[28, 28, 28], [29, 29, 29], [30, 30, 30], [31, 31, 31]]);
+let rt = fuelle(fuelle({}, 2027, 2, 20, 31, 0), 2027, 3, 1, 3, 0); fuelle(rt, 2027, 3, 4, 4, 2); fuelle(rt, 2027, 3, 6, 10, 0);
+let rb = L.rueckblick(rt, 2027, 3, HEUTE);
+eq('Rückblick: Serie über den Monatswechsel zählt nur im Monat', [rb.serie, rb.rauchfrei, rb.geraucht, rb.offen], [5, 8, 1, 21]);
+eq('Rückblick: Vormonat ganz', rb.vormonat, { monat: 2, rauchfrei: 12 });
+eq('Rückblick: Vormonat März', L.rueckblick(rt, 2027, 2, HEUTE).serie, 12);
+rb = L.rueckblick(rt, 2027, 2, HEUTE);
+eq('Rückblick: leerer Vormonat', [rb.vormonat, rb.leer, rb.laufend], [null, false, false]);
+eq('Rückblick: leerer Monat', L.rueckblick(rt, 2027, 4, HEUTE).leer, true);
+eq('Rückblick: Jahreswechsel', L.rueckblick({ '2026-12-31': 0, '2027-01-01': 0 }, 2027, 0, HEUTE).vormonat, { monat: 11, rauchfrei: 1 });
+// laufend: heute ist der 15.06., noch offen; die Zukunft und heute zählen nicht
+rt = fuelle(fuelle({}, 2027, 4, 1, 31, 0), 2027, 5, 1, 10, 0); rt['2027-06-20'] = 0;
+rb = L.rueckblick(rt, 2027, 5, HEUTE);
+eq('Rückblick: laufender Monat', [rb.laufend, rb.rauchfrei, rb.offen, rb.serie, rb.felder[14], rb.felder[19]], [true, 10, 5, 10, 'offen', 'zukunft']);
+eq('Rückblick: laufend, Vormonat bis gestern', rb.vormonat, { monat: 4, rauchfrei: 14 });
+eq('Rückblick: laufend, heute eingetragen', L.rueckblick({ ...rt, '2027-06-15': 1 }, 2027, 5, HEUTE).vormonat.rauchfrei, 15);
+eq('Rückblick: laufend, Vormonat erst später gefüllt', L.rueckblick({ '2027-05-20': 0, '2027-06-01': 0 }, 2027, 5, HEUTE).vormonat, null);
+eq('Rückblick: 31. März gegen kurzen Februar', L.rueckblick(fuelle({ '2027-03-31': 0 }, 2027, 1, 1, 28, 0), 2027, 2, new Date(2027, 2, 31)).vormonat.rauchfrei, 28);
+eq('Rückblick: Wochentag des Ersten (Mo = 0)', L.rueckblick({}, 2027, 1, HEUTE).versatz, 0);
+
+// Laden in Seiten, mehr als 1000 Zeilen (grenze = so viel liefert der Server höchstens)
+(async () => {
+  const zeilen = Array.from({ length: 2345 }, (_, i) => i);
+  for (const [n, grenze, zaehlt, abfragen] of [[2345, 1000, true, 3], [2345, 500, true, 5], [2000, 1000, true, 2], [2345, 1000, false, 4], [108, 1000, true, 1], [0, 1000, true, 1]]) {
+    let anzahl = 0;
+    const a = await L.alleZeilen(async (von, bis) => { anzahl++; return { data: zeilen.slice(0, n).slice(von, Math.min(bis + 1, von + grenze)), error: null, count: zaehlt ? n : null }; });
+    eq(`Seiten: ${n} Zeilen, Grenze ${grenze}`, [a.data.length, new Set(a.data).size, anzahl], [n, n, abfragen]);
+  }
+  const f = await L.alleZeilen(async (von) => (von ? { data: null, error: { message: 'weg' } } : { data: zeilen.slice(0, 1000), error: null, count: 2345 }));
+  eq('Seiten: Fehler auf Seite 2 gibt nichts Halbes zurück', [f.data, f.error.message], [null, 'weg']);
+
+  console.log(`${ok} bestanden, ${fail} fehlgeschlagen`);
+  process.exit(fail ? 1 : 0);
+})();

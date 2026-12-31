@@ -3,6 +3,9 @@
 Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau“ (v21) und „Hasezähler“, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
+- v28 (2026-12-31): „Rückblick“ unter dem Kalender im Reiter Smoke, für den gezeigten Monat (nur mit Einträgen). Bild 1080 × 1350, auf dem Gerät gezeichnet, „Teilen“ über das Menü des Geräts, sonst Speichern.
+  - Rechnung `rueckblick()` in `logik.js`, Zeichnung und Teilen in `rueckblick.js`. Das Bild entsteht beim Öffnen, damit `navigator.share` direkt auf den Tipp folgt.
+  - `rauchtage` wird seitenweise geladen (`alleZeilen` in `logik.js`, sortiert nach `user_id`, `datum`). Reviews, Sorten und Profile noch nicht.
 - v27 (2026-12-29): Mitteilungen zur Challenge („neu“ und „vorbei“). Im Profil heißt der Bereich „Mitteilungen“, mit zwei Schaltern je Gerät. Sind beide aus, wird das Gerät abgemeldet.
   - `supabase/umbau-challenge-mitteilungen.sql` (nach den beiden anderen): Spalten `erinnerung` und `challenges` in `geraete`, Tabelle `challenge_mitteilungen`. Wer wann was bekommt, steht nur in `challenge_belegen`. Die App ab v27 meldet über `geraet_eintragen` an, ohne den Umbau weiter über `geraet_anmelden`.
   - `geraet_anmelden` und `geraete_belegen` stehen wortgleich in `umbau-erinnerung.sql` und im neuen Umbau, immer beide ändern (ein Test vergleicht sie). Nur so ist die Reihenfolge der Dateien egal.
@@ -25,14 +28,14 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 - Zähler und „Heute rauchfrei“ ändern die Zahl sofort und speichern dahinter. Schlägt das fehl, springt die Zahl zurück und eine Meldung erscheint.
 - Schriften und Bibliotheken liegen lokal. Von außen kommen nur Datenbank, Kartenkacheln und Straßendaten.
 - Tests: `node tests/logik.test.js`, `node tests/graph.test.js`, `node tests/welt.test.mjs` (Tage → Welt, Trefferflächen, Versionsnummern), `node tests/wischen.test.mjs` (Wischen, Caches), `node tests/erinnerung.test.mjs` (Verschlüsselung, Funktion, Service Worker, Gerät), `node tests/erinnerung-sql.test.mjs`, `node tests/challenge-sql.test.mjs` und `node tests/challenge-mitteilungen-sql.test.mjs` (SQL mit PGlite, Aufruf im Kopf der Datei).
-- Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `snoop.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen.
+- Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `snoop.js`, `rueckblick.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen.
 
 ## Aufgaben
 - [ ] `supabase/umbau-challenge-mitteilungen.sql` ausführen, dann die Funktion `erinnerung` neu einfügen (JWT-Prüfung bleibt aus), erst danach v27 übernehmen ➕ 2026-12-29
 - [ ] Auf dem echten iPhone: Kommt „Neue Challenge“ an, öffnet Antippen den Reiter Smoke bei offener und bei geschlossener App? ➕ 2026-12-29
 - [ ] Zwei wirklich gleichzeitige Läufe von `challenge_belegen` mit echtem PostgreSQL prüfen, PGlite hat nur eine Verbindung ➕ 2026-12-29
 - [ ] `supabase/umbau-challenge.sql` im SQL Editor ausführen, danach mit zwei Konten eine Challenge starten, mitmachen, verlassen und löschen ➕ 2026-12-29
-- [ ] Laden seitenweise, bevor `rauchtage` 1000 Zeilen erreicht: Supabase liefert je Abfrage standardmäßig höchstens so viele, dann wären Vergleich und Challenge unvollständig ➕ 2026-12-29
+- [ ] Auf dem echten iPhone: Rückblick teilen (Menü, Bild kommt in der Gruppe an, Abbrechen), Schrift und Snoop im Bild in Safari prüfen ➕ 2026-12-31
 - [ ] Erinnerung einrichten: Secrets, Funktion, SQL, danach auf dem iPhone die Probe und die Erinnerung um 18:00 prüfen ➕ 2026-12-29
 - [ ] iPhone 13, Homescreen-App: Ist der leere Streifen unter der Tab-Leiste weg? Die App nimmt dort jetzt die Bildschirmhöhe (`--hoch`), auf dem Gerät noch nicht bestätigt ➕ 2026-12-28
 - [ ] Auf dem echten iPhone prüfen: Abstand der Leiste zum Home-Balken, Tastatur, Homescreen-Start ➕ 2026-12-28
@@ -40,6 +43,7 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 - [ ] Am Mac mit dem echten Trackpad wischen: Schwung und Nachrollen, getestet ist bisher nur mit nachgestellten Ereignissen ➕ 2026-12-29
 
 ## Entscheidungen
+- 2026-12-31: Rückblick des laufenden Monats vergleicht den Vormonat nur bis zum selben Tag (gestern, solange heute offen ist), sonst stünde ein halber Monat gegen einen ganzen. Abgeschlossene Monate vergleichen ganz.
 - 2026-12-29: „Neue Challenge“ verfällt um 22:00, „Challenge vorbei“ um Mitternacht. Wer nach 22:00 für denselben Tag startet, löst keine Mitteilung aus (Lucas).
 - 2026-12-29: Vorhandene Geräte bekamen „Challenges“ beim Umbau an, für neue ist es aus, bis jemand es einschaltet (Lucas).
 - 2026-12-29: Challenge: Niemand fliegt raus. Es zählen rauchfreie Tage, dann weniger fehlende Einträge, dann weniger geraucht, sonst gewinnen alle Gleichen (Lucas).

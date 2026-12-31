@@ -47,11 +47,11 @@ ok('Raum und Gang verschmelzen zu einer Kontur', (h.d.match(/M/g) || []).length 
 
 // Versionen und Offline-Speicher
 const lies = (d) => fs.readFileSync(new URL('../' + d, import.meta.url), 'utf8'), html = lies('index.html'), sw = lies('sw.js'), v = sw.match(/V = '(\d+)'/)[1];
-const verweise = ['index.html', 'app.js', 'seiten.js', 'snoop.js', ...fs.readdirSync(new URL('../welt/', import.meta.url)).map((d) => 'welt/' + d)].flatMap((d) => [...lies(d).matchAll(/(?:src="|href="|from '|import ')[^"']+\.(?:js|css)\?v=(\d+)/g)].map((t) => [d, t[1]]));
+const verweise = ['index.html', 'app.js', 'seiten.js', 'snoop.js', 'rueckblick.js', ...fs.readdirSync(new URL('../welt/', import.meta.url)).map((d) => 'welt/' + d)].flatMap((d) => [...lies(d).matchAll(/(?:src="|href="|from '|import ')[^"']+\.(?:js|css)\?v=(\d+)/g)].map((t) => [d, t[1]]));
 ok('überall dieselbe Version', verweise.length > 10 && verweise.every((x) => x[1] === v), JSON.stringify(verweise.filter((x) => x[1] !== v)));
 const liste = [...sw.slice(sw.indexOf('DATEIEN'), sw.indexOf('self.add')).matchAll(/'([^']+\.[a-z0-9]+)(?:\?v=\d+)?'/g)].map((t) => t[1]);
 ok('alle Offline-Dateien gibt es', liste.every((d) => fs.existsSync(new URL('../' + d, import.meta.url))), liste.filter((d) => !fs.existsSync(new URL('../' + d, import.meta.url))).join());
-ok('alle Module im Offline-Speicher', ['seiten.js', 'wischen.js', 'erinnerung.js', ...fs.readdirSync(new URL('../welt/', import.meta.url)).map((d) => 'welt/' + d)].every((d) => liste.includes(d)));
+ok('alle Module im Offline-Speicher', ['seiten.js', 'wischen.js', 'erinnerung.js', 'rueckblick.js', ...fs.readdirSync(new URL('../welt/', import.meta.url)).map((d) => 'welt/' + d)].every((d) => liste.includes(d)));
 ok('jedes Skript der Seite im Offline-Speicher', [...html.matchAll(/<script[^>]* src="([^"?]+)/g)].every((t) => liste.includes(t[1])), [...html.matchAll(/<script[^>]* src="([^"?]+)/g)].map((t) => t[1]).filter((d) => !liste.includes(d)).join());
 ok('Name HaseBau', /<title>HaseBau</.test(html) && /"name": "HaseBau"/.test(lies('manifest.webmanifest')) && !/Hasenbau/.test(html));
 

@@ -2,11 +2,12 @@
  * Sorten je Gruppe (Lucas + patong teilen eine Liste) mit Reviews je Person, Statistik,
  * Smoke-Counter je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, profile, orte, challenges, challenge_teilnahme). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=27';
-import { kopfbild } from './welt/szene.js?v=27';
-import { Welt } from './welt/welt.js?v=27';
-import { Seiten } from './seiten.js?v=27';
-import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=27';
+import * as F from './welt/formen.js?v=28';
+import { kopfbild } from './welt/szene.js?v=28';
+import { Welt } from './welt/welt.js?v=28';
+import { Seiten } from './seiten.js?v=28';
+import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=28';
+import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=28';
 
 (function () {
   const C = window.HASE_CONFIG, L = window.Logik;
@@ -118,7 +119,7 @@ import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=27';
     const beginn = Date.now(), [h, r, t, p, zb, ch] = await Promise.all([
       sb.from('hases').select('id,name,thc,terpene,bestrahlt').order('id'),
       sb.from('reviews').select('hase_id,user_id,text,geaendert'),
-      sb.from('rauchtage').select('user_id,datum,anzahl'),
+      L.alleZeilen((von, bis) => sb.from('rauchtage').select('user_id,datum,anzahl', { count: 'exact' }).order('user_id').order('datum').range(von, bis)),
       sb.from('profile').select('user_id,name,gruppe'),
       sb.from('profile').select('user_id,snoop'),           // Snoop-Zubehör – Spalte gibt es erst mit umbau-snoop.sql
       // Die zwei neuesten genügen: höchstens eine geplante oder laufende und das letzte Ergebnis. Gibt es erst mit umbau-challenge.sql
@@ -556,6 +557,22 @@ import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=27';
   $('#kal-zurueck').addEventListener('click', () => { Z.monat = new Date(Z.monat.getFullYear(), Z.monat.getMonth() - 1, 1); zeichneSmoke(); });
   $('#kal-vor').addEventListener('click', () => { Z.monat = new Date(Z.monat.getFullYear(), Z.monat.getMonth() + 1, 1); zeichneSmoke(); });
 
+  // Rückblick: Das Bild entsteht beim Öffnen, damit „Teilen“ direkt auf den Tipp folgt (sonst lehnt iOS das Teilen ab)
+  let rueckblickUrl = '';
+  async function zeigeRueckblick() {
+    const d = L.rueckblick(Z.tage[ich()] || {}, Z.monat.getFullYear(), Z.monat.getMonth(), L.heute()), t = texte(d);
+    blatt('Rückblick', `<img class="rueckblick-bild" id="rueckblick-bild" width="${BREITE}" height="${HOEHE}" alt="${esc(t.alt)}">
+      <p class="fehler" id="rueckblick-fehler" role="alert"></p><div class="knopfreihe"><button class="knopf voll" id="rueckblick-teilen" disabled>Teilen</button></div>`);
+    const img = $('#rueckblick-bild'), knopf = $('#rueckblick-teilen');
+    try {
+      const blob = await bildAlsPng(d, zubehoerVon(ich()));
+      if (!img.isConnected) return;                                            // inzwischen zu oder ein anderer Monat
+      URL.revokeObjectURL(rueckblickUrl); img.src = rueckblickUrl = URL.createObjectURL(blob);
+      knopf.disabled = false; knopf.onclick = () => teile(blob, t.datei, meldung);
+    } catch (e) { if (img.isConnected) $('#rueckblick-fehler').textContent = 'Das Bild ließ sich nicht zeichnen. Schließ das Fenster und versuch es noch einmal.'; }
+  }
+  $('#kal-rueckblick').addEventListener('click', zeigeRueckblick);
+
   function zeichneSmoke() {
     const heute = L.heute(), hIso = L.iso(heute), tage = Z.tage[ich()] || {}, r = L.rauch(tage, heute);
     if (!Z.monat) Z.monat = new Date(heute.getFullYear(), heute.getMonth(), 1);
@@ -577,6 +594,7 @@ import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=27';
       const dat = new Date(j, mo, d), iso = L.iso(dat), a = tage[iso], zuk = dat > heute;
       k += `<button class="${a === undefined ? '' : a === 0 ? 'frei' : 'rauch'}${iso === hIso ? ' heute' : ''}" ${d === 1 ? `style="grid-column:${versatz + 1}"` : ''} data-tag="${iso}" aria-pressed="${iso === Z.tag}" aria-label="${tagText({ datum: dat, anzahl: a ?? null })}" ${zuk ? 'disabled' : ''}>${d}${a > 0 ? `<em>${a}</em>` : ''}</button>`;
     }
+    $('#kal-rueckblick').hidden = L.rueckblick(tage, j, mo, heute).leer;
     const kal = $('#kalender'), fokus = kal.contains(document.activeElement) ? document.activeElement.dataset.tag : ''; kal.innerHTML = k;
     if (fokus) kal.querySelector(`[data-tag="${fokus}"]`)?.focus({ preventScroll: true });
     // Editor: der gewählte Tag, sonst heute
