@@ -17,7 +17,7 @@
 <!-- Web Awesome (Dialog, Drawer, Schalter, Auswahl): nur Theme + Loader, lokal in vendor/ -->
 <link rel="stylesheet" href="vendor/webawesome/styles/themes/default.css">
 <script type="module" src="vendor/webawesome/webawesome.loader.js" data-webawesome="vendor/webawesome/"></script>
-<link rel="stylesheet" href="style.css?v=28">
+<link rel="stylesheet" href="style.css?v=29">
 <!-- Homescreen-App am iPhone: WebKit meldet die Höhe dort um die Statusleiste zu klein, darunter blieb ein leerer Streifen.
      Darum die Bildschirmhöhe direkt nehmen (--hoch), noch vor dem ersten Bild. -->
 <script>if (navigator.standalone) { const setz = () => { const q = innerWidth > innerHeight, s = q ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); document.documentElement.style.setProperty('--hoch', s + 'px'); }; setz(); addEventListener('resize', setz); }</script>
@@ -53,6 +53,7 @@
     <button class="sagt" id="start-frei" hidden>Heute rauchfrei</button>
     <div class="kapsel" id="kapsel"><span class="serie"><b id="serie"></b><span id="serie-t"></span></span>
       <div class="zaehler" role="group" aria-label="Heute geraucht"><button data-smoke="minus" aria-label="Eins weniger">−1</button><output id="start-heute"></output><button data-smoke="plus" aria-label="Einmal geraucht">+1</button></div></div>
+    <button class="stand" hidden></button>
     <div class="kapsel" id="getrennt" hidden><span id="getrennt-t">Keine Verbindung</span><button class="knopf voll" id="erneut">Erneut versuchen</button></div>
   </section>
 
@@ -61,6 +62,7 @@
     <div class="kopf"><div class="kopf-bild" id="sorten-bild"></div>
       <div class="kopf-knoepfe"><button class="rund" data-geh="statistik" aria-label="Statistik" data-s="statistik"></button><button class="rund akzent" id="sorte-neu" aria-label="Neue Sorte" data-s="plus"></button></div></div>
     <div class="platte">
+      <button class="stand" hidden></button>
       <div class="suche"><label><span data-s="suche"></span><input id="such-name" type="search" placeholder="Suchen" aria-label="Sorte suchen" autocomplete="off"></label>
         <button class="rund" id="filter-auf" aria-label="Filter und Sortierung" data-s="filter"></button></div>
       <p class="treffer" id="treffer" role="status"></p>
@@ -72,6 +74,7 @@
   <section class="ansicht werk" id="ansicht-statistik" tabindex="-1" aria-label="Statistik" hidden>
     <div class="kopf"><div class="kopf-bild" id="statistik-bild"></div><button class="rund zurueck" data-geh="sorten" aria-label="Zurück zu Sorten" data-s="links"></button></div>
     <div class="platte">
+      <button class="stand" hidden></button>
       <div class="zahlen" id="stat-kennzahlen"></div>
       <div class="raster">
         <div class="kammer"><h2>THC-Verteilung (%)</h2><div id="stat-verteilung"></div></div>
@@ -86,6 +89,7 @@
   <section class="ansicht werk" id="ansicht-smoke" tabindex="-1" aria-label="Smoke" hidden>
     <div class="kopf"><div class="kopf-bild" id="smoke-bild"></div></div>
     <div class="platte">
+      <button class="stand" hidden></button>
       <div class="raster oben">
         <div><div id="tag-editor"></div><div class="zahlen" id="smoke-kennzahlen"></div></div>
         <div>
@@ -254,11 +258,11 @@
 <script src="vendor/supabase/supabase.js"></script>
 <script src="vendor/maplibre/maplibre-gl.js"></script>
 <script src="vendor/chartjs/chart.umd.min.js"></script>
-<script src="config.js?v=28"></script>
-<script src="logik.js?v=28"></script>
-<script src="graph.js?v=28"></script>
-<script src="karte.js?v=28"></script>
-<script type="module" src="snoop.js?v=28"></script>
-<script type="module" src="app.js?v=28"></script>
+<script src="config.js?v=29"></script>
+<script src="logik.js?v=29"></script>
+<script src="graph.js?v=29"></script>
+<script src="karte.js?v=29"></script>
+<script type="module" src="snoop.js?v=29"></script>
+<script type="module" src="app.js?v=29"></script>
 </body>
 </html>

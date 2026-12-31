@@ -21,7 +21,9 @@ const frist = (p, ms) => Promise.race([p, new Promise((_, nein) => setTimeout(()
 
 /** @param u { sb, schluessel, fenster, wechsel } – fenster = window (im Test nachgebaut), wechsel() = Zustand hat sich geändert */
 export function erinnerung({ sb, schluessel, fenster: w, wechsel }) {
-  const n = w.navigator, lager = w.localStorage;
+  const n = w.navigator;
+  let lager; try { lager = w.localStorage; } catch (e) { /* gesperrt */ }
+  lager = lager || { getItem: () => null, setItem() {}, removeItem() {} };   // sonst startet die ganze App nicht
   const handy = /iPhone|iPad|iPod/.test(n.userAgent) || (/Macintosh/.test(n.userAgent) && n.maxTouchPoints > 1);
   const kann = 'serviceWorker' in n && 'PushManager' in w && 'Notification' in w;
   const AUS = { an: false, challenges: false };

@@ -1,5 +1,6 @@
 // Tests für die Zuordnung der Tage zur Welt (welt/plan.js), die Trefferflächen und die Versionsnummern.  Aufruf: node tests/welt.test.mjs
 import fs from 'node:fs';
+import vm from 'node:vm';
 import { masse, plaetze, plan, treffer, ZIELE } from '../welt/plan.js';
 import { hohl } from '../welt/hohl.js';
 let gut = 0, schlecht = 0;
@@ -51,8 +52,14 @@ const verweise = ['index.html', 'app.js', 'seiten.js', 'snoop.js', 'rueckblick.j
 ok('überall dieselbe Version', verweise.length > 10 && verweise.every((x) => x[1] === v), JSON.stringify(verweise.filter((x) => x[1] !== v)));
 const liste = [...sw.slice(sw.indexOf('DATEIEN'), sw.indexOf('self.add')).matchAll(/'([^']+\.[a-z0-9]+)(?:\?v=\d+)?'/g)].map((t) => t[1]);
 ok('alle Offline-Dateien gibt es', liste.every((d) => fs.existsSync(new URL('../' + d, import.meta.url))), liste.filter((d) => !fs.existsSync(new URL('../' + d, import.meta.url))).join());
-ok('alle Module im Offline-Speicher', ['seiten.js', 'wischen.js', 'erinnerung.js', 'rueckblick.js', ...fs.readdirSync(new URL('../welt/', import.meta.url)).map((d) => 'welt/' + d)].every((d) => liste.includes(d)));
+ok('alle Module im Offline-Speicher', ['seiten.js', 'wischen.js', 'erinnerung.js', 'ablage.js', 'rueckblick.js', ...fs.readdirSync(new URL('../welt/', import.meta.url)).map((d) => 'welt/' + d)].every((d) => liste.includes(d)));
 ok('jedes Skript der Seite im Offline-Speicher', [...html.matchAll(/<script[^>]* src="([^"?]+)/g)].every((t) => liste.includes(t[1])), [...html.matchAll(/<script[^>]* src="([^"?]+)/g)].map((t) => t[1]).filter((d) => !liste.includes(d)).join());
+// Web Awesome lädt Dialog, Blatt und Schalter nach: Ohne Netz muss jedes Teil schon da sein
+const wa = new Set(), folge = (d) => { if (wa.has(d) || !fs.existsSync(new URL('../' + d, import.meta.url))) return; wa.add(d); for (const t of lies(d).matchAll(/(?:from|import)\s*["'](\.[^"']+\.js)["']/g)) folge(new URL(t[1], 'x:/' + d).pathname.slice(1)); };
+folge('vendor/webawesome/webawesome.loader.js'); for (const k of new Set([...(html + lies('app.js')).matchAll(/<wa-([a-z-]+)/g)].map((t) => t[1]))) folge(`vendor/webawesome/components/${k}/${k}.js`);
+const alleDateien = vm.runInNewContext(sw.slice(0, sw.indexOf('self.add')) + ';DATEIEN', {}).map((d) => d.split('?')[0]);
+ok('alle Teile von Web Awesome im Offline-Speicher', wa.size > 50 && [...wa].every((d) => alleDateien.includes(d)), [...wa].filter((d) => !alleDateien.includes(d)).join());
+ok('auch die zusammengesetzten Namen gibt es', alleDateien.every((d) => d === './' || fs.existsSync(new URL('../' + d, import.meta.url))));
 ok('Name HaseBau', /<title>HaseBau</.test(html) && /"name": "HaseBau"/.test(lies('manifest.webmanifest')) && !/Hasenbau/.test(html));
 
 console.log(`${gut} bestanden, ${schlecht} fehlgeschlagen`); process.exit(schlecht ? 1 : 0);

@@ -266,6 +266,7 @@ window.Karte = (function () {
   });
   $('#ort-bearbeiten').addEventListener('click', () => { const o = S.orte.find((x) => x.id === S.gewaehlt); if (o && eigen(o)) oeffneFenster(o); });
   $('#ort-loeschen').addEventListener('click', async () => {
+    if (X.nurMitNetz()) return;
     const o = S.orte.find((x) => x.id === S.gewaehlt); if (!o || !eigen(o)) return;
     if (!(await X.frage(`„${o.name}“ löschen?`, 'Das lässt sich nicht rückgängig machen.'))) return;
     await loescheOrt(o); schliesseOrt();
@@ -290,6 +291,7 @@ window.Karte = (function () {
   // ------------------------------------------------------------------ Ort anlegen / bearbeiten
   let fKat = 'sonstiges';
   function oeffneFenster(o, pos) {
+    if (X.nurMitNetz()) return;
     S.bearbeite = o || null; S.neuPos = pos || (o ? { lat: o.lat, lon: o.lon } : null);
     $('#fenster-ort').label = o ? 'Ort bearbeiten' : 'Ort markieren';
     $('#f-name').value = o ? o.name : '';
@@ -316,7 +318,7 @@ window.Karte = (function () {
     S.setzen = an; document.body.classList.toggle('setzen', an);
     $('#knopf-neu').textContent = an ? 'Auf die Karte tippen …' : 'Ort markieren';
   }
-  $('#knopf-neu').addEventListener('click', () => setzenModus(!S.setzen));
+  $('#knopf-neu').addEventListener('click', () => { if (S.setzen || !X.nurMitNetz()) setzenModus(!S.setzen); });
 
   map.on('contextmenu', (e) => { e.preventDefault(); oeffneFenster(null, { lat: e.lngLat.lat, lon: e.lngLat.lng }); });
   // Langes Drücken (iPhone)
@@ -360,6 +362,7 @@ window.Karte = (function () {
   }
   async function orteLaden() {
     const { data, error } = await X.sb.from('orte').select('*').order('erstellt');
+    if (error && X.ohneNetz()) return;   // die gemerkten Orte stehen schon da
     if (error) { meldung('Orte konnten nicht geladen werden: ' + error.message, 4000); return; }
     S.orte = data; sichern(); if (S.gewaehlt) waehle(S.gewaehlt);
   }
