@@ -1,6 +1,7 @@
 /* HaseBau – Ablage: gemerkter Stand und wartende Rauchtage je Konto auf diesem Gerät. Ohne Oberfläche, Tests: tests/ablage.test.mjs
  *
  * hasebau.stand.<Konto>          letzter Stand vom Server. Darf jederzeit wegfallen.
+ * hasebau.entwurf.<Konto>        angefangene Reviews und eine neue Sorte. Geht beim Abmelden und bei einem anderen Konto.
  * hasebau.wartet.<Konto>.<Tag>   ein Eintrag je Tag. Fällt erst weg, wenn der Server ihn bestätigt hat oder jemand ihn verwirft.
  *   n        gewünschter Wert (0 = rauchfrei, null = Eintrag entfernen)
  *   basis    Serverwert, auf dem er beruht. Geschrieben wird nur, wenn der dort noch steht.
@@ -8,6 +9,7 @@
  *   versuch  { ziel, fest } abgeschickt, Antwort steht aus. Kommt sie nie an, klärt ein Blick auf den Server, ob er angekommen ist.
  *   ohneNetz ohne Netz entstanden oder hängen geblieben: Bei Widerspruch wird gefragt statt gerechnet
  *   konflikt { server } wartet auf die Antwort der Person */
+const ENTWURF = 'hasebau.entwurf.';
 const STAND = 'hasebau.stand.', WARTET = 'hasebau.wartet.', ORTE = 'hasedb.karte.orte-', FEIER = 'hasezaehler.feier.';
 const NETZ = /fetch|network|load failed|timeout|timed out|abort|connection/i;
 export const netzFehler = (fehler) => NETZ.test(`${(fehler && fehler.name) || ''} ${(fehler && fehler.message) || ''}`);
@@ -31,6 +33,25 @@ export function verwirfFremde(fenster, uid) { const s = speicher(fenster); fremd
 export function vergissStaende(fenster, ausser) {
   const s = speicher(fenster);
   for (const a of [STAND, ORTE, FEIER]) s.namen(a).filter((k) => !ausser || k !== a + ausser).forEach(s.weg);
+}
+
+/** Angefangene Texte. art: 'sorte' oder 'review.<Sorte>'. Ist der Speicher gesperrt, bleiben sie bis zum Schließen der App. */
+const imKopf = new Map();
+export function entwuerfe(fenster, uid) {
+  const S = speicher(fenster), K = ENTWURF + uid;
+  const alle = () => imKopf.get(K) || S.lies(K) || {};
+  function sichern(a) {
+    if (!Object.keys(a).length) { imKopf.delete(K); S.weg(K); } else if (S.setz(K, a)) imKopf.delete(K); else imKopf.set(K, a);
+  }
+  return {
+    lies: (art) => alle()[art] ?? null,
+    setz: (art, wert) => sichern({ ...alle(), [art]: wert }),
+    weg: (art) => { const a = { ...alle() }; delete a[art]; sichern(a); },
+  };
+}
+export function vergissEntwuerfe(fenster, ausser) {
+  const s = speicher(fenster);
+  for (const k of new Set([...s.namen(ENTWURF), ...imKopf.keys()])) if (!ausser || k !== ENTWURF + ausser) { imKopf.delete(k); s.weg(k); }
 }
 
 // ------------------------------------------------------------------ Datenbank: schreiben nur, wenn dort noch die Basis steht
@@ -212,6 +233,6 @@ export function ablage({ uid, db, fenster, wechsel = () => {}, melde = () => {},
     /** Ein anderer Tab hat etwas geändert. */
     andererTab(schluessel) { if (schluessel === null || schluessel.startsWith(VOR)) abgleich(); },
     /** Abmelden: Danach schreibt diese Ablage nichts mehr. */
-    vergessen() { zu = true; fluechtig.clear(); S.namen(VOR).forEach(S.weg); vergissStaende(fenster); },
+    vergessen() { zu = true; fluechtig.clear(); S.namen(VOR).forEach(S.weg); vergissStaende(fenster); vergissEntwuerfe(fenster); },
   };
 }

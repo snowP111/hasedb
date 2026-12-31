@@ -361,7 +361,7 @@ window.Karte = (function () {
     S.orte = S.orte.filter((x) => x.id !== o.id); sichern();
   }
   async function orteLaden() {
-    const { data, error } = await X.sb.from('orte').select('*').order('erstellt');
+    const { data, error } = await window.Logik.alleZeilen((von, bis) => X.sb.from('orte').select('*', { count: 'exact' }).order('erstellt').order('id').range(von, bis));
     if (error && X.ohneNetz()) return;   // die gemerkten Orte stehen schon da
     if (error) { meldung('Orte konnten nicht geladen werden: ' + error.message, 4000); return; }
     S.orte = data; sichern(); if (S.gewaehlt) waehle(S.gewaehlt);

@@ -1,6 +1,6 @@
 /* HaseBau – legt die Szene in die Seite, setzt die Trefferflächen (14 Tage, vier Räume) und bewegt die Ebenen beim Ziehen. */
-import { masse, plan, treffer, ZIELE } from './plan.js?v=29';
-import { baueSzene } from './szene.js?v=29';
+import { masse, plan, treffer, ZIELE } from './plan.js?v=30';
+import { baueSzene } from './szene.js?v=30';
 const ruhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TEMPO = { 'e-himmel': 0.9, 'e-innen': 0.42, 'e-moebel': 0.26, 'e-licht': 0.26, 'e-vorn': -0.18 };
 export class Welt {

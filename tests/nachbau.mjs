@@ -16,7 +16,12 @@ export class Nachbau {
       return this.gesperrt.has(uid) ? j(400, { code: 'refresh_token_not_found', msg: 'Invalid Refresh Token' }) : j(200, this.sitzung(uid));
     }
     const t = u.pathname.split('/').pop();
-    if (t !== 'rauchtage') return methode === 'GET' || methode === 'HEAD' ? j(200, wer ? this.tabellen[t] || [] : []) : j(methode === 'POST' ? 201 : 200, []);
+    if (t !== 'rauchtage') {
+      if (methode !== 'GET' && methode !== 'HEAD') return j(methode === 'POST' ? 201 : 200, []);
+      // Wie Supabase: offset/limit und die Gesamtzahl, höchstens 1000 Zeilen je Antwort
+      const alle = wer ? this.tabellen[t] || [] : [], von = +(u.searchParams.get('offset') || 0), teil = alle.slice(von, von + Math.min(1000, +(u.searchParams.get('limit') || 1000)));
+      return j(200, teil, { 'content-range': `${von}-${von + Math.max(0, teil.length - 1)}/${alle.length}` });
+    }
     const filter = Object.fromEntries([...u.searchParams].filter(([, w]) => w.startsWith('eq.')).map(([k, w]) => [k, w.slice(3)]));
     const zeilen = [...this.tage].map(([k, anzahl]) => { const [user_id, datum] = k.split('|'); return { user_id, datum, anzahl }; }).filter((z) => Object.entries(filter).every(([k, w]) => String(z[k]) === w));
     if (methode === 'GET') return j(200, wer ? zeilen.sort((a, b) => (a.user_id + a.datum < b.user_id + b.datum ? -1 : 1)) : [], { 'content-range': `0-${Math.max(0, zeilen.length - 1)}/${wer ? zeilen.length : 0}` });

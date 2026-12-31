@@ -139,6 +139,35 @@ eq('Rückblick: laufend, Vormonat erst später gefüllt', L.rueckblick({ '2027-0
 eq('Rückblick: 31. März gegen kurzen Februar', L.rueckblick(fuelle({ '2027-03-31': 0 }, 2027, 1, 1, 28, 0), 2027, 2, new Date(2027, 2, 31)).vormonat.rauchfrei, 28);
 eq('Rückblick: Wochentag des Ersten (Mo = 0)', L.rueckblick({}, 2027, 1, HEUTE).versatz, 0);
 
+// Vergessene Tage: die 7 Tage vor heute, erst ab dem ersten Eintrag
+{
+  const h = new Date(2026, 11, 31);
+  eq('offen: ohne einen Eintrag nichts', L.offeneTage({}, h), []);
+  eq('offen: heute zählt nicht', L.offeneTage({ '2026-12-30': 0 }, h), []);
+  eq('offen: Lücken, älteste zuerst', L.offeneTage({ '2026-12-01': 1, '2026-12-25': 0, '2026-12-28': 2 }, h), ['2026-12-24', '2026-12-26', '2026-12-27', '2026-12-29', '2026-12-30']);
+  eq('offen: vor dem ersten Eintrag fehlt nichts', L.offeneTage({ '2026-12-28': 0 }, h), ['2026-12-29', '2026-12-30']);
+  eq('offen: über den Jahreswechsel', L.offeneTage({ '2026-12-28': 0 }, new Date(2027, 0, 2)), ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01']);
+}
+
+// Rückgängig
+eq('zurück: Schritt als Gegenschritt', L.gegenTat({ schritt: 1 }, 2, 3, 3), { schritt: -1 });
+eq('zurück: Gegenschritt auch, wenn ein anderes Gerät dazwischen war', L.gegenTat({ schritt: 1 }, 2, 3, 5), { schritt: -1 });
+eq('zurück: erster Tipp des Tages wird wieder „kein Eintrag“', L.gegenTat({ schritt: 1 }, undefined, 1, 1), { wert: null });
+eq('zurück: erster Tipp, aber inzwischen mehr', L.gegenTat({ schritt: 1 }, undefined, 1, 5), { schritt: -1 });
+eq('zurück: rauchfrei', L.gegenTat({ wert: 0 }, undefined, 0, 0), { wert: null });
+eq('zurück: Entfernen', L.gegenTat({ wert: null }, 4, undefined, undefined), { wert: 4 });
+eq('zurück: gesetzter Wert, inzwischen anders, bleibt', L.gegenTat({ wert: 0 }, 2, 0, 3), null);
+
+// Sicherung
+eq('CSV: sortiert, mit Semikolon', L.rauchtageCsv({ '2026-12-02': 3, '2026-12-01': 0 }), 'Datum;Anzahl\r\n2026-12-01;0\r\n2026-12-02;3\r\n');
+{
+  const d = L.sicherung({ uid: 'ich', name: 'Lu', stand: '2026-12-31', tage: { '2026-12-01': 0 },
+    hases: [{ id: 1, name: 'A', thc: 20, terpene: 'Myrcen', bestrahlt: false, reviews: [{ user_id: 'ich', text: 'meins' }, { user_id: 'andere', text: 'fremd-review' }] }],
+    orte: [{ user_id: 'ich', name: 'Mein Ort', lat: 1, lon: 2 }, { user_id: 'andere', name: 'Fremder Ort', geteilt: true }] });
+  eq('Sicherung: Inhalt', [d.rauchtage.length, d.sorten.length, d.reviews.map((r) => r.text), d.orte.map((o) => o.name)], [1, 1, ['meins'], ['Mein Ort']]);
+  eq('Sicherung: nichts Fremdes', /fremd|Fremd|andere/.test(JSON.stringify(d)), false);
+}
+
 // Laden in Seiten, mehr als 1000 Zeilen (grenze = so viel liefert der Server höchstens)
 (async () => {
   const zeilen = Array.from({ length: 2345 }, (_, i) => i);

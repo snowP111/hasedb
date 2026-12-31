@@ -1,6 +1,6 @@
 /* HaseBau – Rückblick auf einen Monat als Bild (1080 × 1350). Rechnung: L.rueckblick in logik.js.
  * Gezeichnet wird nur auf dem Gerät (Canvas), nichts wird hochgeladen. Nur die eigenen Werte, keine Namen. */
-import * as F from './welt/formen.js?v=29';
+import * as F from './welt/formen.js?v=30';
 
 export const BREITE = 1080, HOEHE = 1350;
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -111,13 +111,13 @@ export async function bildAlsPng(d, zeug) {
 }
 
 /** Über das Menü des Geräts, sonst als Datei speichern. Abbrechen ist kein Fehler. */
-export async function teile(blob, name, meldung) {
-  const daten = { files: [new File([blob], name, { type: 'image/png' })] };
+export async function teile(blob, name, meldung, fertig = 'Bild gespeichert') {
+  const daten = { files: [new File([blob], name, { type: blob.type || 'image/png' })] };
   if (navigator.share && navigator.canShare && navigator.canShare(daten)) {
     try { await navigator.share(daten); return; } catch (e) { if (e.name === 'AbortError') return; }   // sonst unten speichern
   }
   const a = document.createElement('a'), url = URL.createObjectURL(blob);
   a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
-  meldung('Bild gespeichert');
+  meldung(fertig);
 }
