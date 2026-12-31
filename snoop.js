@@ -1,7 +1,7 @@
 /* HaseBau – Snoop, die Leitfigur. Überall dieselbe Zeichnung aus welt/formen.js (Kopf, Ohren, Augen, Nase aus dem Icon).
- * Haltungen: offen · frei · geraucht · feiert · schlaf (keine Verbindung) · augen-zu (Passwort).
+ * Haltungen: offen · frei · geraucht · feiert · schlaf (keine Verbindung) · augen-zu (Passwort) · graebt und uhr (es dauert, siehe warten.js).
  * Ein gemeinsamer Takt lässt alle paar Sekunden etwas leben (blinzeln, Ohr, Gras). Dazwischen und im Hintergrund ruht alles. */
-import * as F from './welt/formen.js?v=30';
+import * as F from './welt/formen.js?v=31';
 document.body.insertAdjacentHTML('afterbegin', F.VERLAEUFE);
 const ruhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NAMEN = { zylinder: 'Zylinder', muetze: 'Mütze', krone: 'Krone', brille: 'Brille', schal: 'Schal', fliege: 'Fliege' };
@@ -41,10 +41,10 @@ function feiern(el, bereich) {
 
 // Ladebildschirm: steht schon im HTML, hier bekommt Snoop nur noch sein Zubehör
 const lade = document.getElementById('lade'); let zu = false;
-if (lade && eigenesZubehoer()) lade.querySelector('.lade-snoop').innerHTML = F.snoopSvg('offen', eigenesZubehoer());
+if (lade && eigenesZubehoer()) { lade.style.setProperty('--ab', Math.round(1000 - performance.now()) + 'ms'); lade.querySelector('.lade-snoop').innerHTML = F.ladeSvg(eigenesZubehoer()); }
 function ladeEnde() {
   if (zu || !lade) return; zu = true;
-  setTimeout(() => { if (ruhig()) { lade.remove(); return; } lade.classList.add('weg'); setTimeout(() => lade.remove(), 320); }, Math.max(0, 700 - performance.now()));
+  if (ruhig()) { lade.remove(); return; } lade.classList.add('weg'); setTimeout(() => lade.remove(), 180);
 }
 window.Snoop = { erzeuge, haltung, zubehoer, hopp, schnuppern, feiern, ladeEnde, eigenesZubehoer, merkeZubehoer, ZUBEHOER: Object.fromEntries(Object.keys(F.ZUBEHOER).map((k) => [k, { name: NAMEN[k] }])) };
 export default window.Snoop;

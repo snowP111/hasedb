@@ -24,6 +24,8 @@ function speicher(fenster) {
     namen: (anfang) => s((l) => Array.from({ length: l.length }, (_, i) => l.key(i)).filter((k) => k && k.startsWith(anfang)), []),
   };
 }
+/** Gibt es einen gemerkten Stand? Dann kann die App sofort starten. */
+export const hatStand = (fenster, uid) => !!speicher(fenster).lies(STAND + uid);
 const kontoVon = (k) => k.slice(WARTET.length, k.lastIndexOf('.'));
 /** Wartende Einträge anderer Konten: nur die Schlüssel, nie der Inhalt. */
 const fremdeNamen = (fenster, uid) => speicher(fenster).namen(WARTET).filter((k) => kontoVon(k) !== uid);

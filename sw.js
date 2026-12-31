@@ -1,9 +1,12 @@
-// HaseBau – Service Worker: App-Dateien offline verfügbar (Netz zuerst, sonst Cache)
-const V = '30', CACHE = 'hasebau-v' + V, EIGENE = ['hasedb-', 'hasenbau-', 'hasebau-'];   // andere Apps auf derselben Domain behalten ihre Caches
+// HaseBau – Service Worker: App-Dateien offline verfügbar. Die Startseite kommt aus dem Netz (nach 1 s aus dem Speicher), alles andere gleich aus dem Speicher:
+// Eigene Dateien tragen ihre Version in der Adresse, und jede Version hat ihren eigenen Speicher. Wer etwas in vendor/ oder schriften/ tauscht, muss die Version hochzählen
+const V = '31', CACHE = 'hasebau-v' + V, EIGENE = ['hasedb-', 'hasenbau-', 'hasebau-'];   // andere Apps auf derselben Domain behalten ihre Caches
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest?v=4', 'icons/icon.svg?v=4', 'icons/icon-192.png?v=4', 'icons/icon-512.png?v=4', 'icons/apple-touch-icon.png?v=4',
-  ...['style.css', 'app.js', 'seiten.js', 'wischen.js', 'erinnerung.js', 'ablage.js', 'rueckblick.js', 'snoop.js', 'logik.js', 'karte.js', 'graph.js', 'config.js', 'welt/plan.js', 'welt/hohl.js', 'welt/formen.js', 'welt/szene.js', 'welt/welt.js'].map((d) => d + '?v=' + V),
+  ...['style.css', 'app.js', 'seiten.js', 'wischen.js', 'erinnerung.js', 'ablage.js', 'speichern.js', 'warten.js', 'rueckblick.js', 'snoop.js', 'logik.js', 'karte.js', 'graph.js', 'config.js', 'welt/plan.js', 'welt/hohl.js', 'welt/formen.js', 'welt/szene.js', 'welt/welt.js'].map((d) => d + '?v=' + V),
   'schriften/figtree.woff2', 'schriften/figtree-ext.woff2', 'schriften/bricolage-grotesque.woff2',
   'vendor/supabase/supabase.js', 'vendor/maplibre/maplibre-gl.js', 'vendor/maplibre/maplibre-gl.css', 'vendor/webawesome/webawesome.loader.js', 'vendor/webawesome/styles/themes/default.css', 'vendor/chartjs/chart.umd.min.js',
+  // Das Theme holt diese über @import nach. Sie halten den ganzen Aufbau der Seite auf
+  ...['layers', 'color/variants', ...['default', 'base'].map((k) => 'color/palettes/' + k), ...['brand', 'neutral', 'success', 'warning', 'danger'].map((k) => 'color/variants/' + k)].map((k) => `vendor/webawesome/styles/${k}.css`),
   // Dialog, Blatt und Schalter laden ihre Teile erst bei Bedarf: ohne diese Liste gäbe es sie ohne Netz nach einem Update nicht (ein Test prüft sie)
   ...['button', 'dialog', 'drawer', 'icon', 'radio-group', 'radio', 'switch', 'tooltip'].map((k) => `vendor/webawesome/components/${k}/${k}.js`),
   ...'3H2FQERJ 3MSWQ3RG 3NKIHICW 3T2TLFR7 4HQY23R2 4IALDZ4Y 4PRG3UYP 4UQ6FTDX 4ZAKP7NY 5K63RKJ2 6HRWWGLY 6TJ3RFTS 6UKH7CFD 763SWQQU A2LTQBCN AIEZ5JNI ANNJ3J2Z BC3PCNTX BKE5EYM3 C6JJRQDZ DITA2S5A E4Q7ZNYW EBW6IKG2 EFUXUR2V F25QOBDY GHFPEUXQ GWSUX3V5 H23DVATU HBPMJ6IW HGBRCPUS HOKYDFUG HXIKEY5H IUGEPFVM JATN5J6W JE7SQLHI K5EDTD7G K5PGSX5Q KBS6YHTA KJZB46P5 KK2FLQMI KWDPKKFO L5A4HNJK LIGH2U7A LRYJ2M5H M6BWZJW5 MEATLWHD MHOHBKM7 MQODJ75V N2TXQSKF N6MLWEOM NRKYOGEO O6IZ4I7T PM4OOGCP PX3HMKF7 PZAN6FPN QM7GEEPS QZ7SZGGB R7QX4M6R RMZ7BVDM RPQJAXXR RWNXKUCF TSXUPA5T VC3BPUZJ WDIIGUNP WPGIUBTW WX3XEGH7 XC5QPDAN XFLJYDTL XWWK6N36 YDQCS2HK YYVK75NH ZFSRFTCP ZWQCGLB5'.split(' ').map((k) => `vendor/webawesome/chunks/chunk.${k}.js`)];
@@ -12,10 +15,12 @@ self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((k) =>
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;   // Supabase, Karte, MVG direkt
-  const netz = fetch(e.request).then((r) => { if (r.ok) { const k = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, k)).catch(() => {}); } return r; });
+  const holen = () => fetch(e.request).then((r) => { if (r.ok) { const k = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, k)).catch(() => {}); } return r; });
   const gemerkt = () => caches.match(e.request, { ignoreVary: true });
-  // Netz zuerst. Antwortet es nicht oder erst nach 3 Sekunden (schlechter Empfang), kommt die Datei aus dem Speicher
-  const zuLangsam = new Promise((f) => { setTimeout(f, 3000); }).then(gemerkt).then((r) => r || netz);
+  const seite = e.request.mode === 'navigate' || /\/(index\.html)?$/.test(u.pathname);
+  if (!seite) { e.respondWith(caches.open(CACHE).then((c) => c.match(e.request, { ignoreVary: true })).catch(() => null).then((r) => r || holen().catch(async (x) => (await gemerkt()) || Promise.reject(x)))); return; }
+  // Nur die Startseite fragt zuerst das Netz, sonst käme eine neue Version nie an. Antwortet es nicht gleich, kommt sie aus dem Speicher
+  const netz = holen(), zuLangsam = new Promise((f) => { setTimeout(f, 1000); }).then(gemerkt).then((r) => r || netz);
   e.respondWith(Promise.race([netz, zuLangsam]).catch(async (x) => (await gemerkt()) || Promise.reject(x)));
 });
 // Mitteilungen (Erinnerung und Challenge): Jeder Push zeigt eine Mitteilung, auch bei leerem oder kaputtem Inhalt – sonst entzieht iOS die Erlaubnis

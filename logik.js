@@ -261,7 +261,13 @@
     return null;
   }
 
-  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, berlin, plusIso, challenge, feier, istMeilenstein, rueckblick, alleZeilen, offeneTage, gegenTat, rauchtageCsv, sicherung };
+  /** Darf die App von sich aus etwas laden? Nicht bei Datensparmodus oder langsamem Netz. Safari nennt beides nicht, dann zählt, wie lange der Stand gebraucht hat (ms). */
+  function darfVoraus(verbindung, ms) {
+    const v = verbindung || {};
+    return !v.saveData && !/^(slow-2g|2g|3g)$/.test(v.effectiveType || '') && ms < 1500;
+  }
+
+  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, berlin, plusIso, challenge, feier, istMeilenstein, rueckblick, alleZeilen, offeneTage, gegenTat, rauchtageCsv, sicherung, darfVoraus};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.Logik = api;
 })(typeof window !== 'undefined' ? window : globalThis);

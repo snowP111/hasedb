@@ -4,6 +4,10 @@ const L = require('../logik.js');
 let ok = 0, fail = 0;
 const eq = (name, a, b) => { const s = JSON.stringify(a) === JSON.stringify(b); if (s) ok++; else { fail++; console.log('FEHLER:', name, '→', JSON.stringify(a), '≠', JSON.stringify(b)); } };
 
+// Karte vorausladen: nur mit gutem Netz
+eq('gutes Netz', [L.darfVoraus({ effectiveType: '4g' }, 300), L.darfVoraus(undefined, 300)], [true, true]);
+eq('Datensparen, langsam, lange geladen, nie geladen', [L.darfVoraus({ saveData: true, effectiveType: '4g' }, 300), L.darfVoraus({ effectiveType: '3g' }, 300), L.darfVoraus(undefined, 1600), L.darfVoraus(undefined, Infinity)], [false, false, false, false]);
+
 // Terpene (wie Terpene.java)
 eq('ß-Caryophyllen', L.normalisiere('ß-Caryophyllen'), 'Caryophyllen');
 eq('a-2-Pinen', L.normalisiere('a-2-Pinen'), 'Pinen');

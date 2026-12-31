@@ -13,11 +13,24 @@
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=4">
 <link rel="preload" href="schriften/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="schriften/figtree.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
 <!-- Web Awesome (Dialog, Drawer, Schalter, Auswahl): nur Theme + Loader, lokal in vendor/ -->
 <link rel="stylesheet" href="vendor/webawesome/styles/themes/default.css">
 <script type="module" src="vendor/webawesome/webawesome.loader.js" data-webawesome="vendor/webawesome/"></script>
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
+<!-- Ohne diese Liste fände der Browser die Module erst eins nach dem anderen -->
+<link rel="modulepreload" href="snoop.js?v=31">
+<link rel="modulepreload" href="seiten.js?v=31">
+<link rel="modulepreload" href="wischen.js?v=31">
+<link rel="modulepreload" href="erinnerung.js?v=31">
+<link rel="modulepreload" href="ablage.js?v=31">
+<link rel="modulepreload" href="speichern.js?v=31">
+<link rel="modulepreload" href="warten.js?v=31">
+<link rel="modulepreload" href="rueckblick.js?v=31">
+<link rel="modulepreload" href="welt/formen.js?v=31">
+<link rel="modulepreload" href="welt/szene.js?v=31">
+<link rel="modulepreload" href="welt/welt.js?v=31">
+<link rel="modulepreload" href="welt/plan.js?v=31">
+<link rel="modulepreload" href="welt/hohl.js?v=31">
 <!-- Homescreen-App am iPhone: WebKit meldet die Höhe dort um die Statusleiste zu klein, darunter blieb ein leerer Streifen.
      Darum die Bildschirmhöhe direkt nehmen (--hoch), noch vor dem ersten Bild. -->
 <script>if (navigator.standalone) { const setz = () => { const q = innerWidth > innerHeight, s = q ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); document.documentElement.style.setProperty('--hoch', s + 'px'); }; setz(); addEventListener('resize', setz); }</script>
@@ -26,8 +39,7 @@
 
 <!-- ============================== Ladebildschirm: Snoop aus dem Icon, sofort da -->
 <div class="lade" id="lade" role="status" aria-label="HaseBau lädt">
-  <div class="lade-snoop"><svg viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="lade-fell" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="500"><stop offset="0" stop-color="#fdf6ea"/><stop offset="1" stop-color="#ead8c3"/></linearGradient></defs><g fill="url(#lade-fell)"><path d="M176 268C128 214 98 128 118 70c12-34 52-38 74-4 30 46 46 120 44 184z"/><path d="M336 268c48-54 78-140 58-198-12-34-52-38-74-4-30 46-46 120-44 184z"/></g><g fill="#dbb199"><path d="M184 236c-28-40-48-100-39-143 5-19 20-19 30-1 21 37 34 92 34 140z"/><path d="M328 236c28-40 48-100 39-143-5-19-20-19-30-1-21 37-34 92-34 140z"/></g><path fill="url(#lade-fell)" d="M256 204C340 204 392 250 408 316C414 340 436 362 436 396C436 452 350 478 256 478C162 478 76 452 76 396C76 362 98 340 104 316C120 250 172 204 256 204Z"/><g fill="#1a100c"><ellipse cx="184" cy="338" rx="26" ry="31"/><ellipse cx="328" cy="338" rx="26" ry="31"/></g><g fill="#fff"><circle cx="193" cy="326" r="9"/><circle cx="337" cy="326" r="9"/></g><ellipse cx="256" cy="382" rx="32" ry="24" fill="#e5483a"/></svg></div>
-  <div class="lade-weg"><i></i></div>
+  <div class="lade-snoop"><svg viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="lade-fell" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="500"><stop offset="0" stop-color="#fdf6ea"/><stop offset="1" stop-color="#ead8c3"/></linearGradient><linearGradient id="lade-erde" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c99c77"/><stop offset="1" stop-color="#8a6046"/></linearGradient></defs><g fill="url(#lade-fell)"><path d="M176 268C128 214 98 128 118 70c12-34 52-38 74-4 30 46 46 120 44 184z"/><path d="M336 268c48-54 78-140 58-198-12-34-52-38-74-4-30 46-46 120-44 184z"/></g><g fill="#dbb199"><path d="M184 236c-28-40-48-100-39-143 5-19 20-19 30-1 21 37 34 92 34 140z"/><path d="M328 236c28-40 48-100 39-143-5-19-20-19-30-1-21 37-34 92-34 140z"/></g><path fill="url(#lade-fell)" d="M256 204C340 204 392 250 408 316C414 340 436 362 436 396C436 452 350 478 256 478C162 478 76 452 76 396C76 362 98 340 104 316C120 250 172 204 256 204Z"/><g fill="#1a100c"><ellipse cx="184" cy="338" rx="26" ry="31"/><ellipse cx="328" cy="338" rx="26" ry="31"/></g><g fill="#fff"><circle cx="193" cy="326" r="9"/><circle cx="337" cy="326" r="9"/></g><ellipse cx="256" cy="382" rx="32" ry="24" fill="#e5483a"/><g class="lade-grube" transform="translate(0 -136)"><g class="sn-krume" fill="#96694c"><ellipse cx="96" cy="560" rx="11" ry="9.500"/><ellipse cx="142" cy="524" rx="8" ry="6.900"/><ellipse cx="404" cy="552" rx="12" ry="10.300"/><ellipse cx="366" cy="520" rx="7" ry="6"/></g><path d="M-26 752C-30 672 40 606 128 590C200 577 312 577 384 590C472 606 542 672 538 752Q256 776-26 752Z" fill="url(#lade-erde)"/><g fill="#f1e3d1"><g class="sn-pfote-l"><ellipse cx="152" cy="602" rx="40" ry="54" transform="rotate(14 152 602)"/></g><g class="sn-pfote-r"><ellipse cx="360" cy="602" rx="40" ry="54" transform="rotate(-14 360 602)"/></g></g></g></svg></div>
 </div>
 
 <!-- ============================== Anmeldung -->
@@ -54,7 +66,7 @@
     <div class="kapsel" id="kapsel"><span class="serie"><b id="serie"></b><span id="serie-t"></span></span>
       <div class="zaehler" role="group" aria-label="Heute geraucht"><button data-smoke="minus" aria-label="Eins weniger">−1</button><output id="start-heute"></output><button data-smoke="plus" aria-label="Einmal geraucht">+1</button></div></div>
     <button class="stand" hidden></button>
-    <div class="kapsel" id="getrennt" hidden><span id="getrennt-t">Keine Verbindung</span><button class="knopf voll" id="erneut">Erneut versuchen</button></div>
+    <div class="kapsel" id="getrennt" hidden><span id="getrennt-t">Keine Verbindung</span><button class="knopf voll" id="erneut" data-wartet="Wird geladen …">Erneut versuchen</button></div>
   </section>
 
   <!-- Sorten -->
@@ -183,8 +195,9 @@
         <div class="kammer">
           <label class="beschr" for="profil-name">Dein Name</label>
           <div class="leiste"><input class="eingabe" id="profil-name" maxlength="40" autocomplete="off"><button class="knopf voll" id="profil-speichern">Speichern</button></div>
+          <div class="entwurf" id="name-entwurf" hidden><span>Noch nicht gespeichert</span><button class="verlinkt" id="name-verwerfen">Verwerfen</button></div>
           <p class="leise" id="profil-mail"></p>
-          <button class="knopf" id="abmelden">Abmelden</button>
+          <button class="knopf" id="abmelden" data-wartet="Wird abgemeldet …">Abmelden</button>
         </div>
         <div class="kammer">
           <h2>Deine Daten</h2>
@@ -200,7 +213,7 @@
             <div><label class="beschr" for="er-ende">Sa, So</label><select class="eingabe" id="er-ende"></select></div>
           </div>
           <wa-switch id="er-challenges" disabled>Challenges</wa-switch>
-          <button class="knopf" id="er-probe" disabled>Probe schicken</button>
+          <button class="knopf" id="er-probe" data-wartet="Wird geschickt …" disabled>Probe schicken</button>
           <p class="hinweis" id="er-satz" role="status" hidden></p>
         </div>
         <div class="kammer">
@@ -262,13 +275,12 @@
 <div class="meldung" id="meldung" popover="manual" hidden><span id="meldung-text" role="status"></span><button id="meldung-knopf" hidden>Rückgängig</button></div>
 
 <script src="vendor/supabase/supabase.js"></script>
-<script src="vendor/maplibre/maplibre-gl.js"></script>
 <script src="vendor/chartjs/chart.umd.min.js"></script>
-<script src="config.js?v=30"></script>
-<script src="logik.js?v=30"></script>
-<script src="graph.js?v=30"></script>
-<script src="karte.js?v=30"></script>
-<script type="module" src="snoop.js?v=30"></script>
-<script type="module" src="app.js?v=30"></script>
+<script src="config.js?v=31"></script>
+<script src="logik.js?v=31"></script>
+<script src="graph.js?v=31"></script>
+<script src="karte.js?v=31"></script>
+<script type="module" src="snoop.js?v=31"></script>
+<script type="module" src="app.js?v=31"></script>
 </body>
 </html>

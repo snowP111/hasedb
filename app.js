@@ -2,13 +2,15 @@
  * Sorten je Gruppe (Lucas + patong teilen eine Liste) mit Reviews je Person, Statistik,
  * Smoke-Counter je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, profile, orte, challenges, challenge_teilnahme). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=30';
-import { kopfbild } from './welt/szene.js?v=30';
-import { Welt } from './welt/welt.js?v=30';
-import { Seiten } from './seiten.js?v=30';
-import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=30';
-import { ablage, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, entwuerfe, vergissEntwuerfe } from './ablage.js?v=30';
-import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
+import * as F from './welt/formen.js?v=31';
+import { kopfbild } from './welt/szene.js?v=31';
+import { Welt } from './welt/welt.js?v=31';
+import { Seiten } from './seiten.js?v=31';
+import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=31';
+import { ablage, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=31';
+import { hintergrund } from './speichern.js?v=31';
+import { warteAuf, snoopWartet, wartet, pause } from './warten.js?v=31';
+import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
 
 (function () {
   const C = window.HASE_CONFIG, L = window.Logik;
@@ -28,7 +30,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
 
   const Z = {
     user: null, profile: {}, gruppe: {}, hases: [], tage: {}, ansicht: 'start',
-    sort: { k: 'name', um: false }, getrennt: false, ohne: false,   // getrennt = kein Stand da, ohne = nur der gemerkte
+    sort: { k: 'name', um: false }, getrennt: false, ohne: false,   // getrennt = kein Stand da, ohne = nur der gemerkte, das Laden ist gescheitert
+    laedt: false, dauert: false, roh: null,   // laedt = der gemerkte steht da, der frische ist unterwegs. dauert = ein Laden braucht über 3 s. roh = Serverstand ohne Ungespeichertes
     filter: { name: '', thcMin: null, thcMax: null, terpene: [], bestrahlt: null, mitReview: null },
     monat: null, tag: null, vglTage: 30, vglSort: 'serie', vglMit: null,
   };
@@ -72,7 +75,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
       type: 'bar',
       data: { labels, datasets: reihen.map((r, k) => ({ data: r.daten, backgroundColor: !opts.farbe && reihen.length === 1 ? spitze(r.daten) : farben[k] || css('--daten'), hoverBackgroundColor: css('--text'), barPercentage: reihen.length > 1 ? 0.9 : 0.72, categoryPercentage: 0.8 })) },
       options: {
-        responsive: true, maintainAspectRatio: false, ...(vorab && { animation: false }),
+        responsive: true, maintainAspectRatio: false, ...((vorab || stumm) && { animation: false }),
         interaction: { mode: 'index', intersect: false },
         scales: {
           x: { grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: opts.labels || 15 } },
@@ -88,12 +91,13 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
     const d = $('#bestaetigen'), k = $('#bestaetigen-ja');
     k.textContent = ja || 'Löschen'; k.classList.toggle('loeschen', !ja || !!rot); k.classList.toggle('voll', !!ja && !rot);
     d.label = titel; $('#bestaetigen-text').textContent = text || '';
+    pause(true);                                                               // jetzt wartet die App auf die Person
     return new Promise((fertig) => {
       let antwort = false;
       const ja = () => { antwort = true; d.open = false; };
       const nein = () => { d.open = false; };
       $('#bestaetigen-ja').onclick = ja; $('#bestaetigen-nein').onclick = nein;
-      d.addEventListener('wa-after-hide', function zu(e) { if (e.target !== d) return; d.removeEventListener('wa-after-hide', zu); fertig(antwort); });
+      d.addEventListener('wa-after-hide', function zu(e) { if (e.target !== d) return; d.removeEventListener('wa-after-hide', zu); pause(false); fertig(antwort); });
       d.open = true;
     });
   }
@@ -120,18 +124,28 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   }
 
   // ------------------------------------------------------------------ Laden
-  let A = null, ladeNr = 0;   // Ablage: gemerkter Stand und wartende Rauchtage des angemeldeten Kontos (ablage.js)
+  let A = null, H = null, ladeNr = 0;   // A = Ablage: gemerkter Stand und wartende Rauchtage des angemeldeten Kontos (ablage.js). H = was gerade dahinter gespeichert wird (speichern.js)
   const ohneNetz = () => !navigator.onLine || Z.ohne;
   /** Sorten, Reviews, Karte, Challenge und Profil sind ohne Netz nur lesbar. */
   function nurMitNetz() { if (!ohneNetz()) return false; meldung('Geht nur mit Netz'); if (navigator.onLine) neuZeichnen(); return true; }
 
   /** true = neuer Stand. Sonst bleibt stehen, was da ist. */
   async function laden() {
-    const seit = A.beginn(), nr = ++ladeNr, d = await holeStand();
-    if (!d) { if (nr === ladeNr) Z.ohne = true; return false; }
-    if (!A.neuerStand(d, seit)) return true;                                  // ein jüngeres Laden war schneller
-    uebernimm(d, Date.now()); Z.ohne = false; return true;
+    const seit = A.beginn(), hier = H.beginn(), nr = ++ladeNr, t0 = performance.now();
+    const uhr = setTimeout(() => { if (nr === ladeNr && Z.geladen) { Z.dauert = true; neuesBild = true; leise(); } }, 3000);
+    const d = await holeStand(); clearTimeout(uhr);
+    const vor = bildVon(), lud = Z.laedt;
+    if (nr === ladeNr) Z.dauert = false;
+    if (!d) { if (nr === ladeNr) { Z.ohne = true; Z.laedt = false; } } else if (A.neuerStand(d, seit)) {        // sonst war ein jüngeres Laden schneller
+      H.geladen(hier); uebernimm(d, Date.now()); Z.ohne = Z.laedt = false; ladeMs = performance.now() - t0;
+    }
+    if (vor !== bildVon()) neuesBild = true;
+    if (lud && !Z.laedt) { if (Z.ansicht === 'smoke') neuesBild = true; else frisch.delete('smoke'); spaeteFeier(); }   // „Tage offen“ und Ergebnisse warten auf den frischen Stand
+    return !!d;
   }
+  let ladeMs = Infinity;
+  /** Alles, was die Anzeige bestimmt. Kommt dasselbe noch einmal, wird nichts neu gezeichnet. */
+  const bildVon = () => JSON.stringify([Z.hases, Z.profile, Z.gruppe, Z.zubehoer, Z.challenges, Z.challengeFehlt, Z.snoopSpalte, Z.tage, Z.ohne, Z.dauert, Z.getrennt]);
   async function holeStand() {
     // Ohne gültige Anmeldung käme eine leere Liste statt eines Fehlers. Die darf den gemerkten Stand nicht ersetzen.
     if (!navigator.onLine || (await Promise.race([A.sitzung(), warte(15000)])) !== ich()) return null;
@@ -162,11 +176,52 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   }
   /** Stand vom Server oder aus dem Gerät anzeigen. Wartende Einträge liegen darüber, sonst spränge die Zahl zurück. */
   function uebernimm(d, zeit) {
-    for (const k of ['hases', 'profile', 'gruppe', 'snoopSpalte', 'zubehoer', 'challenges', 'challengeFehlt']) Z[k] = d[k];
+    for (const k of ['gruppe', 'snoopSpalte', 'challenges', 'challengeFehlt']) Z[k] = d[k];
+    Z.roh = d; belege();
     Z.tage = { ...d.tage, [ich()]: A.tage() }; Z.geladen = zeit; Z.getrennt = false;
     if (Z.snoopSpalte && Z.zubehoer[ich()] !== undefined) window.Snoop.merkeZubehoer(Z.zubehoer[ich()]);
   }
+  /** Was noch gespeichert wird, liegt über dem Stand vom Server. */
+  function belege() { Object.assign(Z, H.auf({ hases: Z.roh.hases, profile: { ...Z.roh.profile }, zubehoer: { ...Z.roh.zubehoer } })); }
+  /** Nach einer Tat der Person: neu laden und gleich zeigen. */
   async function neuZeichnen() { await laden(); if (!Z.getrennt) { zeichne(); } klaere(); }
+  /** Von selbst: neu laden und den neuen Stand leise nachziehen. */
+  async function nachladen() { await laden(); if (Z.getrennt) klaere(); else leise(); }
+
+  // ------------------------------------------------------------------ Leise nachziehen: nichts springt, verliert den Fokus oder ändert sich unter dem Finger
+  let neuesBild = false, leiseT = 0, finger = false, beruehrt = 0, namenFragen = false;
+  for (const [n, an] of [['touchstart', 1], ['mousedown', 1], ['touchend', 0], ['touchcancel', 0], ['mouseup', 0]]) addEventListener(n, (e) => { finger = !!an || !!(e.touches && e.touches.length); beruehrt = Date.now(); }, { capture: true, passive: true });
+  addEventListener('scroll', () => { beruehrt = Date.now(); }, { capture: true, passive: true });
+  function beschaeftigt() {
+    const f = document.activeElement;
+    return finger || Date.now() - beruehrt < 350 || wisch.aktiv || wisch.finger || ausklang || $('wa-drawer[open], wa-dialog[open]') || $('#app [aria-busy="true"]')
+      || (f && f.matches('input, textarea, select') && $('#app').contains(f));
+  }
+  /** Jetzt oder, solange die Person etwas tut, gleich danach. */
+  function leise() {
+    clearTimeout(leiseT);
+    if (geht || !bereit || Z.getrennt) return;
+    if (beschaeftigt()) { leiseT = setTimeout(leise, 250); return; }
+    if (neuesBild) zieheNach(); else { zeichneHinweis(); bereiteVor(); }
+    klaere();
+    if (namenFragen && !$('wa-drawer[open], wa-dialog[open]')) { namenFragen = false; fragNachName(); }
+  }
+  /** Ein Element nach dem Neuzeichnen wiederfinden: eigene id oder Merkmale unter dem nächsten Element mit id. */
+  function merkmal(el) {
+    if (el.id) return '#' + CSS.escape(el.id);
+    const oben = el.closest('[id]'), d = [...el.attributes].filter((x) => x.name.startsWith('data-')).map((x) => `[${x.name}="${CSS.escape(x.value)}"]`).join('');
+    return oben && d ? `#${CSS.escape(oben.id)} ${el.localName}${d}` : '';
+  }
+  function zieheNach() {
+    const s = $('#ansicht-' + Z.ansicht), f = document.activeElement, fokus = f && s.contains(f) && f !== s ? merkmal(f) : '';
+    // Was oben im Bild steht, bleibt dort stehen, auch wenn darüber etwas dazukommt
+    const o = s.getBoundingClientRect().top, halt = !s.classList.contains('werk') ? [] : [...s.querySelectorAll('.platte [id], .platte [data-hase]')].filter((x) => !x.closest('.stand, #offene, svg'))
+      .map((x) => [merkmal(x), x.getBoundingClientRect()]).filter(([m, r]) => m && r.height && r.top >= o).slice(0, 40).map(([m, r]) => [m, r.top]);
+    s.style.overflowAnchor = 'none'; stumm = true; zeichne(); stumm = false;
+    for (const [m, y] of halt) { const x = $(m), r = x && x.getBoundingClientRect(); if (r && r.height) { if (Math.abs(r.top - y) > 0.5) s.scrollTop += r.top - y; break; } }
+    s.style.overflowAnchor = '';
+    if (fokus && document.activeElement !== f) { const x = $(fokus); if (x) x.focus({ preventScroll: true }); }
+  }
 
   // ------------------------------------------------------------------ Hinweis auf Stand und wartende Einträge, Rückfrage bei Widerspruch
   const uhrzeit = (d) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -174,14 +229,14 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   const wartetText = (n) => `${n} ${n === 1 ? 'Eintrag wartet' : 'Einträge warten'}`;
   function zeichneHinweis() {
     const w = A.wartend().length, q = A.konflikte().length;
-    const text = [ohneNetz() && Z.geladen && 'Stand: ' + standText(Z.geladen), w && wartetText(w), q && (q === 1 ? '1 Tag klären' : q + ' Tage klären')].filter(Boolean).join(' · ');
+    const text = [(ohneNetz() || Z.dauert) && Z.geladen && 'Stand: ' + standText(Z.geladen), w && wartetText(w), q && (q === 1 ? '1 Tag klären' : q + ' Tage klären')].filter(Boolean).join(' · ');
     for (const b of $$('.stand')) { b.hidden = !text || Z.getrennt; if (b.textContent !== text) b.textContent = text; b.classList.toggle('klaeren', !!q); }
   }
   document.addEventListener('click', (e) => { const b = e.target.closest('.stand'); if (!b) return; if (A.konflikte().length) zeigeKlaerung(); else { A.senden(); erneut(b); } });
   const gefragt = new Set(), wertText = (n) => (n === null ? 'kein Eintrag' : n === 0 ? 'rauchfrei' : n + '×');
   /** Von selbst höchstens einmal je Widerspruch, und nie über ein offenes Fenster. Danach erinnert der Hinweis. */
   function klaere() {
-    const q = A.konflikte().map((x) => JSON.stringify(x)); if (!bereit || $('wa-drawer[open], wa-dialog[open]') || q.every((x) => gefragt.has(x))) return;
+    const q = A.konflikte().map((x) => JSON.stringify(x)); if (!bereit || Z.laedt || $('wa-drawer[open], wa-dialog[open]') || q.every((x) => gefragt.has(x))) return;
     zeigeKlaerung();
   }
   function zeigeKlaerung() {
@@ -243,6 +298,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   }
   $$('#reiter button').forEach((b) => b.addEventListener('click', () => zeigeAnsicht(b.dataset.ansicht)));
   function setzeAnsicht(a) {
+    if (a !== 'karte' && karteEnde) { karteEnde(); karteEnde = null; }
     Z.ansicht = a; fahne(-1); document.body.dataset.ansicht = a; markiere(nummer(a));
     $$('#reiter button').forEach((b, i) => { if (i === nummer(a)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   }
@@ -252,8 +308,13 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
     $$('#reiter button').forEach((b, i) => b.classList.toggle('aktiv', i === Math.round(lage)));
   }
   const nurDiese = (s) => $$('.ansicht').forEach((x) => { x.hidden = x !== s; });
+  let karteDa = false, karteEnde = null;
   function karteAuf() {
-    if (!window.Karte.gestartet()) window.Karte.start({ sb, user: Z.user, name, gruppeVon, meldung, frage, nurMitNetz, ohneNetz });
+    if (!karteDa) {
+      if (karteEnde) karteEnde();
+      const ende = karteEnde = snoopWartet('Karte wird geladen …', 'graebt');
+      window.Karte.start({ sb, user: Z.user, name, gruppeVon, meldung, frage, nurMitNetz, ohneNetz, warteAuf }).then((da) => { karteDa = da; ende(); });
+    }
     window.Karte.zeigen();
   }
   /** Gescrollter Inhalt läuft unter Uhrzeit (iPhone) und Navigation (Mac) weich aus. */
@@ -261,7 +322,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   $$('.werk').forEach((s) => s.addEventListener('scroll', () => { if (!wisch.aktiv) rollt(); }, { passive: true }));
 
   /** Neue Daten: die offene Ansicht zeichnen, die übrigen gelten als veraltet. Während eines Wischs erst danach. */
-  function zeichne() { if (wisch.aktiv) { nachholen = true; return; } frisch.clear(); zeichneAnsicht(Z.ansicht); }
+  function zeichne() { if (wisch.aktiv) { nachholen = true; return; } neuesBild = false; frisch.clear(); zeichneAnsicht(Z.ansicht); }
   /** still = im Voraus für den Wisch: ohne Feier, ohne Einblenden der Diagramme. */
   function zeichneAnsicht(a, still) {
     vorab = !!still; frisch.set(a, stand()); zeichneHinweis();
@@ -278,7 +339,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   const nummer = (a) => REITER.indexOf(a === 'statistik' ? 'sorten' : a);   // Statistik gehört zu den Sorten
   const seite = (i) => $('#ansicht-' + (i === nummer(Z.ansicht) ? Z.ansicht : REITER[i]));
   const frisch = new Map(), stand = () => `${L.iso(L.heute())} ${$('#app').clientWidth}x${$('#app').clientHeight}`;
-  let vorab = false, nachholen = false, vorT = 0;
+  let vorab = false, stumm = false, nachholen = false, vorT = 0;
   function zeichneVorab(a) {
     const s = $('#ansicht-' + a), zu = s.hidden; if (frisch.get(a) === stand()) return;
     if (zu) { s.classList.add('wartet'); s.hidden = false; }                // unsichtbar, aber mit Maßen
@@ -463,9 +524,33 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   $('#sorte-neu').addEventListener('click', () => formular(null));
 
   // ------------------------------------------------------------------ Blatt: Details, Formular
-  function blatt(titel, html) { const d = $('#blatt'), i = $('#blatt-inhalt'); d.label = titel; i.onclick = i.oninput = i.onchange = null; i.innerHTML = html; d.open = true; }
+  function blatt(titel, html) { const d = $('#blatt'), i = $('#blatt-inhalt'); d.label = titel; delete i.dataset.sorte; i.onclick = i.oninput = i.onchange = null; i.innerHTML = html; d.open = true; }
   function blattZu() { $('#blatt').open = false; }
   $('#blatt').addEventListener('wa-after-hide', (e) => { if (e.target.id === 'blatt') $('#blatt-inhalt').innerHTML = ''; });
+
+  const finde = (id) => Z.hases.find((x) => x.id === id);
+  // ---- Speichern ohne Warten (speichern.js). Der Text liegt als Entwurf auf dem Gerät, bis der Server ihn hat
+  const gleichText = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  /** key = Name der Änderung und ihres Entwurfs. sorte = zu welchem offenen Blatt sie gehört. */
+  function speichereDahinter(key, wert, entwurf, { lege, schicke, was, sorte, gut }) {
+    const E = entwuerfe(window, ich()); E.setz(key, entwurf);
+    H.setz(key, wert, { lege, schicke,
+      gut: () => { if (gleichText(E.lies(key), entwurf)) E.weg(key); if (gut) gut(); nachladen(); },
+      schlecht: (w, f) => {
+        if (E.lies(key) === null) E.setz(key, entwurf);
+        belege(); neuesBild = true; leise();
+        // Das offene Blatt zeigt wieder den alten Wert und darunter den Entwurf, außer die Person schreibt dort gerade
+        const i = $('#blatt-inhalt'); if (sorte && $('#blatt').open && i.dataset.sorte === String(sorte) && !i.querySelector('textarea')) details(finde(sorte));
+        meldung(`${was} nicht gespeichert${netzFehler(f) ? ', keine Verbindung' : ': ' + f.message}. Dein Text ist noch da.`, 6000);
+        nachladen();                                                           // ging nur die Antwort verloren, steht der Wert doch auf dem Server
+      } });
+    belege(); zeichne();
+  }
+  const speichereReview = (id, text) => speichereDahinter('review.' + id, text, text, { was: 'Review', sorte: id,
+    lege: (d, t) => { d.hases = d.hases.map((x) => (x.id !== id ? x : { ...x, reviews: [...x.reviews.filter((y) => y.user_id !== ich()), { hase_id: id, user_id: ich(), text: t }] })); },
+    schicke: (t) => sb.from('reviews').upsert({ hase_id: id, user_id: ich(), text: t, geaendert: new Date().toISOString() }, { onConflict: 'hase_id,user_id' }) });
+  const speichereSorte = (id, zeile, entwurf) => speichereDahinter('sorte.' + id, zeile, entwurf, { was: 'Änderung', sorte: id,
+    lege: (d, z) => { d.hases = d.hases.map((x) => (x.id !== id ? x : { ...x, ...z })); }, schicke: (z) => sb.from('hases').update(z).eq('id', id) });
 
   function details(h) {
     if (!h) return;
@@ -475,13 +560,14 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
         <div class="review-wer"><span>${esc(name(p))}</span>${meins ? `<button class="verlinkt" data-aktion="review">${r ? 'Bearbeiten' : 'Schreiben'}</button>` : ''}</div>
         <div class="review-text${r ? '' : ' leer'}">${r ? esc(r.text) : 'Noch kein Review.'}</div></div>`;
     }).join('');
-    blatt(h.name, `<div class="detail-kopf">${glas(h)}<div class="detail-werte"><div><span>THC</span><b>${zahl(h.thc, 2)} %</b></div><div><span>Bestrahlt</span><b>${h.bestrahlt ? 'Ja' : 'Nein'}</b></div></div></div>
+    const E = entwuerfe(window, ich()), entwurf = 'review.' + h.id, sorteKey = 'sorte.' + h.id;
+    blatt(h.name, `${E.lies(sorteKey) && !H.laeuft(sorteKey) ? '<div class="entwurf"><span>Änderung nicht gespeichert</span><button class="verlinkt" data-aktion="bearbeiten">Ansehen</button></div>' : ''}<div class="detail-kopf">${glas(h)}<div class="detail-werte"><div><span>THC</span><b>${zahl(h.thc, 2)} %</b></div><div><span>Bestrahlt</span><b>${h.bestrahlt ? 'Ja' : 'Nein'}</b></div></div></div>
       <label class="beschr">Terpene</label>
       <div class="detail-terp">${L.terpenListe(h.terpene).map((t) => `<span class="etikett">${esc(t)}</span>`).join('') || '<span class="leise">–</span>'}</div>
       <label class="beschr">Reviews</label>${reviews}
       <div class="knopfreihe"><button class="knopf" data-aktion="bearbeiten">Bearbeiten</button><button class="knopf gefahr" data-aktion="loeschen">Löschen</button></div>`);
-    const inhalt = $('#blatt-inhalt'), E = entwuerfe(window, ich()), entwurf = 'review.' + h.id;
-    const gespeichert = () => (h.reviews.find((x) => x.user_id === ich()) || {}).text || '';
+    const inhalt = $('#blatt-inhalt'); inhalt.dataset.sorte = h.id;
+    const gespeichert = () => ((finde(h.id) || h).reviews.find((x) => x.user_id === ich()) || {}).text || '';
     /** Textfeld statt des Reviews. Was darin steht, bleibt erhalten, bis es gespeichert oder verworfen ist. */
     function schreiben(text, angefangen) {
       const box = inhalt.querySelector(`.review[data-person="${ich()}"]`);
@@ -491,50 +577,53 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
       box.querySelector('[data-aktion="review"]').hidden = true;
       return box.querySelector('textarea');
     }
-    const angefangen = E.lies(entwurf);
+    let angefangen = E.lies(entwurf);
+    if (typeof angefangen === 'string' && angefangen.trim() === gespeichert().trim()) { angefangen = null; if (!H.laeuft(entwurf)) E.weg(entwurf); }   // schon gespeichert oder gerade unterwegs
     if (typeof angefangen === 'string' && inhalt.querySelector('.review.ich')) schreiben(angefangen, true);
-    inhalt.oninput = (e) => { if (e.target.matches('.review.ich textarea')) { const t = e.target.value; if (t.trim() === gespeichert().trim()) E.weg(entwurf); else E.setz(entwurf, t); } };
+    inhalt.oninput = (e) => { if (e.target.matches('.review.ich textarea')) { const t = e.target.value; if (t.trim() === gespeichert().trim() && !H.laeuft(entwurf)) E.weg(entwurf); else E.setz(entwurf, t); } };
     inhalt.onclick = async (e) => {
       const a = e.target.closest('[data-aktion]'); if (!a) return;
       const art = a.dataset.aktion;
-      if (art === 'verwerfen') { E.weg(entwurf); details(h); return; }           // geht auch ohne Netz
+      if (art === 'verwerfen') { E.weg(entwurf); details(finde(h.id) || h); return; }           // geht auch ohne Netz
       if (nurMitNetz()) return;
-      if (art === 'bearbeiten') formular(h);
+      if (art === 'bearbeiten') formular(finde(h.id) || h);
       if (art === 'loeschen') {
         if (!(await frage(`„${h.name}“ löschen?`, 'Auch alle Reviews dazu werden gelöscht. Das lässt sich nicht rückgängig machen.'))) return;
-        const { error } = await sb.from('hases').delete().eq('id', h.id);
+        const { error } = await warteAuf(a, 'Wird gelöscht …', async () => { await H.ruhe(); return sb.from('hases').delete().eq('id', h.id); }) || { error: { message: 'läuft schon' } };
         if (error) { meldung('Löschen fehlgeschlagen: ' + error.message, 5000); return; }
-        E.weg(entwurf); blattZu(); meldung('Gelöscht'); neuZeichnen();
+        E.weg(entwurf); E.weg(sorteKey); if (inhalt.dataset.sorte === String(h.id)) blattZu(); meldung('Gelöscht'); neuZeichnen();
       }
       if (art === 'review') schreiben(gespeichert()).focus();
       if (art === 'review-speichern') {
         const text = inhalt.querySelector('.review.ich textarea').value.trim();
-        const q = text ? sb.from('reviews').upsert({ hase_id: h.id, user_id: ich(), text, geaendert: new Date().toISOString() }, { onConflict: 'hase_id,user_id' })
-          : sb.from('reviews').delete().eq('hase_id', h.id).eq('user_id', ich());
-        const { error } = await q;
-        if (error) { meldung('Review nicht gespeichert: ' + error.message, 5000); return; }
-        E.weg(entwurf); await laden(); zeichne(); details(Z.hases.find((x) => x.id === h.id));
+        if (text) { speichereReview(h.id, text); details(finde(h.id)); return; }
+        if (!gespeichert()) { E.weg(entwurf); details(finde(h.id)); return; }
+        // Leer heißt löschen, das wartet auf den Server
+        const r = await warteAuf(a, 'Wird gelöscht …', async () => { await H.ruhe(); const x = await sb.from('reviews').delete().eq('hase_id', h.id).eq('user_id', ich()); if (!x.error) await laden(); return x; });
+        if (!r) return;
+        if (r.error) { meldung('Review nicht gelöscht: ' + r.error.message, 5000); return; }
+        E.weg(entwurf); zeichne(); if (inhalt.dataset.sorte === String(h.id)) details(finde(h.id));
       }
     };
   }
 
   function formular(h) {
     if (nurMitNetz()) return;
-    const neu = !h, E = entwuerfe(window, ich()), alt = neu ? E.lies('sorte') : null, w = alt || {};
-    const vor = (feld, sonst) => esc(neu ? w[feld] || '' : sonst);
+    const neu = !h, E = entwuerfe(window, ich()), key = neu ? 'sorte' : 'sorte.' + h.id, alt = neu || !H.laeuft(key) ? E.lies(key) : null, w = alt || {};
+    const vor = (feld, sonst) => esc(neu || alt ? w[feld] || '' : sonst);
     blatt(neu ? 'Neuer Eintrag' : 'Eintrag bearbeiten', `<form id="hase-form">
-      ${alt ? '<div class="entwurf"><span>Angefangener Eintrag</span><button class="verlinkt" type="button" id="form-verwerfen">Verwerfen</button></div>' : ''}
+      ${alt ? `<div class="entwurf"><span>${neu ? 'Angefangener Eintrag' : 'Noch nicht gespeichert'}</span><button class="verlinkt" type="button" id="form-verwerfen">Verwerfen</button></div>` : ''}
       <label class="beschr">Name</label><input class="eingabe" name="name" placeholder="z. B. Lava Cake" value="${vor('name', h?.name)}" autocomplete="off">
       <div class="zwei-felder"><div><label class="beschr">THC (%)</label><input class="eingabe" name="thc" inputmode="decimal" placeholder="z. B. 24,5" value="${vor('thc', h && zahl(h.thc, 2).replace(/,?0+$/, ''))}"></div>
-      <div><wa-radio-group id="form-bestrahlt" label="Bestrahlt" orientation="horizontal" value="${(neu ? w.bestrahlt === 'ja' : h.bestrahlt) ? 'ja' : 'nein'}"><wa-radio appearance="button" value="nein">Nein</wa-radio><wa-radio appearance="button" value="ja">Ja</wa-radio></wa-radio-group></div></div>
+      <div><wa-radio-group id="form-bestrahlt" label="Bestrahlt" orientation="horizontal" value="${(neu || alt ? w.bestrahlt === 'ja' : h.bestrahlt) ? 'ja' : 'nein'}"><wa-radio appearance="button" value="nein">Nein</wa-radio><wa-radio appearance="button" value="ja">Ja</wa-radio></wa-radio-group></div></div>
       <label class="beschr">Terpene</label><input class="eingabe" name="terpene" placeholder="durch Komma getrennt, z. B. Myrcen, Limonen" value="${vor('terpene', h?.terpene)}" autocomplete="off">
       ${neu ? `<label class="beschr">Dein Review (optional)</label><textarea class="eingabe" name="review" rows="3" placeholder="Wie war's?">${vor('review')}</textarea>` : ''}
       <p class="fehler" id="form-fehler"></p>
       <div class="knopfreihe"><button class="knopf voll" type="submit">${neu ? 'Hinzufügen' : 'Speichern'}</button>${neu ? '' : '<button class="knopf" type="button" id="form-abbrechen">Abbrechen</button>'}</div></form>`);
     const form = $('#hase-form');
-    if (!neu) $('#form-abbrechen').onclick = () => details(h);
+    if (alt) $('#form-verwerfen').onclick = () => { E.weg(key); formular(neu ? null : finde(h.id) || h); };
+    if (!neu) $('#form-abbrechen').onclick = () => details(finde(h.id) || h);
     else {
-      if (alt) $('#form-verwerfen').onclick = () => { E.weg('sorte'); formular(null); };
       const merke = () => {
         const d = { name: form.name.value, thc: form.thc.value, terpene: form.terpene.value, review: form.review.value, bestrahlt: $('#form-bestrahlt').value };
         if ([d.name, d.thc, d.terpene, d.review].some((x) => x.trim()) || d.bestrahlt === 'ja') E.setz('sorte', d); else E.weg('sorte');
@@ -550,16 +639,17 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
       if (!Number.isFinite(thc) || thc < 0 || thc > 100) { $('#form-fehler').textContent = 'Bitte gib einen THC-Wert zwischen 0 und 100 ein.'; form.thc.focus(); return; }
       const zeileH = { name: nameT, thc, terpene: terp, bestrahlt: $('#form-bestrahlt').value === 'ja' };
       if (neu) {
-        const { data, error } = await sb.from('hases').insert(zeileH).select('id').single();
-        if (error) { $('#form-fehler').textContent = 'Die Datenbank meldet: ' + error.message; return; }
-        const rv = form.review.value.trim();
-        const fehlt = rv && (await sb.from('reviews').insert({ hase_id: data.id, user_id: ich(), text: rv })).error;
+        const rv = form.review.value.trim(), r = await warteAuf(form.querySelector('[type="submit"]'), 'Wird hinzugefügt …', async () => {
+          const { data, error } = await sb.from('hases').insert(zeileH).select('id').single(); if (error) return { error };
+          return { data, fehlt: rv && (await sb.from('reviews').insert({ hase_id: data.id, user_id: ich(), text: rv })).error };
+        });
+        if (!r) return;
+        if (r.error) { if (form.isConnected) $('#form-fehler').textContent = 'Die Datenbank meldet: ' + r.error.message; else meldung('Sorte nicht gespeichert: ' + r.error.message, 5000); return; }
+        const { data, fehlt } = r;
         E.weg('sorte'); if (fehlt) E.setz('review.' + data.id, rv);
-        blattZu(); meldung(fehlt ? '„' + nameT + '“ hinzugefügt. Das Review steht noch bei der Sorte, bitte dort speichern.' : '„' + nameT + '“ hinzugefügt', fehlt ? 6000 : undefined); neuZeichnen();
+        if (form.isConnected) blattZu(); meldung(fehlt ? '„' + nameT + '“ hinzugefügt. Das Review steht noch bei der Sorte, bitte dort speichern.' : '„' + nameT + '“ hinzugefügt', fehlt ? 6000 : undefined); neuZeichnen();
       } else {
-        const { error } = await sb.from('hases').update(zeileH).eq('id', h.id);
-        if (error) { $('#form-fehler').textContent = 'Die Datenbank meldet: ' + error.message; return; }
-        await laden(); zeichne(); details(Z.hases.find((x) => x.id === h.id));
+        speichereSorte(h.id, zeileH, { name: nameT, thc: form.thc.value, terpene: terp, bestrahlt: zeileH.bestrahlt ? 'ja' : 'nein' }); details(finde(h.id));
       }
     };
   }
@@ -592,8 +682,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   /** Liefert die Funktion zum Zurücknehmen, sonst undefined (nichts geändert). still = ohne Meldung (im Blatt nicht antippbar). */
   function speichereTag(k, tat, still) {
     const r = L.rauch(Z.tage[ich()] || {}, L.heute()), alt = A.tage()[k];
-    if (!vorher.has(k)) vorher.set(k, { serie: r.serie, rekord: r.rekord });
-    if (A.eintragen(k, tat) === 'frage') { vorher.delete(k); freude = false; zeigeKlaerung(); return; }
+    if (!vorher.has(k)) vorher.set(k, { serie: r.serie, rekord: r.rekord, alt, vorlaeufig: Z.laedt });
+    if (imTipp(() => A.eintragen(k, tat)) === 'frage') { vorher.delete(k); freude = false; zeigeKlaerung(); return; }
     freude = false;
     const neu = A.tage()[k];
     if (neu === alt) return;
@@ -602,7 +692,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
       const gegen = L.gegenTat(tat, alt, neu, A.tage()[k]);
       if (!gegen) { meldung('Inzwischen geändert, nichts zurückgenommen', 4000); return; }
       vorher.delete(k);
-      if (A.eintragen(k, gegen) === 'frage') zeigeKlaerung(); else if (!still) meldung('Zurückgenommen');
+      if (imTipp(() => A.eintragen(k, gegen)) === 'frage') zeigeKlaerung(); else if (!still) meldung('Zurückgenommen');
     };
     if (!still) {
       letzteRuecknahme = { bis: Date.now() + ZURUECK_MS, f: zuruecknehmen };
@@ -618,11 +708,28 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   /** Sicher auf dem Server oder auf dem Gerät: Jetzt darf Snoop feiern, je Tipp nur einmal. */
   function tagErledigt(k, wert) {
     const v = vorher.get(k); vorher.delete(k);
-    if (v && wert === 0) { pruefeFeier(v); if (feierJetzt && Z.ansicht === 'start') zeichne(); }
+    if (v && wert === 0) {
+      // Beim Tipp galt noch der gemerkte Stand: Seine Serie kann überholt sein, gerechnet wird mit dem frischen
+      if (v.vorlaeufig) { spaeter.set(k, v.alt); if (Z.laedt) return; spaeteFeier(); } else pruefeFeier(v);
+      if (feierJetzt && Z.ansicht === 'start') zeichne();
+    }
   }
+  const spaeter = new Map();   // Tag → Wert vor dem Tipp
+  /** Der frische Stand ist da: Feiern nachholen, die auf ihn gewartet haben. */
+  function spaeteFeier() {
+    for (const [k, alt] of spaeter) {
+      const t = { ...(Z.tage[ich()] || {}) }; if (t[k] !== 0) continue;
+      if (alt === undefined) delete t[k]; else t[k] = alt;
+      pruefeFeier(L.rauch(t, L.heute())); if (feierJetzt) neuesBild = true;
+    }
+    spaeter.clear();
+  }
+  let tippt = false;
+  const imTipp = (f) => { tippt = true; try { return f(); } finally { tippt = false; } };
   function neueAblage() {
+    H = hintergrund({ weg: () => geht });
     const db = verbindung(sb, ich());
-    A = ablage({ uid: ich(), db, fenster: window, melde: meldung, erledigt: tagErledigt, wechsel: () => { Z.tage[ich()] = A.tage(); zeichne(); klaere(); } });
+    A = ablage({ uid: ich(), db, fenster: window, melde: meldung, erledigt: tagErledigt, wechsel: () => { Z.tage[ich()] = A.tage(); if (tippt) { zeichne(); klaere(); } else { neuesBild = true; leise(); } } });
     A.sitzung = db.sitzung;
   }
   // Meilenstein oder neuer Rekord: Snoop feiert – einmal pro Tag und Person (gemerkt im Browser)
@@ -726,7 +833,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   }
   function zeichneOffene() {
     const offen = offeneTage(), aus = new Set(ausgeblendeteTage()), t = `${offen.length} ${offen.length === 1 ? 'Tag' : 'Tage'} offen`;
-    $('#offene').hidden = offen.every((k) => aus.has(k));
+    $('#offene').hidden = Z.laedt || offen.every((k) => aus.has(k));
     $('#offene-los').textContent = t;
   }
   $('#offene-aus').addEventListener('click', () => {
@@ -773,10 +880,10 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   async function datenSichern() {
     if (nurMitNetz()) return;
     blatt('Meine Daten sichern', '<p class="hinweis" id="sichern-text" role="status">Wird zusammengestellt …</p><div class="knopfreihe"><button class="knopf voll" id="sichern-json" disabled>Alles (JSON)</button><button class="knopf" id="sichern-csv" disabled>Rauchtage (CSV)</button></div>');
-    const text = $('#sichern-text');
-    await A.senden();
+    const text = $('#sichern-text'), ende = snoopWartet('Wird zusammengestellt …', 'graebt');
+    await Promise.all([A.senden(), H.ruhe()]);
     const [da, orte] = await Promise.all([laden(), L.alleZeilen((von, bis) => sb.from('orte').select('*', { count: 'exact' }).eq('user_id', ich()).order('erstellt').order('id').range(von, bis))]);
-    if (!text.isConnected) return;                                               // Blatt inzwischen zu
+    ende(); if (!text.isConnected) { leise(); return; }                          // Blatt inzwischen zu
     if (!da || orte.error) { text.textContent = 'Das Laden hat nicht geklappt. Schließ das Fenster und versuch es noch einmal.'; return; }
     zeichne();
     const tage = A.tage(), stand = L.iso(L.heute());
@@ -800,7 +907,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   function challengeStand() {
     const alle = (Z.challenges || []).map((c) => ({ ...c, stand: L.challenge(c, c.challenge_teilnahme.map((t) => ({ id: t.user_id, name: name(t.user_id), tage: Z.tage[t.user_id] || {} })), new Date()) }));
     // Aus einem Stand von vor dem Ende lässt sich kein Ergebnis ablesen: Einträge der anderen fehlen vielleicht
-    for (const c of alle) if (c.stand.phase === 'beendet' && L.challenge(c, [], new Date(Z.geladen)).phase !== 'beendet') { c.stand.phase = 'auswertung'; c.stand.gewinner = []; c.ohneErgebnis = true; }
+    for (const c of alle) if (c.stand.phase === 'beendet' && Z.laedt) c.kommt = true; else if (c.stand.phase === 'beendet' && L.challenge(c, [], new Date(Z.geladen)).phase !== 'beendet') { c.stand.phase = 'auswertung'; c.stand.gewinner = []; c.ohneErgebnis = true; }
     return { aktuell: alle.find((c) => c.stand.phase !== 'beendet'), letzte: alle.find((c) => c.stand.phase === 'beendet') };
   }
   function wann(iso, heute) {
@@ -817,11 +924,11 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   const chStand = (haltung, haupt, text) => `<div class="ch-stand"><div class="snoop-figur" data-h="${haltung}" aria-hidden="true">${F.snoopSvg(haltung, zubehoerVon(ich()))}</div><p>${haupt ? `<b>${esc(haupt)}</b>` : ''}<span class="leise">${esc(text)}</span></p></div>`;
 
   function zeichneChallenge() {
-    const el = $('#challenge');
+    const el = $('#challenge'); if (el.querySelector('[aria-busy="true"]')) { neuesBild = true; return; }   // ein Knopf darin wartet noch
     if (!Z.challenges) { el.innerHTML = `<h2>Challenge</h2><p class="hinweis">${Z.challengeFehlt ? 'Noch nicht eingerichtet. Dafür fehlt supabase/umbau-challenge.sql.' : 'Gerade nicht geladen.'}</p>`; return; }
     const { aktuell, letzte } = challengeStand();
     el.innerHTML = (aktuell ? chAktuell(aktuell) : '') + (letzte && (!aktuell || aktuell.stand.phase === 'geplant') ? chErgebnis(letzte, !!aktuell) : '')
-      + (aktuell ? '' : `${letzte ? '' : '<h2>Challenge</h2><p class="hinweis">Wer schafft die meisten rauchfreien Tage? Alle können mitmachen.</p>'}<div class="knopfreihe"><button class="knopf" data-ch="neu">Challenge starten</button></div>`);
+      + (aktuell || (letzte && letzte.kommt) ? '' : `${letzte ? '' : '<h2>Challenge</h2><p class="hinweis">Wer schafft die meisten rauchfreien Tage? Alle können mitmachen.</p>'}<div class="knopfreihe"><button class="knopf" data-ch="neu">Challenge starten</button></div>`);
   }
   function chAktuell(c) {
     const s = c.stand, ichR = s.reihe.find((r) => r.id === ich()), geplant = s.phase === 'geplant', auswertung = s.phase === 'auswertung';
@@ -839,13 +946,14 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
       ${knopf ? `<div class="knopfreihe">${knopf}</div>` : ''}`;
   }
   function chErgebnis(c, darunter) {
+    if (c.kommt) return `<div class="box-kopf${darunter ? ' ch-letzte' : ''}"><h2>${darunter ? 'Letzte Challenge' : 'Challenge'}</h2></div><p class="hinweis">Das Ergebnis kommt gleich.</p>`;
     const s = c.stand, von = L.ausIso(c.beginn), bis = L.ausIso(s.ende), t = (d) => `${d.getDate()}.${d.getMonth() + 1}.`;
     return `<div class="box-kopf${darunter ? ' ch-letzte' : ''}"><h2>${darunter ? 'Letzte Challenge' : 'Challenge'}</h2><span class="leise">${c.dauer === 1 ? t(von) : `${t(von)} bis ${t(bis)}`}</span></div>
       ${chStand(s.gewinner.some((r) => r.id === ich()) ? 'feiert' : 'frei', siegText(s), s.gewinner.length ? `${s.gewinner[0].frei} von ${s.dauer} ${s.dauer === 1 ? 'Tag' : 'Tagen'} rauchfrei` : 'Die Challenge ist vorbei.')}${chTabelle(s)}`;
   }
   /** Ergebnis einmal je Gerät feiern, nur wer mitgemacht hat und erst mit Einträgen, die nach der Auswertung geladen sind. */
   function feiereChallenge() {
-    if (Z.ansicht !== 'smoke' || Z.getrennt || Z.ohne || !Z.challenges || A.anzahl()) return;   // wartende Einträge könnten das Ergebnis noch ändern
+    if (Z.ansicht !== 'smoke' || Z.getrennt || Z.ohne || Z.laedt || !Z.challenges || A.anzahl()) return;   // wartende Einträge könnten das Ergebnis noch ändern
     const c = challengeStand().letzte, key = 'hasezaehler.challenge.' + ich();
     if (!c || !c.stand.reihe.some((r) => r.id === ich()) || L.challenge(c, [], new Date(Z.geladen)).phase !== 'beendet') return;
     try { if (localStorage.getItem(key) === c.id) return; localStorage.setItem(key, c.id); } catch (e) { return; }   // ohne Merken lieber keine als jedes Mal
@@ -855,7 +963,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   // Bleibt die App offen, gelten Tageswechsel und 12:00 trotzdem (Berliner Zeit)
   const chZeit = () => { const b = L.berlin(); return b.tag + (b.stunde < 12); };
   let chZuletzt = chZeit();
-  setInterval(() => { const z = chZeit(); if (document.hidden || !A) return; if (z !== chZuletzt) { chZuletzt = z; neuZeichnen(); } else if (navigator.onLine && (Z.ohne || Z.getrennt || A.wartend().length)) nachholenVomNetz(); }, 20000);
+  setInterval(() => { const z = chZeit(); if (document.hidden || !A) return; if (z !== chZuletzt) { chZuletzt = z; neuesBild = true; nachladen(); } else if (navigator.onLine && (Z.ohne || Z.getrennt || A.wartend().length)) nachholenVomNetz(); }, 20000);
 
   function challengeFormular() {
     const heute = L.berlin().tag;
@@ -871,32 +979,35 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
     $('#ch-dauer').addEventListener('change', (e) => { const an = e.currentTarget.value === 'eigene'; eigene.hidden = eigene.disabled = !an; eigene.required = an; if (an) eigene.focus(); });
     $('#ch-form').onsubmit = async (e) => {
       e.preventDefault();
-      const w = $('#ch-dauer').value, k = e.target.querySelector('[type="submit"]'), fehler = $('#ch-fehler'); fehler.textContent = ''; k.disabled = true;
-      const { error } = await sb.rpc('challenge_starten', { p_beginn: $('#ch-beginn').value, p_dauer: +(w === 'eigene' ? eigene.value : w) });
-      k.disabled = false;
+      const w = $('#ch-dauer').value, k = e.target.querySelector('[type="submit"]'), fehler = $('#ch-fehler'); fehler.textContent = '';
+      const r = await warteAuf(k, 'Wird angelegt …', async () => { const x = await sb.rpc('challenge_starten', { p_beginn: $('#ch-beginn').value, p_dauer: +(w === 'eigene' ? eigene.value : w) }); if (!x.error || x.error.code === '23P01') await laden(); return x; });
+      if (!r) return; const { error } = r;
       if (error && error.code !== '23P01') { fehler.textContent = chFehler(error); return; }
-      blattZu(); await neuZeichnen();
+      if (k.isConnected) blattZu(); zeichne();
       meldung(error ? 'Jemand war schneller: Es gibt schon eine Challenge. Hier siehst du sie.' : 'Challenge angelegt', error ? 6000 : undefined);
     };
   }
   const chFehler = (f) => (!navigator.onLine || netzFehler(f) ? 'Keine Verbindung. Versuch es gleich noch einmal.'
     : f.code === '22023' ? f.message : f.code === '23503' ? 'Diese Challenge gibt es nicht mehr.' : 'Das hat nicht geklappt: ' + f.message);
   $('#challenge').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-ch]'); if (!b || b.disabled || nurMitNetz()) return;
+    let b = e.target.closest('[data-ch]'); if (!b || nurMitNetz()) return;
     if (b.dataset.ch === 'neu') { challengeFormular(); return; }
     const c = challengeStand().aktuell; if (!c) { zeichne(); return; }
     const nurJetzt = !c.stand.mitmachen;
     if (b.dataset.ch === 'raus' && !(await frage('Challenge verlassen?', nurJetzt ? 'Du kannst danach nicht wieder einsteigen.' : 'Bis zum Ende des Starttags kannst du wieder einsteigen.', 'Verlassen'))) return;
     if (b.dataset.ch === 'weg' && !(await frage('Challenge löschen?', 'Sie verschwindet für alle, die mitmachen. Das lässt sich nicht rückgängig machen.'))) return;
-    b.disabled = true;
+    if (!b.isConnected) { const n = $(`#challenge [data-ch="${b.dataset.ch}"]`); if (n) b = n; }   // während der Rückfrage neu gezeichnet
     const T = sb.from('challenge_teilnahme');
-    const { data, error } = await (b.dataset.ch === 'mit' ? T.insert({ challenge_id: c.id, user_id: ich() })
-      : b.dataset.ch === 'raus' ? T.delete().eq('challenge_id', c.id).eq('user_id', ich()).select('user_id') : sb.from('challenges').delete().eq('id', c.id).select('id'));
-    b.disabled = false;
+    const r = await warteAuf(b, b.dataset.ch === 'mit' ? 'Wird eingetragen …' : b.dataset.ch === 'raus' ? 'Wird verlassen …' : 'Wird gelöscht …', async () => {
+      const x = await (b.dataset.ch === 'mit' ? T.insert({ challenge_id: c.id, user_id: ich() })
+        : b.dataset.ch === 'raus' ? T.delete().eq('challenge_id', c.id).eq('user_id', ich()).select('user_id') : sb.from('challenges').delete().eq('id', c.id).select('id'));
+      await laden(); return x;
+    });
+    if (!r) return; const { data, error } = r;
     // Verboten heißt beim Löschen: keine Zeile getroffen, kein Fehler
     const text = error ? (error.code === '23505' ? 'Du bist schon dabei' : error.code === '42501' ? 'Mitmachen geht nur bis zum Ende des Starttags.' : chFehler(error))
       : b.dataset.ch === 'mit' ? 'Du bist dabei' : !data.length ? 'Das geht nicht mehr, der Stand hat sich geändert.' : b.dataset.ch === 'raus' ? 'Challenge verlassen' : 'Challenge gelöscht';
-    await neuZeichnen(); meldung(text, error || (data && !data.length) ? 5000 : undefined);
+    zeichne(); klaere(); meldung(text, error || (data && !data.length) ? 5000 : undefined);
   });
 
   const renner = new Map();   // Person → Snoop in der Serie (bleibt erhalten, damit er weiterläuft statt neu zu starten)
@@ -976,38 +1087,48 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   $('#snoop-teile').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-zub]'); if (!b || nurMitNetz()) return;
     const k = b.dataset.zub;
-    window.Snoop.merkeZubehoer(k);
-    (Z.zubehoer = Z.zubehoer || {})[ich()] = k; frisch.clear(); bereiteVor();
-    zeigeSnoopWahl(); window.Snoop.hopp(snoopVorschau); window.Snoop.zubehoer(snoopLogin, k);
+    const zeige = () => { const z = zubehoerVon(ich()); window.Snoop.merkeZubehoer(z); frisch.clear(); bereiteVor(); zeigeSnoopWahl(); window.Snoop.zubehoer(snoopLogin, z); };
+    (Z.zubehoer = Z.zubehoer || {})[ich()] = k; if (Z.snoopSpalte) H.setz('snoop', k, { lege: (d, w) => { d.zubehoer[ich()] = w; }, gut: () => nachladen(),
+      schicke: (w) => sb.from('profile').upsert({ user_id: ich(), name: name(ich()), snoop: w || null, geaendert: new Date().toISOString() }, { onConflict: 'user_id' }),
+      schlecht: (w, f) => { belege(); zeige(); neuesBild = true; leise(); meldung('Snoop nicht gespeichert: ' + f.message, 5000); } });
+    zeige(); window.Snoop.hopp(snoopVorschau);
     if (!Z.snoopSpalte) { meldung('Nur auf diesem Gerät gespeichert – für alle sichtbar nach supabase/umbau-snoop.sql.', 5000); return; }
-    const { error } = await sb.from('profile').upsert({ user_id: ich(), name: name(ich()), snoop: k || null, geaendert: new Date().toISOString() }, { onConflict: 'user_id' });
-    if (error) meldung('Snoop nicht gespeichert: ' + error.message, 5000);
   });
   function zeichneEinstellungen() {
     bild('#profil-bild', 'profil', {});
     zeigeSnoopWahl();
-    if (document.activeElement !== $('#profil-name')) $('#profil-name').value = name(ich());
+    const feld = $('#profil-name'), E = entwuerfe(window, ich()); let alt = H.laeuft('name') ? null : E.lies('name');
+    if (alt === name(ich())) { E.weg('name'); alt = null; }
+    if (document.activeElement !== feld && !feld.dataset.getippt) feld.value = alt ?? name(ich());
+    $('#name-entwurf').hidden = !alt;
     $('#profil-mail').textContent = 'Angemeldet als ' + (Z.user.email || '');
     try { $('#opt-3d').checked = JSON.parse(localStorage.getItem('hasedb.karte.3d') ?? 'true'); } catch (e) { /* Standard */ }
   }
-  async function nameSpeichern(n) {
+  $('#profil-name').addEventListener('input', (e) => { e.target.dataset.getippt = '1'; });   // angefangen: Nachladen überschreibt es nicht
+  $('#name-verwerfen').addEventListener('click', () => { entwuerfe(window, ich()).weg('name'); delete $('#profil-name').dataset.getippt; zeichneEinstellungen(); });
+  function nameSpeichern(n) {
     n = String(n || '').trim();
     if (!n) { meldung('Bitte einen Namen eingeben'); return false; }
     if (nurMitNetz()) return false;
-    const { error } = await sb.from('profile').upsert({ user_id: ich(), name: n.slice(0, 40), geaendert: new Date().toISOString() }, { onConflict: 'user_id' });
-    if (error) { meldung('Name nicht gespeichert: ' + error.message, 5000); return false; }
-    Z.profile[ich()] = n.slice(0, 40); meldung('Name gespeichert'); return true;
+    n = n.slice(0, 40); delete $('#profil-name').dataset.getippt;
+    speichereDahinter('name', n, n, { was: 'Name', gut: () => meldung('Name gespeichert'), lege: (d, w) => { d.profile[ich()] = w; },
+      schicke: (w) => sb.from('profile').upsert({ user_id: ich(), name: w, geaendert: new Date().toISOString() }, { onConflict: 'user_id' }) });
+    return true;
   }
-  $('#profil-speichern').addEventListener('click', async () => { if (await nameSpeichern($('#profil-name').value)) zeichne(); });
+  $('#profil-speichern').addEventListener('click', () => nameSpeichern($('#profil-name').value));
   $('#abmelden').addEventListener('click', async (e) => {
-    const knopf = e.currentTarget; knopf.disabled = true;
-    if (A.anzahl() && navigator.onLine) await Promise.race([A.senden(), warte(8000)]);
-    const n = A.anzahl();
-    if (n && !(await frage('Trotzdem abmelden?', `${n === 1 ? '1 Eintrag ist' : n + ' Einträge sind'} noch nicht gespeichert und ${n === 1 ? 'geht' : 'gehen'} beim Abmelden verloren.`, 'Verwerfen und abmelden', true))) { knopf.disabled = false; return; }
+    const knopf = e.currentTarget, text = 'Wird abgemeldet …', hoechstens = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), warte(ms)]), offen = () => A.anzahl() + H.anzahl();
+    if (wartet(knopf)) return;
+    // Jeder Schritt hat höchstens eine Sekunde, zusammen also etwa drei
+    if (offen() && navigator.onLine) await warteAuf(knopf, text, () => hoechstens(Promise.all([A.senden(), H.ruhe()]), 1000));
+    const n = offen();
+    if (n && !(await frage('Trotzdem abmelden?', `${n === 1 ? '1 Eintrag ist' : n + ' Einträge sind'} noch nicht gespeichert und ${n === 1 ? 'geht' : 'gehen'} beim Abmelden verloren.`, 'Verwerfen und abmelden', true))) return;
     geht = true; A.vergessen();
-    await Erinnerung.abmelden().catch(() => {});                 // zuerst, solange die Zeile noch gelöscht werden darf
-    await abmeldenHier();
-    vergissStaende(window); location.reload();
+    await warteAuf(knopf, text, async () => {
+      await hoechstens(Erinnerung.abmelden(900), 1000);           // zuerst, solange die Zeile noch gelöscht werden darf
+      await abmeldenHier(1000);
+      vergissStaende(window); location.reload(); await warte(5000);                 // der Knopf wartet, bis die Seite neu da ist
+    });
   });
 
   // ------------------------------------------------------------------ Mitteilungen (Push auf diesem Gerät): Erinnerung und Challenges
@@ -1025,7 +1146,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   zeigeErinnerung(Erinnerung.stand);
   for (const [id, art] of [['#er-an', 'an'], ['#er-challenges', 'challenges']]) $(id).addEventListener('change', (e) => { const wert = e.target.checked; $('#er-an').disabled = $('#er-challenges').disabled = true; Erinnerung.schalten(ich(), art, wert); });
   for (const art of ['woche', 'ende']) $('#er-' + art).addEventListener('change', async (e) => { const f = await Erinnerung.zeitSetzen(art, e.target.value); meldung(f || 'Uhrzeit gespeichert', f ? 5000 : undefined); });
-  $('#er-probe').addEventListener('click', async (e) => { const k = e.currentTarget; k.disabled = true; meldung(await Erinnerung.probe(ich()), 5000); zeigeErinnerung(Erinnerung.stand); });
+  $('#er-probe').addEventListener('click', async (e) => { const t = await warteAuf(e.currentTarget, 'Wird geschickt …', () => Erinnerung.probe(ich())); if (t) meldung(t, 5000); zeigeErinnerung(Erinnerung.stand); });
 
   $('#opt-3d').addEventListener('change', (e) => { if (!window.Karte.gestartet()) try { localStorage.setItem('hasedb.karte.3d', JSON.stringify(e.target.checked)); } catch (err) { /* egal */ } });
   $('#knopf-daten').addEventListener('click', () => { if (!window.Karte.gestartet()) meldung('Öffne zuerst einmal die Karte'); });
@@ -1035,7 +1156,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
       <p class="hinweis">Erscheint bei Reviews, im Vergleich und bei deinen Orten.</p>
       <label class="beschr">Name</label><input class="eingabe" name="n" maxlength="40" value="${esc(name(ich()))}" autocomplete="off">
       <div class="knopfreihe"><button class="knopf voll" type="submit">Speichern</button></div></form>`);
-    $('#name-form').onsubmit = async (e) => { e.preventDefault(); if (await nameSpeichern(e.target.n.value)) { blattZu(); zeichne(); } };
+    $('#name-form').onsubmit = (e) => { e.preventDefault(); if (nameSpeichern(e.target.n.value)) blattZu(); };
   }
 
   // ------------------------------------------------------------------ Anmeldung & Start
@@ -1047,19 +1168,22 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   $('#login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('#login-fehler').textContent = '';
+    await warteAuf(e.target.querySelector('[type="submit"]'), 'Wird angemeldet …', anmelden);
+  });
+  async function anmelden() {
     const { data, error } = await sb.auth.signInWithPassword({ email: $('#login-mail').value.trim(), password: $('#login-pw').value });
     if (error) { $('#login-fehler').textContent = !navigator.onLine || netzFehler(error) ? 'Zum Anmelden brauchst du Netz.' : 'Anmeldung fehlgeschlagen: ' + error.message; window.Snoop.haltung(snoopLogin, 'geraucht'); setTimeout(() => window.Snoop.haltung(snoopLogin, 'offen'), 1600); return; }
     window.Snoop.haltung(snoopLogin, 'frei'); window.Snoop.hopp(snoopLogin);
-    starten(data.user);
-  });
+    await starten(data.user);
+  }
   /** Laden fehlgeschlagen (meist offline) und kein gemerkter Stand: Snoop schläft im Bau, ein Knopf versucht es erneut. */
   function keineVerbindung() { const n = A.anzahl(); Z.getrennt = true; $('#getrennt-t').textContent = n ? wartetText(n) : navigator.onLine ? 'Laden fehlgeschlagen' : 'Keine Verbindung'; zeigeAnsicht('start'); }
-  async function erneut(b) { b.disabled = true; const ok = await laden(); b.disabled = false; if (ok) { zeichne(); klaere(); if (Z.ansicht === 'start') window.Snoop.hopp($('#welt')); } else meldung('Immer noch keine Verbindung.'); }
+  async function erneut(b) { const ok = await warteAuf(b, 'Wird geladen …', laden, 'graebt'); if (ok === undefined) return; if (ok) { zeichne(); klaere(); if (Z.ansicht === 'start') window.Snoop.hopp($('#welt')); } else { zeichneHinweis(); meldung('Immer noch keine Verbindung.'); } }
   function ruheBlock() { const d = document.createElement('div'); d.className = 'ruhe'; d.append(window.Snoop.erzeuge({ haltung: 'schlaf' })); d.insertAdjacentHTML('beforeend', '<p>Keine Verbindung</p><button class="knopf voll">Erneut versuchen</button>'); d.querySelector('button').onclick = (e) => erneut(e.currentTarget); return d; }
   $('#erneut').addEventListener('click', (e) => erneut(e.currentTarget));
   /** Wieder Netz, zurück in der App oder von Zeit zu Zeit: erst schicken, was wartet, und neu laden. */
-  function nachholenVomNetz() { A.senden(); return neuZeichnen(); }
-  window.addEventListener('offline', () => { if (A && !Z.getrennt) zeichne(); });
+  function nachholenVomNetz() { A.senden(); return nachladen(); }
+  window.addEventListener('offline', () => { if (A && !Z.getrennt) { neuesBild = true; leise(); } });
   window.addEventListener('online', () => { if (A) nachholenVomNetz(); });
   window.addEventListener('storage', (e) => { if (A) A.andererTab(e.key); });
   // Mitteilung zur Challenge angetippt: sw.js schickt der offenen App eine Nachricht oder öffnet sie mit „#smoke“
@@ -1074,30 +1198,33 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
     const fremd = fremdeEintraege(window, user.id);
     if (fremd) {
       window.Snoop.ladeEnde(); await customElements.whenDefined('wa-dialog');
-      if (!(await frage('Anderes Konto', `Auf diesem Gerät ${fremd === 1 ? 'wartet noch 1 Eintrag' : `warten noch ${fremd} Einträge`} eines anderen Kontos. Wenn du weitermachst, ${fremd === 1 ? 'geht er' : 'gehen sie'} verloren.`, 'Verwerfen und weiter', true))) { geht = true; await abmeldenHier(); location.reload(); return; }
+      if (!(await frage('Anderes Konto', `Auf diesem Gerät ${fremd === 1 ? 'wartet noch 1 Eintrag' : `warten noch ${fremd} Einträge`} eines anderen Kontos. Wenn du weitermachst, ${fremd === 1 ? 'geht er' : 'gehen sie'} verloren.`, 'Verwerfen und weiter', true))) { geht = true; await abmeldenHier(3000); location.reload(); return; }
       verwirfFremde(window, user.id);
     }
     vergissStaende(window, user.id); vergissEntwuerfe(window, user.id); neueAblage();
-    $('#login').hidden = true; $('#app').hidden = false;
-    const gemerkt = A.gemerkt(), l = laden();
-    let ok = await (gemerkt ? Promise.race([l, warte(2500)]) : l);            // undefined = dauert, dann erst einmal der gemerkte Stand
-    if (!ok && gemerkt) {
-      Z.ohne = true; uebernimm(gemerkt.daten, gemerkt.zeit);
-      if (ok === undefined) l.then((da) => { if (da) { zeichne(); klaere(); } });
-    }
-    if (ok || gemerkt) zeigeAnsicht('start'); else keineVerbindung();
-    bereit = true; zumZiel(); klaere();
-    window.Snoop.ladeEnde();
+    // Der gemerkte Stand steht sofort da, der frische kommt leise nach. Ohne gemerkten bleibt der Ladebildschirm oder die Anmeldung stehen, bis etwas zu zeigen ist
+    const auf = () => { $('#login').hidden = true; $('#app').hidden = false; }, gemerkt = A.gemerkt();
+    if (gemerkt) { Z.laedt = navigator.onLine; Z.ohne = !Z.laedt; uebernimm(gemerkt.daten, gemerkt.zeit); auf(); zeigeAnsicht('start'); }
+    const l = laden();
+    if (!gemerkt) { const da = await l; auf(); if (da) zeigeAnsicht('start'); else keineVerbindung(); }
+    bereit = true; zumZiel(); window.Snoop.ladeEnde();
     A.senden(); Erinnerung.pruefe(user.id);
-    if (ok && !Z.profile[ich()]) fragNachName();
+    l.then((da) => { if (da && !Z.profile[ich()] && !H.laeuft('name')) namenFragen = true; leise(); if (da) karteVoraus(); });
+  }
+  /** Karte in Ruhe vorausladen: zwei Sekunden nach dem letzten Tipp, einmal je Start. Den Standort fragt das nie ab. */
+  function karteVoraus() {
+    const darf = () => !geht && !karteDa && navigator.onLine && L.darfVoraus(navigator.connection, ladeMs);
+    if (!darf()) return;
+    const ruhe = () => { if (document.hidden || finger || Date.now() - beruehrt < 2000 || $('[aria-busy="true"]') || H.anzahl()) { setTimeout(ruhe, 1000); return; } if (darf()) (window.requestIdleCallback || setTimeout)(() => window.Karte.voraus({ sb, user: Z.user, darf })); };
+    setTimeout(ruhe, 2000);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && A) { nachholenVomNetz(); Erinnerung.pruefe(ich()); } });
 
   let geht = false;   // Abmelden läuft, die Seite lädt gleich neu
   const SITZUNG = /^sb-.+-auth-token$/;
   /** Ohne Netz lässt supabase-js die Anmeldung stehen: dann hier vergessen, abgemeldet heißt abgemeldet */
-  async function abmeldenHier() {
-    const { error } = await sb.auth.signOut().catch((x) => ({ error: x }));
+  async function abmeldenHier(ms) {
+    const { error } = await Promise.race([sb.auth.signOut().catch((x) => ({ error: x })), warte(ms).then(() => ({ error: true }))]);
     if (error) try { for (const k of Object.keys(localStorage)) if (/^sb-.+-auth-token/.test(k)) localStorage.removeItem(k); } catch (x) { /* egal */ }
   }
   /** Anmeldung aus dem Gerät, auch wenn sie abgelaufen ist und sich ohne Netz nicht erneuern lässt. Zeigt nur den gemerkten Stand. */
@@ -1106,7 +1233,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=30';
   sb.auth.onAuthStateChange((art, s) => { if (geht || !Z.user) return; if (art === 'SIGNED_OUT' || (s && s.user && s.user.id !== ich())) { geht = true; location.reload(); } });
   (async () => {
     const alt = alteAnmeldung(), abgelaufen = alt && alt.expires_at <= Date.now() / 1000 + 10;
-    if (abgelaufen && !navigator.onLine) { starten(alt.user); return; }
+    // Mit gemerktem Stand sofort los. Lehnt der Server die Anmeldung ab, meldet supabase-js SIGNED_OUT und die Seite beginnt neu
+    if (alt && (hatStand(window, alt.user.id) || (abgelaufen && !navigator.onLine))) { starten(alt.user); return; }
     const { data, error } = (await Promise.race([sb.auth.getSession(), ...(alt ? [warte(4000)] : [])])) || { data: {}, error: true };
     if (data.session) { starten(data.session.user); return; }
     const noch = error && alteAnmeldung(); if (noch) { starten(noch.user); return; }
