@@ -654,7 +654,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
     ed.querySelector('.zaehler').setAttribute('aria-label', ARTEN[art].name); q('plus').setAttribute('aria-label', ARTEN[art].mehr); q('minus').disabled = !(n > 0); q('weg').hidden = n === undefined; q('zurueck').hidden = !imBlatt.rueck;
     for (const b of ed.querySelectorAll('[data-blatt-art]')) { const an = b.dataset.blattArt === art; b.setAttribute('aria-pressed', String(an)); setz(b, F.zeichenSvg(b.dataset.blattArt, an)); }
     const [satz, klein] = ed.querySelector('.tag-stand').children;
-    satz.textContent = mitArt(art, [n === undefined ? 'noch offen' : n === 0 ? freiWort(art) : g ? `${n} von ${g}` : n + '×', g && n !== 0 && zielText(tage, meineZiele(art), k)].filter(Boolean).join(', '));
+    satz.textContent = n === 0 ? gross(freiWort(art)) : mitArt(art, [n === undefined ? 'noch offen' : g ? `${n} von ${g}` : n + '×', g && zielText(tage, meineZiele(art), k)].filter(Boolean).join(', '));
     klein.textContent = A.je(art).konflikte().some((x) => x.tag === k) ? 'zu klären' : wartet(k, [art]) ? 'wartet auf Netz' : '';
     q('frei').textContent = n === 0 ? 'Bleibt frei' : k === L.iso(L.heute()) ? `Heute ${freiWort(art)}` : gross(freiWort(art));
   }
@@ -995,7 +995,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
     const kal = $('#kalender'), fokus = kal.contains(document.activeElement) ? document.activeElement.dataset.tag : '';
     if (setz(kal, k) && fokus) kal.querySelector(`[data-tag="${fokus}"]`)?.focus({ preventScroll: true });
     szene.style.minHeight = sz + 'px'; const h = Math.max(sz, szene.offsetHeight) + 40;
-    setz($('#kalender-himmel'), W.himmel(B, h, lichter(), { unten: h - 250, mond: [B * 0.84, 64, 34], frei: 20 }));
+    setz($('#kalender-himmel'), W.himmel(B, h, lichter().slice(0, 60), { unten: h - 250, mond: [B * 0.84, 64, 34], frei: 20 }));
     const a0 = fensterAm(hIso, arten)[0].art; setz($('#kal-legende'), LEGENDE.filter(([z]) => z === 'frei' || z === 'offen' || (z === 'zu' ? zu : ziele)).map(([z, t], i) => `<span><svg width="20" height="26" viewBox="0 0 20 26" aria-hidden="true">${W.fenster(a0, z, 20, 26, { k: i })}</svg>${z === 'frei' && nurGras() ? 'rauchfrei' : z === 'zu' && !ziele ? 'gezählt' : t}</span>`).join(''));
     $('#kal-rueckblick').hidden = !arten.includes('gras') || L.rueckblick(tageVon(ich(), 'gras'), j, mo, heute).leer;
     zeichneBilanz(arten, heute);
@@ -1257,11 +1257,11 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
     for (const b of $$('#vgl-n [data-n]')) b.setAttribute('aria-pressed', String(+b.dataset.n === n));
     const von = L.plusIso(L.iso(L.heute()), 1 - n), h = L.iso(L.heute()), stand = ps.map((p) => { const t = Object.entries(tageVon(p, art)).filter(([k]) => k >= von && k <= h); return { p, frei: t.filter(([, x]) => x === 0).length, da: t.length }; });
     const szene = $('#vergleich-szene'), rest = [...szene.children].filter((x) => x.id !== 'tuerme').reduce((a, x) => a + x.offsetHeight, 0) + parseFloat(getComputedStyle(szene).paddingTop);
-    const b = Math.round(Math.max(66, Math.min(breit() ? 130 : 78, (B - 24 - ps.length * 18) / ps.length))), sp = n > 30 ? Math.floor((b - 12) / 11) : breit() ? 5 : 3, kh = b * 0.92 * 1.16, max = Math.max(120, sz - rest - kh - 82), stufe = Math.min(36, (max - 50) / Math.ceil(n / sp));
+    const b = Math.round(Math.max(56, Math.min(breit() ? 130 : 78, (B - 24 - ps.length * 18) / ps.length))), sp = n > 30 ? Math.floor((b - 12) / 11) : breit() ? 5 : 3, kh = b * 0.92 * 1.16, max = Math.max(120, sz - rest - kh - 82), stufe = Math.min(36, (max - 50) / Math.ceil(n / sp));
     const el = $('#tuerme'); el.setAttribute('aria-label', `${ARTEN[art].name}: freie Tage in ${n} Tagen`);
     setz(el, stand.map(({ p, frei, da }, i) => `<li data-person="${esc(p)}" style="width:${b + 12}px"><div class="kater-figur" style="width:${Math.round(b * 0.92)}px">${katerSvg(L.vergleichHaltung(frei, n, da), { zeug: zubehoerVon(p), fell: fellVon(p) })}</div>${W.turm(art, frei, i, { b, sp, stufe })}<div class="schrift"><b>${frei}</b><span>${esc(p === ich() ? 'Du' : name(p))}</span></div></li>`).join(''));
     szene.style.minHeight = sz + 'px'; const hh = Math.max(sz, szene.offsetHeight) + 40;
-    setz($('#vergleich-himmel'), W.himmel(B, hh, lichter(), { unten: 200, mond: [B * 0.5, 96, 46], frei: 40 }));
+    setz($('#vergleich-himmel'), W.himmel(B, hh, lichter().slice(0, 60), { unten: 200, mond: [B * 0.5, 96, 46], frei: 40 }));
     zeichneChallenge(); zeichneRangliste();
   }
   $('#vgl-n').addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (!b) return; Gefuehl.tipp(8); Z.vglTage = +b.dataset.n; zeichneVergleich(); });
