@@ -49,7 +49,7 @@ export function ausStand(a, basis) {
     if (x.vor) s.vor[p] = x.vor;
     if (x.praegt) s.praegt[p] = x.praegt;
   }
-  return { stand: s, basis: { personen, sorten } };
+  return { stand: structuredClone(s), basis: { personen, sorten } };   // Kopie: Die App ändert ihren Stand, die Basis muss bleiben, wie der Server sie geschickt hat
 }
 /** Darf dieser Ort noch zu sehen sein? Für die Orte, die das Gerät sich gemerkt hat */
 export const ortSichtbar = (o, uid, orteVon) => !orteVon || !o.user_id || o.user_id === uid || orteVon.gruppe.includes(o.user_id) || (!!o.geteilt && orteVon.leute.includes(o.user_id));

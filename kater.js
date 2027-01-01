@@ -1,7 +1,7 @@
 /* Purrpose – Boris, die Leitfigur. Überall dieselbe Zeichnung aus welt/figur.js. Haltung und Aussehen rechnen haltung und aussehen in logik.js aus.
  * Bewegung: Ein einziger Takt für alle Kater der Seite spielt immer nur eine Regung, dazwischen ist Pause. Er läuft nur, wenn ein Kater wirklich zu sehen ist.
  * Im Hintergrund, außerhalb des Bildes und bei „Weniger Bewegung“ läuft nichts, auch kein Zeitgeber. Bewegt werden nur transform und opacity. */
-import { katerSvg, kater, einmal, ZUBEHOER, DAZU, beschreibe, woher } from './welt/figur.js?v=37';
+import { katerSvg, kater, einmal, ZUBEHOER, DAZU, beschreibe, woher } from './welt/figur.js?v=38';
 const wenig = matchMedia('(prefers-reduced-motion: reduce)'), ruhig = () => wenig.matches, NS = 'http://www.w3.org/2000/svg';
 const NAMEN = { zylinder: 'Zylinder', muetze: 'Mütze', krone: 'Krone', brille: 'Brille', schal: 'Schal', fliege: 'Fliege' };
 const EIGEN_KEY = 'hasezaehler.snoop';   // heißt seit v22 so, nie umbenennen: Sonst wäre das Zubehör auf dem Gerät weg

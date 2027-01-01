@@ -1,7 +1,7 @@
 // Purrpose – Häuser, Fenster, Himmel, Türme und Dachboden (Entwurf A, entwurf/a-daecher.js). Nur Zeichnung: Jede Funktion bekommt fertige Zustände und gibt SVG zurück.
 // Kennungen heißen §…, erst einmal() aus figur.js macht sie eindeutig.
-import { n, wurf, licht, dunkel, zeichen, glas, WAND, DACH } from './formen.js?v=37';
-import { katerKopf } from './figur.js?v=37';
+import { n, wurf, licht, dunkel, zeichen, glas, WAND, DACH } from './formen.js?v=38';
+import { katerKopf } from './figur.js?v=38';
 
 /** Dach über einer Wand von x bis x + b, Unterkante y */
 export function dach(art, x, b, y, f, h = 56, strich = 8) {

@@ -102,7 +102,7 @@ window.Karte = (function () {
       const { data, error } = await orteHolen(sb); if (!error && !map && darf()) lokal.set('orte-' + user.id, data);
     } catch (e) { /* dann lädt sie beim Öffnen */ }
   }
-  let startet = null;
+  let startet = null, raus = null;   // raus = nimmt Orte aus der offenen Karte
   /** Liefert true, sobald die Karte zu sehen ist, false, wenn sie sich nicht laden ließ. */
   function start(ctx) {
     vorschau();
@@ -113,7 +113,7 @@ window.Karte = (function () {
   X = ctx;
   // ------------------------------------------------------------------ Zustand
   const S = {
-    orte: lokal.get('orte-' + X.user.id, []),
+    orte: lokal.get('orte-' + X.user.id, []).filter(X.sichtbar),
     filter: filterStand(),
     gewaehlt: null, marker: new Map(),
     modus: 'fuss', daten: null, graphen: {}, boxen: {}, grenze: null, klickZiel: null, punkte: { start: null, ziel: null },
@@ -713,6 +713,8 @@ window.Karte = (function () {
     if (S.gewaehlt) schliesseOrt();
   });
 
+  raus = (sichtbar) => { const neu = S.orte.filter(sichtbar); if (neu.length === S.orte.length) return; S.orte = neu; if (S.gewaehlt && !neu.some((o) => o.id === S.gewaehlt)) schliesseOrt(); sichern(); };
+
   // ------------------------------------------------------------------ Start
   zeichneFilter(); zeichneMarker();
   orteLaden();
@@ -730,6 +732,11 @@ window.Karte = (function () {
     start, voraus,
     gestartet: () => !!map,
     vorschau,
+    /** Gemerkte Orte, die niemand mehr sehen darf, vom Gerät nehmen, auch aus der offenen Karte */
+    nurSichtbare(uid, sichtbar) {
+      const alt = lokal.get('orte-' + uid, []), neu = alt.filter(sichtbar); if (neu.length < alt.length) lokal.set('orte-' + uid, neu);
+      if (raus) raus(sichtbar);
+    },
     zeigen() { if (map) setTimeout(passen, 30); },
     neuLaden() { if (window.__karte) window.__karte.datenLaden(true).catch(() => {}); },
   };

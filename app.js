@@ -3,19 +3,20 @@
  * Zählen je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Gezählt werden Gras (rauchtage), Zigaretten, Bier … (zaehltage), siehe arten.js.
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, zaehltage, gewohnheiten, ziele, profile, orte, challenges, challenge_teilnahme). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=37';
-import * as W from './welt/haeuser.js?v=37';
-import { katerSvg, einmal, FREMD } from './welt/figur.js?v=37';
-import { Seiten } from './seiten.js?v=37';
-import { rege } from './symbole.js?v=37';
-import { griff } from './griff.js?v=37';
-import { gefuehl } from './gefuehl.js?v=37';
-import { erinnerung, SATZ } from './erinnerung.js?v=37';
-import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=37';
-import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=37';
-import { hintergrund } from './speichern.js?v=37';
-import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=37';
-import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
+import * as F from './welt/formen.js?v=38';
+import * as W from './welt/haeuser.js?v=38';
+import { katerSvg, einmal, FREMD } from './welt/figur.js?v=38';
+import { Seiten } from './seiten.js?v=38';
+import { rege } from './symbole.js?v=38';
+import { griff } from './griff.js?v=38';
+import { gefuehl } from './gefuehl.js?v=38';
+import { erinnerung, SATZ } from './erinnerung.js?v=38';
+import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=38';
+import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=38';
+import { ausTabellen, ausStand, kennt, ortSichtbar } from './laden.js?v=38';
+import { hintergrund } from './speichern.js?v=38';
+import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=38';
+import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=38';
 
 (function () {
   const C = window.HASE_CONFIG, L = window.Logik;
@@ -39,7 +40,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
     laedt: false, dauert: false, roh: null,   // laedt = der gemerkte steht da, der frische ist unterwegs. dauert = ein Laden braucht über 3 s. roh = Serverstand ohne Ungespeichertes
     filter: { name: '', thcMin: null, thcMax: null, terpene: [], bestrahlt: null, mitReview: null },
     art: 'gras', nacht: '', alle: true, mehr: null, mehrFehlt: false, gewohnheiten: {}, ziele: {},   // art = gewählt in Kalender und Vergleich, alle = der Kalender zeigt alle Arten. nacht = gestern, solange nachts dafür gezählt wird. mehr = Tage je weiterer Art und Person, null = gibt es nicht
-    monat: null, vglTage: 30, vglSort: 'serie', vglMit: null,
+    monat: null, vglTage: 30, vglSort: 'serie', vglMit: null, vor: {}, praegt: {},   // vor, praegt = was vor den geladenen 90 Tagen der anderen lag (laden.js)
   };
 
   let meldungT = 0;
@@ -185,6 +186,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
 
   // ------------------------------------------------------------------ Laden
   let A = null, H = null, ladeNr = 0;   // A = Ablage je Art: gemerkter Stand und wartende Einträge des angemeldeten Kontos (ablage.js). H = was gerade dahinter gespeichert wird (speichern.js)
+  const ortIstDa = (o) => ortSichtbar(o, ich(), Z.orteVon);
   const ohneNetz = () => !navigator.onLine || Z.ohne;
   /** Sorten, Reviews, Karte, Challenge und Profil sind ohne Netz nur lesbar. */
   function nurMitNetz() { if (!ohneNetz()) return false; meldung('Geht nur mit Netz'); if (navigator.onLine) neuZeichnen(); return true; }
@@ -206,10 +208,24 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
   }
   let ladeMs = Infinity;
   /** Alles, was die Anzeige bestimmt. Kommt dasselbe noch einmal, wird nichts neu gezeichnet. */
-  const bildVon = () => JSON.stringify([Z.hases, Z.profile, Z.gruppe, Z.zubehoer, Z.challenges, Z.challengeFehlt, Z.alleArten, Z.snoopSpalte, Z.tage, Z.mehr, Z.mehrFehlt, Z.gewohnheiten, Z.ziele, Z.ohne, Z.dauert, Z.getrennt]);
+  const bildVon = () => JSON.stringify([Z.hases, Z.profile, Z.gruppe, Z.zubehoer, Z.challenges, Z.challengeFehlt, Z.alleArten, Z.snoopSpalte, Z.bande, Z.vor, Z.praegt, Z.tage, Z.mehr, Z.mehrFehlt, Z.gewohnheiten, Z.ziele, Z.ohne, Z.dauert, Z.getrennt]);
   async function holeStand() {
     // Ohne gültige Anmeldung käme eine leere Liste statt eines Fehlers. Die darf den gemerkten Stand nicht ersetzen.
     if (!navigator.onLine || (await Promise.race([A.sitzung(), warte(15000)])) !== ich()) return null;
+    // Ein Ruf für alles (supabase/umbau-banden.sql). Kennt die Datenbank ihn noch nicht, kommen die Tabellen einzeln, gefragt wird nach fünf Minuten wieder
+    for (let da = stapel.uid === ich() ? stapel.basis : null, mal = 0; Date.now() >= stapel.ohneBis && mal < 2; da = null, mal++) {
+      const { data, error } = await sb.rpc('stand_laden', { p_kennt: kennt(da), p_heute: L.iso(L.heute()), p_arten: ALLE });
+      if (error && error.code === 'PGRST202') { stapel.ohneBis = Date.now() + 300000; break; }
+      if (error) { if (navigator.onLine && !netzFehler(error)) meldung('Laden fehlgeschlagen: ' + error.message, 8000); return null; }
+      if ((await A.sitzung()) !== ich()) return null;
+      const e = ausStand(data, da); if (!e) continue;                          // passt nicht zu dem, was hier liegt: noch einmal ganz
+      stapel.uid = ich(); stapel.basis = e.basis; return e.stand;
+    }
+    return Date.now() < stapel.ohneBis ? ausEinzelnen() : null;
+  }
+  const stapel = { uid: '', basis: null, ohneBis: 0 };   // basis = was der Server beim nächsten Mal weglassen darf. Liegt nur im Arbeitsspeicher, der erste Ruf nach dem Start holt alles
+  /** Der Weg bis v37, solange umbau-banden.sql nicht gelaufen ist */
+  async function ausEinzelnen() {
     const [h, r, t, p, zb, ch, chArt, ...mehr] = await Promise.all([
       L.alleZeilen((von, bis) => sb.from('hases').select('id,name,thc,terpene,bestrahlt', { count: 'exact' }).order('id').range(von, bis)),
       L.alleZeilen((von, bis) => sb.from('reviews').select('hase_id,user_id,text,geaendert', { count: 'exact' }).order('hase_id').order('user_id').range(von, bis)),
@@ -233,30 +249,20 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
       return null;
     }
     if ((await A.sitzung()) !== ich()) return null;
-    const rev = new Map(), tage = {}, je = (zeilen, wert) => Object.fromEntries(zeilen.map((x) => [x.user_id, wert(x)]));
-    for (const x of r.data) { if (!rev.has(x.hase_id)) rev.set(x.hase_id, []); rev.get(x.hase_id).push(x); }
-    for (const x of t.data) { (tage[x.user_id] = tage[x.user_id] || {})[x.datum] = x.anzahl; }
-    const [zt, gw, zl] = mehr.map((x) => x.data), m = mehrFehlt ? null : { tage: {}, gewohnheiten: {}, ziele: {} };
-    if (m) {
-      for (const x of zt) ((m.tage[x.art] ||= {})[x.user_id] ||= {})[x.datum] = x.anzahl;
-      for (const x of gw) (m.gewohnheiten[x.user_id] ||= {})[x.art] = { verfolgt: x.verfolgt, preis: x.preis };
-      for (const x of zl) ((m.ziele[x.user_id] ||= {})[x.art] ||= []).push({ ab: x.ab, ziel: x.ziel, grenze: x.grenze });
-    }
-    return {
-      mehr: m, mehrFehlt,
-      hases: h.data.map((x) => ({ ...x, reviews: (rev.get(x.id) || []).filter((y) => y.text && y.text.trim()) })), tage,
-      profile: je(p.data, (x) => x.name), gruppe: je(p.data, (x) => x.gruppe), snoopSpalte: !zb.error, zubehoer: zb.error ? {} : je(zb.data, (x) => x.snoop || ''),
+    const [zaehltage, gewohnheiten, ziele] = mehr.map((x) => x.data);
+    return ausTabellen({ hases: h.data, reviews: r.data, rauchtage: t.data, profile: p.data, zubehoer: zb.error ? null : zb.data, mehr: mehrFehlt ? null : { zaehltage, gewohnheiten, ziele },
       challenges: ch.error ? null : ch.data, challengeFehlt: !!ch.error && /^(42P01|42501|PGRST200|PGRST205)$/.test(ch.error.code || ''),
-      alleArten: !mehrFehlt && (chArt.error && !/^(42703|42P01|42501|PGRST205)$/.test(chArt.error.code || '') ? !!Z.alleArten : !chArt.error),   // umbau-alle-arten.sql ist gelaufen. Bei einem anderen Fehler gilt, was zuletzt galt
-    };
+      alleArten: !mehrFehlt && (chArt.error && !/^(42703|42P01|42501|PGRST205)$/.test(chArt.error.code || '') ? !!Z.alleArten : !chArt.error) });   // umbau-alle-arten.sql ist gelaufen. Bei einem anderen Fehler gilt, was zuletzt galt
   }
   /** Stand vom Server oder aus dem Gerät anzeigen. Wartende Einträge liegen darüber, sonst spränge die Zahl zurück. */
   function uebernimm(d, zeit) {
-    for (const k of ['gruppe', 'snoopSpalte', 'challenges', 'challengeFehlt', 'alleArten']) Z[k] = d[k];
+    for (const k of ['gruppe', 'snoopSpalte', 'challenges', 'challengeFehlt', 'alleArten', 'bande', 'orteVon']) Z[k] = d[k];
+    Z.vor = d.vor || {}; Z.praegt = d.praegt || {};                            // ein gemerkter Stand von v37 kennt beides nicht
     Z.roh = d; belege(); Z.mehrFehlt = !!d.mehrFehlt;
     Z.tage = { ...d.tage, [ich()]: A.je('gras').tage() };
     Z.mehr = d.mehr ? { ...d.mehr.tage, ...Object.fromEntries(Object.entries(A.mehrTage()).map(([art, t]) => [art, { ...d.mehr.tage[art], [ich()]: t }])) } : null; Z.geladen = zeit; Z.getrennt = false;
     if (Z.snoopSpalte && Z.zubehoer[ich()] !== undefined) window.Kater.merkeZubehoer(Z.zubehoer[ich()]);
+    if (Z.orteVon) window.Karte.nurSichtbare(ich(), ortIstDa);                 // nach einem Austritt verschwinden auch die gemerkten Orte der anderen
   }
   /** Was noch gespeichert wird, liegt über dem Stand vom Server. */
   function belege() { Object.assign(Z, H.auf({ hases: Z.roh.hases, profile: { ...Z.roh.profile }, zubehoer: { ...Z.roh.zubehoer },
@@ -408,7 +414,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
     if (!karteDa) {
       if (karteEnde) karteEnde();
       const ende = karteEnde = katerWartet('Karte wird geladen …');
-      window.Karte.start({ sb, user: Z.user, name, gruppeVon, meldung, frage, nurMitNetz, ohneNetz, warteAuf }).then((da) => { karteDa = da; ende(); });
+      window.Karte.start({ sb, user: Z.user, name, gruppeVon, meldung, frage, nurMitNetz, ohneNetz, warteAuf, sichtbar: ortIstDa }).then((da) => { karteDa = da; ende(); });
     }
     window.Karte.zeigen();
   }
@@ -519,7 +525,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
   }
   /** Aussehen des Katers einer Person nach ihren letzten 30 Tagen (Regel: aussehen in logik.js). Gezählt wird nur, was sie verfolgt */
   const artenVon = (p) => (p === ich() ? meineArten() : Z.mehr ? verfolgte(Z.gewohnheiten[p]) : ['gras']);
-  const aussehenVon = (p) => (Z.getrennt ? {} : L.aussehen(artenVon(p).map((art) => ({ art, tage: tageVon(p, art), ziele: (Z.ziele[p] || {})[art] || [] })), L.heute()));
+  const aussehenVon = (p) => (Z.getrennt ? {} : L.aussehen(artenVon(p).map((art) => ({ art, tage: tageVon(p, art), ziele: (Z.ziele[p] || {})[art] || [] })), L.heute(), Z.praegt[p]));
   /** Einen der eigenen Kater auf den neuesten Stand bringen */
   const meinKater = (el) => window.Kater.zeige(el, { haltung: katerHaltung(), zeug: zubehoerVon(ich()), aussehen: aussehenVon(ich()) });
   const zustand = (art, k) => W.zustand(tageVon(ich(), art)[k], L.grenzeAm(meineZiele(art), k));
@@ -1180,7 +1186,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
   const tageWort = (n) => `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
   /** Mit Stand versehen: aktuell = geplant, laufend oder in Auswertung, letzte = jüngstes Ergebnis. */
   function challengeStand() {
-    const alle = (Z.challenges || []).map((x) => ({ ...x, art: ARTEN[x.art] ? x.art : 'gras' })).map((c) => ({ ...c, stand: L.challenge(c, c.challenge_teilnahme.map((t) => ({ id: t.user_id, name: name(t.user_id), tage: tageVon(t.user_id, c.art) })), new Date()) }));
+    const alle = (Z.challenges || []).map((x) => ({ ...x, art: ARTEN[x.art] ? x.art : 'gras' })).map((c) => ({ ...c, stand: L.challenge(c, c.challenge_teilnahme.map((t) => ({ id: t.user_id, name: name(t.user_id), tage: { ...(c.tage || {})[t.user_id], ...tageVon(t.user_id, c.art) } })), new Date()) }));
     // Aus einem Stand von vor dem Ende lässt sich kein Ergebnis ablesen: Einträge der anderen fehlen vielleicht
     for (const c of alle) if (c.stand.phase === 'beendet' && Z.laedt) c.kommt = true; else if (c.stand.phase === 'beendet' && L.challenge(c, [], new Date(Z.geladen)).phase !== 'beendet') { c.stand.phase = 'auswertung'; c.stand.gewinner = []; c.ohneErgebnis = true; }
     return { aktuell: alle.find((c) => c.stand.phase !== 'beendet'), letzte: alle.find((c) => c.stand.phase === 'beendet') };
@@ -1345,7 +1351,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
     if (ps.length < 2) { el.hidden = true; return; }
     el.hidden = false;
     const n = Z.vglTage;
-    const v = L.vergleich(ps.map((p) => ({ id: p, name: name(p), tage: tageVon(p, art) })), n, L.heute());
+    const v = L.vergleich(ps.map((p) => ({ id: p, name: name(p), tage: tageVon(p, art), vor: (Z.vor[p] || {})[art] })), n, L.heute());
     // Rangliste: Personen als Zeilen – funktioniert für beliebig viele Personen und jede Displaybreite
     const SP = [
       { k: 'serie', t: 'Serie', w: v.serien, hoch: true, f: (x) => x },
@@ -1407,7 +1413,11 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
     setz($('#gw-ziele'), !Z.mehr ? '' : meineArten().map((art) => { const { g, preis } = zielHeute(art); return `<div class="gw" data-gw="${art}"><div><b>${ARTEN[art].name}</b><span>${[g === null ? 'Kein Ziel' : g ? `Höchstens ${g} am Tag` : 'Ganz aufhören', preis !== null && `${zahl(preis, 2)}\u00a0€`].filter(Boolean).join(' · ')}</span></div><button class="verlinkt" aria-label="Ziel und Preis für ${ARTEN[art].name} ändern">Ändern</button>${g === 0 && ARTEN[art].hinweis ? `<p class="hinweis">${ARTEN[art].hinweis}</p>` : ''}</div>`; }).join(''));
   }
   /** Eine Zeile in gewohnheiten oder ziele. feld = nur was sich ändert, damit zwei Geräte sich nicht das andere Feld überschreiben. */
-  const schickeWahl = (tabelle) => (w) => sb.from(tabelle).upsert({ user_id: ich(), ...w }, { onConflict: tabelle === 'ziele' ? 'user_id,art,ab' : 'user_id,art' });
+  const schickeWahl = (tabelle) => async (w) => {
+    // Der Preis geht über eine eigene Funktion, damit ihn nur die Person selbst lesen muss. Vor umbau-banden.sql gibt es sie nicht
+    if ('preis' in w) { const r = await sb.rpc('preis_setzen', { p_art: w.art, p_preis: w.preis }); if (!r.error || r.error.code !== 'PGRST202') return r; }
+    return sb.from(tabelle).upsert({ user_id: ich(), ...w }, { onConflict: tabelle === 'ziele' ? 'user_id,art,ab' : 'user_id,art' });
+  };
   function speichereWahl(key, tabelle, zeile, lege) {
     H.setz(key, zeile, { lege, gut: () => nachladen(),
       schicke: schickeWahl(tabelle),
