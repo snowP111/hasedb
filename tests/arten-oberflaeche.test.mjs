@@ -123,6 +123,60 @@ F['v32 neben v33'] = async () => {
   } finally { fs.rmSync(alt, { recursive: true, force: true }); }
 };
 
+// Offen sind vor 7, 5, 3, 2 und 1 Tagen. was: nur Gras („rauchfrei“), Gras neben anderen, Zigaretten
+for (const mac of [false, true]) for (const was of ['nur Gras', 'Gras', 'Zigaretten']) F[`Tage offen: ${was}, ${mac ? 'Mac' : 'iPhone'}`] = async () => {
+  const wo = `${was}, ${mac ? 'Mac' : 'iPhone'}: `, gras = was !== 'Zigaretten', DB = was === 'nur Gras' ? datenbank() : mitArten('zigaretten'), frei = was === 'nur Gras' ? 'rauchfrei' : gras ? 'ohne Gras' : 'ohne Zigarette', vorn = was === 'nur Gras' ? '' : was + ': ';
+  for (const n of [8, 6, 4]) DB.setzArt(LUCAS, 'zigaretten', iso(n), 5);
+  const wert = (n) => (gras ? DB.wert(LUCAS, iso(n)) : DB.wertArt(LUCAS, 'zigaretten', iso(n))), andere = () => JSON.stringify([...(gras ? DB.arten : DB.tage)].sort()), vorher = andere();
+  const G = await auf(DB, { mac }); await G.reiter('smoke'); if (was === 'Zigaretten') await art(G, 'zigaretten', 'smoke'); await warte(G, 300); gleich(wo + 'fünf Tage offen', await text(G, '#offene-los'), '5 Tage offen');
+  const taste = (t) => (mac ? G.p.click(`[data-nach="${t}"]`) : G.p.tap(`[data-nach="${t}"]`)), titel = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return new RegExp(`^${vorn}\\S+ ${d.getDate()}\\. \\S+$`); };
+  const steht = async (n, i, wann) => { const [t, h] = await G.p.evaluate(() => [document.querySelector('#blatt').label, document.querySelector('#blatt-inhalt .hinweis')?.textContent]); pruefe(wo + wann, titel(n).test(t) && h === `Tag ${i} von 5`, `${t} | ${h}`); };
+  const gespeichert = async (n, w, wann) => { await bis(() => wert(n) === w); gleich(wo + wann, wert(n), w); };
+  await (mac ? G.p.click('#offene-los') : G.p.tap('#offene-los')); await warte(G, 500); await steht(7, 1, 'der älteste zuerst'); gleich(wo + 'Knopf', await text(G, '[data-nach="frei"]'), frei[0].toUpperCase() + frei.slice(1));
+  await taste('frei'); await gespeichert(7, 0, 'frei steht in der Datenbank'); await steht(5, 2, 'weiter zum nächsten'); pruefe(wo + 'nennt den Wert', (await text(G, '#blatt-inhalt .entwurf span')).endsWith(': ' + frei), await text(G, '#blatt-inhalt .entwurf span'));
+  await taste('plus'); await taste('plus'); await taste('minus'); await taste('zahl'); await gespeichert(5, 2, 'Zahl steht in der Datenbank'); pruefe(wo + 'nennt die Zahl', (await text(G, '#blatt-inhalt .entwurf span')).endsWith(': 2×'));
+  await taste('zurueck'); await gespeichert(5, null, 'zurück nimmt die Zahl wieder heraus'); await steht(5, 2, 'derselbe Tag noch einmal'); gleich(wo + 'der Tag davor bleibt', wert(7), 0);
+  await taste('plus'); await taste('plus'); await taste('zahl'); await gespeichert(5, 3, 'neue Zahl'); const vor = DB.protokoll.length;
+  await steht(3, 3, 'dritter Tag'); await taste('weiter'); await steht(2, 4, 'übersprungen'); gleich(wo + 'Überspringen speichert nichts', [wert(3), DB.protokoll.length], [null, vor]);
+  await taste('zahl'); await gespeichert(2, 1, 'ohne Ändern: 1×'); await taste('frei'); await gespeichert(1, 0, 'letzter Tag'); gleich(wo + 'fertig', await G.p.evaluate(() => document.querySelector('#blatt').label), 'Fertig');
+  await taste('zurueck'); await gespeichert(1, null, 'zurück geht auch am Ende'); await steht(1, 5, 'letzter Tag noch einmal'); await taste('frei'); await gespeichert(1, 0, 'wieder eingetragen'); await taste('zu'); await warte(G, 500);
+  gleich(wo + 'so steht es in der Datenbank', [7, 5, 3, 2, 1].map(wert), [0, 3, null, 1, 0]); gleich(wo + 'die andere Art ist unberührt', andere(), vorher); gleich(wo + 'einer bleibt offen', await text(G, '#offene-los'), '1 Tag offen');
+  await G.los(); await G.da(); await G.frisch(); gleich(wo + 'nach dem Neuöffnen noch da', await G.p.evaluate(([a, ks]) => ks.map((k) => window.__hase.ablage().je(a).tage()[k] ?? null), [gras ? 'gras' : 'zigaretten', [7, 5, 3, 2, 1].map((n) => iso(n))]), [0, 3, null, 1, 0]); return G;
+};
+// Ein Gerät mit eingeschalteter Erinnerung. Abo und Erlaubnis sind nachgebaut, die Zeile in geraete kommt aus der Datenbank
+async function mitErinnerung({ an = true, challenges = false, dabei = false } = {}) {
+  const DB = dabei ? challenge(mitArten('bier'), [LUCAS, PATONG]) : mitArten('bier'), G = await auf(DB, { halt: true }); G.geraete = [];
+  DB.tabellen.geraete = [{ adresse: 'https://push/1', zeit_woche: '18:00:00', zeit_ende: '14:00:00', erinnerung: an, challenges }];
+  G.stoerung = async (n, q) => { if (/^DELETE geraete$|^POST geraet_/.test(n)) { G.geraete.push([n, q.postData() ? JSON.parse(q.postData()) : new URL(q.url()).searchParams.get('adresse')]); if (n === 'DELETE geraete') DB.tabellen.geraete = []; else DB.tabellen.geraete[0].erinnerung = JSON.parse(q.postData()).p_erinnerung; } return null; };
+  await G.p.addInitScript(() => {
+    const abo = { endpoint: 'https://push/1', options: {}, unsubscribe: async () => { localStorage.setItem('abo', 'beendet'); return true; }, toJSON: () => ({ endpoint: 'https://push/1', keys: { p256dh: 'a', auth: 'b' } }) };
+    const pushManager = { getSubscription: async () => (localStorage.getItem('abo') === 'da' ? abo : null), subscribe: async () => { localStorage.setItem('abo', 'da'); return abo; } };
+    Object.defineProperty(navigator, 'serviceWorker', { value: { ready: Promise.resolve({ pushManager }), getRegistration: async () => ({ pushManager }), register: async () => {}, addEventListener() {} } });
+    Object.defineProperty(Notification, 'permission', { value: 'granted' });
+  });
+  await G.anmelden(LUCAS); await G.p.evaluate(([l, a, c]) => { localStorage.setItem('abo', 'da'); localStorage.setItem('hasedb.erinnerung', JSON.stringify({ user: l, adresse: 'https://push/1', woche: '18:00', ende: '14:00', an: a, challenges: c })); }, [LUCAS, an, challenges]);
+  await G.los(); await G.da(); await G.frisch(); await G.reiter('einstellungen'); pruefe('Mitteilungen sind bereit', await wenn(G, (a) => { const s = document.querySelector('#er-an'); return !s.disabled && s.checked === a; }, an)); return G;
+}
+const grasAus = (G) => bis(() => G.DB.wahl.some((z) => z.user_id === LUCAS && z.art === 'gras' && !z.verfolgt)), erAn = (G) => G.p.evaluate(() => document.querySelector('#er-an').checked), abo = (G) => G.p.evaluate(() => localStorage.getItem('abo'));
+const fragt = async (G) => { pruefe('fragt nach der Erinnerung', await wenn(G, () => { const d = document.querySelector('#bestaetigen'); return d.open && d.label === 'Erinnerung auch ausschalten?'; })); await warte(G, 350); };
+F['Gras aus, Erinnerung: Anlassen'] = async () => {
+  const G = await mitErinnerung(); await schalte(G, 'gras'); await fragt(G); gleich('beide Antworten', [await text(G, '#bestaetigen-ja'), await text(G, '#bestaetigen-nein'), await text(G, '#bestaetigen-text')], ['Ausschalten', 'Anlassen', 'Sie fragt auf diesem Gerät weiter nach Gras.']);
+  await nein(G); await warte(G, 700); gleich('Gras aus, Erinnerung bleibt', [await grasAus(G), await erAn(G), await abo(G), G.geraete], [true, true, 'da', []]);
+  await G.los(); await G.da(); await G.frisch(); await G.reiter('einstellungen'); pruefe('auch nach dem Neuöffnen', await wenn(G, () => document.querySelector('#er-an').checked && !document.querySelector('.gw[data-gw="gras"] wa-switch').checked));
+  await schalte(G, 'gras'); await bis(() => G.DB.wahl.some((z) => z.art === 'gras' && z.verfolgt)); await warte(G, 400); gleich('Einschalten fragt nicht', await G.p.evaluate(() => document.querySelector('#bestaetigen').open), false); return G;
+};
+F['Gras aus, Erinnerung: Ausschalten'] = async () => {
+  const G = await mitErinnerung(); await schalte(G, 'gras'); await fragt(G); await ja(G); await bis(() => G.geraete.length); await warte(G, 500);
+  gleich('Gras aus, Abo beendet, Gerät ausgetragen', [await grasAus(G), await erAn(G), await abo(G), G.geraete], [true, false, 'beendet', [['DELETE geraete', 'eq.https://push/1']]]); return G;
+};
+F['Gras aus, Erinnerung aus: Challenge-Mitteilungen bleiben'] = async () => {
+  const G = await mitErinnerung({ challenges: true, dabei: true }); await schalte(G, 'gras'); await dialog(G); gleich('erst die Challenge', await G.p.evaluate(() => document.querySelector('#bestaetigen').label), 'Gras ausschalten?'); await warte(G, 350); await ja(G); await fragt(G); await ja(G); await bis(() => G.geraete.length); await warte(G, 500);
+  gleich('nur die Erinnerung geht aus', [await grasAus(G), await erAn(G), await G.p.evaluate(() => document.querySelector('#er-challenges').checked), await abo(G), G.geraete.map(([n, b]) => [n, b.p_erinnerung, b.p_challenges])], [true, false, true, 'da', [['POST geraet_eintragen', false, true]]]); return G;
+};
+F['Gras aus ohne Erinnerung: keine Frage'] = async () => {
+  const G = await mitErinnerung({ an: false, challenges: true }); await schalte(G, 'gras'); await grasAus(G); await warte(G, 500); gleich('keine Frage, nichts geändert', [await G.p.evaluate(() => document.querySelector('#bestaetigen').open), G.geraete], [false, []]); return G;
+};
+
 // Vier zugleich, jeder Fall mit eigenem Browser
 const offen = Object.entries(F).filter(([n]) => n.includes(nur));
 await Promise.all(Array.from({ length: 4 }, async () => { for (let f; (f = offen.shift());) { try { const G = await f[1](); if (G) { gleich(f[0] + ': keine Fehler in der Seite', G.fehler, []); await G.zu(); } } catch (e) { schlecht++; console.log('FEHLER:', f[0], String(e.message).split('\n').slice(0, 2).join(' ')); } } }));

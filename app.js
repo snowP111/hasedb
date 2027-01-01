@@ -974,14 +974,14 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
         : `${vor}<div class="knopfreihe"><button class="knopf" data-nach="zu">Schließen</button></div>`);
       $('#blatt-inhalt').onclick = (e) => {
         const b = e.target.closest('[data-nach]'); if (!b || b.disabled) return;
-        const art = b.dataset.nach; if (['frei', 'zahl', 'plus', 'minus'].includes(art)) Gefuehl.tipp(12);
-        if (art === 'zu') { blattZu(); return; }
-        if (art === 'plus') anzahl = Math.min(200, anzahl + 1);
-        if (art === 'minus') anzahl = Math.max(1, anzahl - 1);
-        if (art === 'weiter') { i++; anzahl = 1; letzter = null; }
-        if (art === 'zurueck') { letzter.f(); i = letzter.i; anzahl = 1; letzter = null; }
-        if (art === 'frei' || art === 'zahl') {
-          const n = art === 'frei' ? 0 : anzahl, f = speichereTag(art, k, { wert: n }, true);
+        const taste = b.dataset.nach; if (['frei', 'zahl', 'plus', 'minus'].includes(taste)) Gefuehl.tipp(12);
+        if (taste === 'zu') { blattZu(); return; }
+        if (taste === 'plus') anzahl = Math.min(200, anzahl + 1);
+        if (taste === 'minus') anzahl = Math.max(1, anzahl - 1);
+        if (taste === 'weiter') { i++; anzahl = 1; letzter = null; }
+        if (taste === 'zurueck') { letzter.f(); i = letzter.i; anzahl = 1; letzter = null; }
+        if (taste === 'frei' || taste === 'zahl') {
+          const n = taste === 'frei' ? 0 : anzahl, f = speichereTag(art, k, { wert: n }, true);
           if (!$('#blatt-inhalt [data-nach]')) return;                           // stattdessen steht dort jetzt die Rückfrage
           letzter = f ? { i, f, text: `${tagName(k)}: ${wertText(n, art)}` } : null;
           if (f) { i++; anzahl = 1; }
@@ -1003,16 +1003,16 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     if (da === undefined) i.dataset.erinnert = k;
     i.onclick = (e) => {
       const b = e.target.closest('[data-nach]'); if (!b || b.disabled) return;
-      const art = b.dataset.nach; if (art === 'zu') { blattZu(); return; }
+      const taste = b.dataset.nach; if (taste === 'zu') { blattZu(); return; }
       Gefuehl.tipp(12);
-      if (art === 'plus' || art === 'minus') {
-        anzahl = Math.max(1, Math.min(200, anzahl + (art === 'plus' ? 1 : -1)));
+      if (taste === 'plus' || taste === 'minus') {
+        anzahl = Math.max(1, Math.min(200, anzahl + (taste === 'plus' ? 1 : -1)));
         i.querySelector('output').textContent = anzahl; i.querySelector('[data-nach="minus"]').disabled = anzahl < 2; i.querySelector('[data-nach="zahl"]').textContent = `${anzahl}× eintragen`;
         return;
       }
       if (i.dataset.erinnert !== k) return;                                    // zweiter Tipp, während das Blatt zugeht
       delete i.dataset.erinnert; freude = k === h;
-      speichereTag('gras', k, { wert: art === 'frei' ? 0 : anzahl });
+      speichereTag('gras', k, { wert: taste === 'frei' ? 0 : anzahl });
       if (i.querySelector('[data-nach]')) blattZu();                           // sonst steht dort jetzt die Rückfrage
     };
   }
@@ -1040,9 +1040,9 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     const offen = A.konflikte().length;
     const je = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
     text.textContent = `${[...(andere.length ? [['gras', tage], ...andere].map(([art, t]) => `${artName(art)} an ${je(Object.keys(t).length, 'Tag', 'Tagen')}`) : [je(Object.keys(tage).length, 'Rauchtag', 'Rauchtage')]), je(d.reviews.length, 'Review', 'Reviews'), je(d.sorten.length, 'Sorte', 'Sorten'), je(d.orte.length, 'Ort', 'Orte')].join(', ')}.${offen ? ' Ein ungeklärter Tag steht mit dem Wert vom anderen Gerät darin.' : ''}`;
-    const knopf = (id, inhalt, datei, art) => {
+    const knopf = (id, inhalt, datei, typ) => {
       const k = $(id); k.disabled = false;
-      k.onclick = () => teile(new Blob([inhalt], { type: art }), datei, meldung, 'Datei gespeichert');
+      k.onclick = () => teile(new Blob([inhalt], { type: typ }), datei, meldung, 'Datei gespeichert');
     };
     knopf('#sichern-json', JSON.stringify(d, null, 2), `hasebau-${stand}.json`, 'application/json');
     if (mehr) knopf('#sichern-csv', L.eintraegeCsv([['gras', tage], ...andere].map(([art, t]) => ({ name: artName(art), tage: t }))), `hasebau-eintraege-${stand}.csv`, 'text/csv');
