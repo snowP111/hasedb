@@ -167,6 +167,10 @@
     };
   }
 
+  // ---------------------------------------------------------------- Scrollstand der Reiter
+  /** Gemerkte Scrollstelle { y, zeit, tag }: gilt 10 Minuten und nur am selben Tag, sonst oben. */
+  function stelle(s, jetzt, tag) { return s && s.tag === tag && jetzt - s.zeit < 10 * 60000 ? s.y : 0; }
+
   // ---------------------------------------------------------------- Vergessene Tage
   /** Tage ohne Eintrag in den letzten 7 Tagen vor heute, älteste zuerst. Vor dem allerersten Eintrag fehlt nichts. */
   function offeneTage(tage, h) {
@@ -267,7 +271,7 @@
     return !v.saveData && !/^(slow-2g|2g|3g)$/.test(v.effectiveType || '') && ms < 1500;
   }
 
-  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, berlin, plusIso, challenge, feier, istMeilenstein, rueckblick, alleZeilen, offeneTage, gegenTat, rauchtageCsv, sicherung, darfVoraus};
+  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, berlin, plusIso, challenge, feier, istMeilenstein, rueckblick, alleZeilen, stelle, offeneTage, gegenTat, rauchtageCsv, sicherung, darfVoraus};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.Logik = api;
 })(typeof window !== 'undefined' ? window : globalThis);

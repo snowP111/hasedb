@@ -3,6 +3,12 @@
 Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau“ (v21) und „Hasezähler“, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
+- v32 (2027-01-01): Feinschliff. Kein SQL, keine neue Bibliothek, die Funktion in Supabase bleibt unverändert.
+  - `symbole.js`: Bewegung der fünf Symbole (`REGUNGEN`, `rege`), die Teile heißen `sy-…` in `welt/formen.js`, Drehpunkte in `style.css`.
+  - Scrollstand je Reiter: `stellen` in `app.js`, Regel `stelle` in `logik.js`. Nur im Arbeitsspeicher, nach einem Neustart oben.
+  - Erinnerung antippen: `sw.js` merkt beim Eintreffen den Berliner Tag in der Mitteilung und öffnet `#tag=JJJJ-MM-TT` oder schickt `{ tag }`. `zeigeErinnert` zeigt das Blatt, gespeichert wird nur über `speichereTag`. Schreibt gerade jemand in einem Blatt, wartet die Frage, bis es zu ist.
+  - `griff.js`: Blätter am Kopf herunterziehen. Nur `wa-drawer` von unten, keine Dialoge.
+  - `gefuehl.js`: Vibration, nur auf Android-Handys. Schalter im Profil („Bedienung“), sonst fehlt er.
 - v31 (2026-12-31): Warten verschwindet oder ist zu sehen. Kein SQL, keine neue Bibliothek. Regeln in `DESIGN.md` („Warten“).
   - Start: Der gemerkte Stand steht sofort da (`Z.laedt`), auch vor der Anmeldung (`hatStand`). Von selbst Geladenes geht über `nachladen()` und `leise()`, nie direkt über `zeichne()`: Es wartet auf Finger, Tippen, Blatt und Wisch und hält Lage und Fokus. `Z.laedt` sperrt Challenge-Ergebnis, Feiern und „Tage offen“.
   - `speichern.js`: Review, Sorte ändern, Name und Snoop liegen als Schicht über dem Serverstand (`Z.roh`, `belege()`), bis ein später begonnenes Laden sie enthält. Der Text bleibt so lange Entwurf (`review.…`, `sorte.<id>`, `name`).
@@ -44,10 +50,11 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 - Startseite: Snoops Bau füllt den Bildschirm. Hügel = Rauchtag, kleine Kammer = rauchfrei, vier große Räume führen zu Sorten, Smoke, Karte und Profil. Reines SVG ohne Bibliothek, Code in `welt/`.
 - Statistik ist über den Knopf oben in Sorten erreichbar. Sortieren steht im Filterblatt.
 - Schriften und Bibliotheken liegen lokal. Von außen kommen nur Datenbank, Kartenkacheln und Straßendaten.
-- Tests: `node tests/logik.test.js`, `node tests/graph.test.js`, `node tests/welt.test.mjs` (Tage → Welt, Trefferflächen, Versionsnummern), `node tests/wischen.test.mjs` (Wischen, Caches), `node tests/ablage.test.mjs` (ohne Netz, zwei Geräte, Konten, Speicher; Datenbank nachgebaut in `tests/nachbau.mjs`), `node tests/speichern.test.mjs` (Speichern dahinter), `node tests/schneller.test.mjs` (echter Browser: Start, Speichern, Knöpfe, Karte, Abmelden, mit `MAC=1` in Mac-Breite; Aufruf im Kopf von `tests/browser.mjs`), `node tests/tempo.mjs` (misst Wartezeiten), `node tests/erinnerung.test.mjs` (Verschlüsselung, Funktion, Service Worker, Gerät), `node tests/erinnerung-sql.test.mjs`, `node tests/challenge-sql.test.mjs` und `node tests/challenge-mitteilungen-sql.test.mjs` (SQL mit PGlite, Aufruf im Kopf der Datei).
+- Tests: `node tests/logik.test.js`, `node tests/graph.test.js`, `node tests/welt.test.mjs` (Tage → Welt, Trefferflächen, Versionsnummern), `node tests/wischen.test.mjs` (Wischen, Caches), `node tests/ablage.test.mjs` (ohne Netz, zwei Geräte, Konten, Speicher; Datenbank nachgebaut in `tests/nachbau.mjs`), `node tests/speichern.test.mjs` (Speichern dahinter), `node tests/schneller.test.mjs` (echter Browser: Start, Speichern, Knöpfe, Karte, Abmelden, mit `MAC=1` in Mac-Breite; Aufruf im Kopf von `tests/browser.mjs`), `node tests/feinschliff.test.mjs` (echter Browser: Symbole, Scrollstand, Erinnerung, Griff, Vibration, Tastatur), `node tests/tempo.mjs` (misst Wartezeiten), `node tests/erinnerung.test.mjs` (Verschlüsselung, Funktion, Service Worker, Gerät), `node tests/erinnerung-sql.test.mjs`, `node tests/challenge-sql.test.mjs` und `node tests/challenge-mitteilungen-sql.test.mjs` (SQL mit PGlite, Aufruf im Kopf der Datei).
 - Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `snoop.js`, `rueckblick.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen.
 
 ## Aufgaben
+- [ ] Auf dem echten iPhone: „Probe schicken“, Mitteilung antippen, einmal mit offener und einmal mit geschlossener App. Kommt das Blatt mit dem richtigen Tag? Dazu Blatt am Kopf herunterziehen und die Symbole ansehen ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: App öffnen (sofort da?), Review speichern, abmelden, erste Karte. Zählt Safari beim Vorausladen und „Weniger Bewegung“ wie erwartet? ➕ 2026-12-31
 - [ ] Auf dem echten iPhone (Homescreen-App): „Meine Daten sichern“, beide Knöpfe. Kommt das Teilen-Menü und landet die Datei in „Dateien“? ➕ 2026-12-31
 - [ ] Auf dem echten iPhone: Flugmodus an, eintragen, App schließen, öffnen, Flugmodus aus. Kommt der Eintrag von selbst an? Danach denselben Tag am Mac und ohne Netz am iPhone ändern: Kommt die Rückfrage? ➕ 2026-12-31
@@ -58,6 +65,9 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 - [ ] Am Mac mit dem echten Trackpad wischen: Schwung und Nachrollen, getestet ist bisher nur mit nachgestellten Ereignissen ➕ 2026-12-29
 
 ## Entscheidungen
+- 2027-01-01: Die Symbole der Tab-Leiste bewegen sich beim Antippen (Lucas), vorher galt „wechselt ohne Animation“.
+- 2027-01-01: Keine Vibration am iPhone. Safari kennt `navigator.vibrate` nicht, der Umweg über einen versteckten Schalter ist laut mehreren Bibliotheken seit iOS 26.5 gesperrt, und die Homescreen-App verrät ihre iOS-Version nicht verlässlich.
+- 2027-01-01: Eine Mitteilung gehört zu dem Tag, an dem sie eintrifft. Das genügt, weil sie beim Versand nur bis Mitternacht gültig ist.
 - 2026-12-31: Scheitert das Laden, gelten Challenge-Ergebnis und „Tage offen“ wie bisher aus dem gemerkten Stand. Gewartet wird nur, solange der frische unterwegs ist.
 - 2026-12-31: Ein geleertes Review ist Löschen und wartet auf den Server.
 - 2026-12-31: Vorausgeladen werden MapLibre, Kartenstil mit Beschreibungen und Orte, nicht die Straßendaten (2,5 MB) und keine Kacheln. Safari nennt die Netzqualität nicht, dort zählt, ob der Stand in unter 1,5 s da war.

@@ -146,6 +146,11 @@ eq('Rückblick: Wochentag des Ersten (Mo = 0)', L.rueckblick({}, 2027, 1, HEUTE)
 // Vergessene Tage: die 7 Tage vor heute, erst ab dem ersten Eintrag
 {
   const h = new Date(2026, 11, 31);
+  const st = { y: 300, zeit: 1e6, tag: '2026-12-31' };
+  eq('Scrollstand: bleibt kurz gemerkt', L.stelle(st, 1e6 + 9 * 60000, '2026-12-31'), 300);
+  eq('Scrollstand: nach 10 Minuten oben', L.stelle(st, 1e6 + 10 * 60000, '2026-12-31'), 0);
+  eq('Scrollstand: neuer Tag oben', L.stelle(st, 1e6 + 1000, '2027-01-01'), 0);
+  eq('Scrollstand: nie dort gewesen', L.stelle(undefined, 1e6, '2026-12-31'), 0);
   eq('offen: ohne einen Eintrag nichts', L.offeneTage({}, h), []);
   eq('offen: heute zählt nicht', L.offeneTage({ '2026-12-30': 0 }, h), []);
   eq('offen: Lücken, älteste zuerst', L.offeneTage({ '2026-12-01': 1, '2026-12-25': 0, '2026-12-28': 2 }, h), ['2026-12-24', '2026-12-26', '2026-12-27', '2026-12-29', '2026-12-30']);

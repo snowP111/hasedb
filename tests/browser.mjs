@@ -25,7 +25,7 @@ export function datenbank() {
   return DB;
 }
 
-/** Ein Gerät mit eigenem Speicher. o: { mac, netz, wurzel, ruhig, ohneSW, karte } */
+/** Ein Gerät mit eigenem Speicher. o: { mac, netz, wurzel, ruhig, ohneSW, karte, kontext = weitere Angaben für newContext } */
 export async function geraet(DB, o = {}) {
   const W = o.wurzel || HIER, G = { DB, netz: { ...(o.netz || NETZ.schnell) }, rufe: [], fehler: [], aus: false, stoerung: null };
   const cfg = fs.readFileSync(path.join(W, 'config.js'), 'utf8'), host = new URL(cfg.match(/supabaseUrl:\s*"([^"]+)/)[1]).host;
@@ -39,7 +39,7 @@ export async function geraet(DB, o = {}) {
     caches: { open: async () => fach, match: fach.match, keys: async () => [] }, self: { skipWaiting() {}, addEventListener: (n, f) => { horcher[n] = f; }, clients: { claim() {} }, registration: {} } });
   if (!o.ohneSW) await new Promise((f) => horcher.install({ waitUntil: (p) => p.then(f) }));
   const b = await chromium.launch({ args: ['--single-process', '--no-sandbox', ...(o.karte ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [])] });
-  const c = await b.newContext({ ...(o.mac ? { viewport: { width: 1280, height: 800 } } : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), serviceWorkers: 'block', reducedMotion: o.ruhig ? 'reduce' : 'no-preference', locale: 'de-DE' });
+  const c = await b.newContext({ ...(o.mac ? { viewport: { width: 1280, height: 800 } } : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), serviceWorkers: 'block', reducedMotion: o.ruhig ? 'reduce' : 'no-preference', locale: 'de-DE', ...o.kontext });
   const kopf = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'content-range' };
   await c.route('**/*', async (r) => {
     const q = r.request(), u = new URL(q.url());

@@ -1,7 +1,7 @@
 /* HaseBau – Snoop, die Leitfigur. Überall dieselbe Zeichnung aus welt/formen.js (Kopf, Ohren, Augen, Nase aus dem Icon).
  * Haltungen: offen · frei · geraucht · feiert · schlaf (keine Verbindung) · augen-zu (Passwort) · graebt und uhr (es dauert, siehe warten.js).
  * Ein gemeinsamer Takt lässt alle paar Sekunden etwas leben (blinzeln, Ohr, Gras). Dazwischen und im Hintergrund ruht alles. */
-import * as F from './welt/formen.js?v=31';
+import * as F from './welt/formen.js?v=32';
 document.body.insertAdjacentHTML('afterbegin', F.VERLAEUFE);
 const ruhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NAMEN = { zylinder: 'Zylinder', muetze: 'Mütze', krone: 'Krone', brille: 'Brille', schal: 'Schal', fliege: 'Fliege' };
