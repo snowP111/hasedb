@@ -78,9 +78,16 @@ create policy "ziele: eigene ändern"  on public.ziele for update to authenticat
   with check (auth.uid() = user_id and ab between (now() at time zone 'Europe/Berlin')::date - 1 and (now() at time zone 'Europe/Berlin')::date + 1);
 
 -- ---------------------------------------------------------------- Rechte: nur angemeldet, nie anonym, und nur was die App braucht
+-- Sind die Preise schon gesperrt (sperre-preise.sql), bleiben sie es
+do $$ begin
+  perform set_config('purrpose.preise_zu', case when has_column_privilege('authenticated', 'public.gewohnheiten', 'verfolgt', 'select') and not has_column_privilege('authenticated', 'public.gewohnheiten', 'preis', 'select') then 'ja' else 'nein' end, true);
+end $$;
 revoke all on table public.zaehltage, public.gewohnheiten, public.ziele from public, anon, authenticated;
 grant select, insert, update, delete on table public.zaehltage    to authenticated;
 grant select, insert, update         on table public.gewohnheiten to authenticated;
+do $$ begin
+  if current_setting('purrpose.preise_zu') = 'ja' then revoke select on table public.gewohnheiten from authenticated; grant select (user_id, art, verfolgt) on table public.gewohnheiten to authenticated; end if;
+end $$;
 grant select, insert, update         on table public.ziele        to authenticated;
 
 commit;

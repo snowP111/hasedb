@@ -41,6 +41,10 @@ alter table public.challenges add constraint challenges_art check (art ~ '^[a-z]
 -- Eine Fassung, nicht zwei: Gibt es den Namen doppelt, weiß die Schnittstelle bei alten Browsern nicht, welche gemeint ist.
 -- Weiter der einzige Weg, eine anzulegen, und weiter höchstens eine zur gleichen Zeit, egal für welche Art.
 drop function if exists public.challenge_starten(date, integer);
+-- umbau-banden.sql hat eine neuere Fassung. Ist sie da, bleibt sie: Diese Datei dreht sie nicht zurück.
+do $wenn$ begin
+  if to_regclass('public.banden') is not null then return; end if;
+  execute $alt$
 create or replace function public.challenge_starten(p_beginn date, p_dauer integer, p_art text default 'gras') returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -69,6 +73,8 @@ begin
 end $$;
 revoke all on function public.challenge_starten(date, integer, text) from public, anon, authenticated;
 grant execute on function public.challenge_starten(date, integer, text) to authenticated;
+  $alt$;
+end $wenn$;
 
 -- ---------------------------------------------------------------- Fällige Geräte belegen (nur die Funktion „erinnerung“)
 -- Wie bisher ein einziger Befehl: Überschneiden sich zwei Läufe, wartet der zweite auf die Zeile, prüft sie neu und lässt sie aus.

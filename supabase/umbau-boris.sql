@@ -8,13 +8,14 @@
 --   geraete.seit         – seit wann es die Zeile in dieser Form gibt (Anmeldung oder dieser Umbau)
 --   zeit_woche, zeit_ende bleiben stehen, wirken aber nicht mehr: Offene Browser mit v35 schreiben sie noch.
 --
+-- Inzwischen regelt umbau-banden.sql die Erinnerung. Ist es gelaufen, lässt diese Datei dessen Stand in Ruhe, der Zeitplan läuft dann jede Minute.
 -- umbau-alle-arten.sql und die älteren Dateien im Repo lassen diesen Stand in Ruhe. Alte Kopien, die noch im SQL Editor
 -- gespeichert sind, tun das nicht: Bitte nicht mehr ausführen. Ist es doch passiert, diese Datei noch einmal ausführen.
 --
 -- Ist der neue Stand aktiv? Liest nur, dreimal „true“ heißt ja:
 --   select (select count(*) = 2 from information_schema.columns where table_schema = 'public' and table_name = 'geraete' and column_name in ('zuletzt_zeit', 'seit')) as spalten_da,
 --          coalesce(pg_get_functiondef(to_regprocedure('public.geraete_belegen(timestamptz)')) like '%zuletzt_zeit%', false) as zwei_feste_zeiten,
---          exists (select 1 from cron.job where jobname = 'hasebau-erinnerung' and schedule = '*/15 * * * *') as zeitplan_da;
+--          exists (select 1 from cron.job where jobname = 'hasebau-erinnerung' and schedule in ('*/15 * * * *', '* * * * *')) as zeitplan_da;
 
 begin;
 
@@ -34,6 +35,10 @@ alter table public.geraete add column if not exists seit timestamptz not null de
 -- zuletzt_erinnert (nur der Tag) wird weiter geschrieben, das Gerät merkt ihn sich beim Ausschalten. Kommt eine Zeile erst im laufenden
 -- Fenster dazu und wurde heute schon erinnert, ist nicht zu sehen, ob es dieses Fenster war. Dann lieber keine als zwei.
 -- rest_sekunden: Die erste verfällt um 21:00, wenn die zweite kommt, die zweite um Mitternacht. Was jemand verfolgt, gilt wie in umbau-alle-arten.sql.
+-- umbau-banden.sql hat eine neuere Fassung. Ist sie da, bleibt sie: Diese Datei dreht sie nicht zurück.
+do $wenn$ begin
+  if to_regclass('public.banden') is not null then return; end if;
+  execute $alt$
 create or replace function public.geraete_belegen(p_jetzt timestamptz default now())
 returns table (id uuid, adresse text, p256dh text, auth text, rest_sekunden integer)
 language sql volatile security definer set search_path = '' as $$
@@ -62,6 +67,8 @@ language sql volatile security definer set search_path = '' as $$
 $$;
 revoke all on function public.geraete_belegen(timestamptz) from public, anon, authenticated, service_role;
 grant execute on function public.geraete_belegen(timestamptz) to service_role;
+  $alt$;
+end $wenn$;
 
 commit;
 
