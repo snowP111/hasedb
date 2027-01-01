@@ -1,70 +1,39 @@
-# HaseBau
+# Purrpose
 
-Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß vorher „Hasenbau“ (v21) und „Hasezähler“, Repo und Adresse heißen weiter `hasedb`.
+Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß vorher HaseBau, Hasenbau und Hasezähler, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
-- v33 (2027-01-01): Neben Gras zählen Zigaretten und Bier. **SQL nötig: `supabase/umbau-gewohnheiten.sql`**, vor oder nach dem Übernehmen, ohne läuft alles wie in v32. Keine neue Bibliothek.
-  - `arten.js`: Liste der Arten mit ihren Worten. Eine weitere Art braucht nur dort einen Eintrag, kein SQL.
-  - Gras bleibt in `rauchtage`, alles andere steht in `zaehltage` (Person, Tag, Art). `gewohnheiten` = verfolgt und Preis, `ziele` = eine Zeile je „gilt ab“. Ohne Zeile zählt jeder nur Gras.
-  - `ablage.js`: `ablage` je Art, `ablagen` fasst sie zusammen (`A.je('bier')`). Gras behält seine Schlüssel, andere liegen unter `hasebau.artwartet.<Konto>.<Art>.<Tag>`, weil ein offener Tab mit v32 sie sonst für Rauchtage hielte.
-  - Eintragen immer über `speichereTag(art, tag, tat)`. `aktArt()` = gewählte Art, `zaehltag()` = heute oder nachts auf Wunsch gestern (`nochGestern`, 0 bis 5 Uhr).
-  - Ziel: `grenzeAm`, `zielTag`, `zielSerie` in `logik.js`. Auswahl und Ziel speichern über `speichereWahl` (Schicht aus `speichern.js`), nur mit Netz.
-  - `art` heißt in `app.js` immer die Gewohnheit, gedrückte Knöpfe im Blatt heißen `taste`. Ein Fehler in der Seite macht jeden Browser-Test rot (`tests/browser.mjs`).
-  - Nur für Gras: Challenge, Erinnerung, Rückblick, Feier, Bau und Figur.
-- v32 (2027-01-01): Feinschliff. Kein SQL, keine neue Bibliothek, die Funktion in Supabase bleibt unverändert.
-  - `symbole.js`: Bewegung der fünf Symbole (`REGUNGEN`, `rege`), die Teile heißen `sy-…` in `welt/formen.js`, Drehpunkte in `style.css`.
-  - Scrollstand je Reiter: `stellen` in `app.js`, Regel `stelle` in `logik.js`. Nur im Arbeitsspeicher, nach einem Neustart oben.
-  - Erinnerung antippen: `sw.js` merkt beim Eintreffen den Berliner Tag in der Mitteilung und öffnet `#tag=JJJJ-MM-TT` oder schickt `{ tag }`. `zeigeErinnert` zeigt das Blatt, gespeichert wird nur über `speichereTag`. Schreibt gerade jemand in einem Blatt, wartet die Frage, bis es zu ist.
-  - `griff.js`: Blätter am Kopf herunterziehen. Nur `wa-drawer` von unten, keine Dialoge.
-  - `gefuehl.js`: Vibration, nur auf Android-Handys. Schalter im Profil („Bedienung“), sonst fehlt er.
-- v31 (2026-12-31): Warten verschwindet oder ist zu sehen. Kein SQL, keine neue Bibliothek. Regeln in `DESIGN.md` („Warten“).
-  - Start: Der gemerkte Stand steht sofort da (`Z.laedt`), auch vor der Anmeldung (`hatStand`). Von selbst Geladenes geht über `nachladen()` und `leise()`, nie direkt über `zeichne()`: Es wartet auf Finger, Tippen, Blatt und Wisch und hält Lage und Fokus. `Z.laedt` sperrt Challenge-Ergebnis, Feiern und „Tage offen“.
-  - `speichern.js`: Review, Sorte ändern, Name und Snoop liegen als Schicht über dem Serverstand (`Z.roh`, `belege()`), bis ein später begonnenes Laden sie enthält. Der Text bleibt so lange Entwurf (`review.…`, `sorte.<id>`, `name`).
-  - `warten.js`: `warteAuf(knopf, text, f)` für jeden Knopf, der auf den Server wartet, `snoopWartet` für alles andere. Ist der Text länger als der Knopf, reserviert `data-wartet` den Platz.
-  - `sw.js`: Nur die Startseite fragt zuerst das Netz (1 s), alles andere kommt gleich aus dem Speicher. **Wer etwas in `vendor/` oder `schriften/` tauscht, muss die Version hochzählen**, sonst sieht es niemand.
-  - MapLibre lädt erst mit der Karte oder in Ruhe voraus (`Karte.voraus`, Bedingung `darfVoraus` in `logik.js`).
-  - Abmelden: höchstens dreimal 1 s, das Abo endet ohne auf `ready` zu warten.
-- v30 (2026-12-31): Fünf Erleichterungen. Kein SQL, keine neue Bibliothek.
-  - Smoke: Zeile „n Tage offen“ (`offeneTage` in `logik.js`: die 7 Tage vor heute, erst ab dem ersten Eintrag). Ausgeblendet werden genau diese Tage (`hasezaehler.offene.…`), ein neuer holt die Zeile zurück.
-  - `speichereTag` zeigt 5 s „Rückgängig“ (`gegenTat`: Schritte als Gegenschritt). Meldungen sind über einem offenen Blatt nicht antippbar, dort steht „Rückgängig“ im Blatt.
-  - Angefangene Reviews und eine neue Sorte: `entwuerfe` in `ablage.js` (`hasebau.entwurf.<Konto>`), weg beim Abmelden und bei einem anderen Konto.
-  - Profil „Meine Daten sichern“: JSON (`sicherung` in `logik.js`, nur Eigenes und die Sortenliste) und CSV der Rauchtage.
-  - Sorten, Reviews und Orte laden seitenweise (`alleZeilen`), Profile nicht.
-- v29 (2026-12-31): HaseBau ohne Netz. Kein SQL nötig.
-  - `ablage.js` (ohne Oberfläche): gemerkter Stand und wartende Rauchtage je Konto im `localStorage`, getrennt gespeichert. Ist kein Platz, weicht der Stand, nie ein Eintrag. Aufbau eines Eintrags steht im Kopf der Datei.
-  - Geschrieben wird nur, wenn auf dem Server noch der letzte bekannte Wert steht (`verbindung().schreibe`), auch mit Netz. Eigene Rauchtage nie direkt in `Z.tage` ändern, sondern über `speichereTag`; angezeigt wird immer `A.tage()` (Serverstand, darüber alles Wartende).
-  - `Z.ohne` = es gilt der gemerkte Stand, `Z.getrennt` = es gibt keinen (nur dann schläft Snoop). Alles außer Rauchtagen ist ohne Netz gesperrt (`nurMitNetz`).
-  - Anfragen brechen nach 15 s ab. `sw.js` merkt sich keine Fehlerseiten.
-- v28 (2026-12-31): „Rückblick“ unter dem Kalender im Reiter Smoke, für den gezeigten Monat (nur mit Einträgen). Bild 1080 × 1350, auf dem Gerät gezeichnet, „Teilen“ über das Menü des Geräts, sonst Speichern.
-  - Rechnung `rueckblick()` in `logik.js`, Zeichnung und Teilen in `rueckblick.js`. Das Bild entsteht beim Öffnen, damit `navigator.share` direkt auf den Tipp folgt.
-  - `rauchtage` wird seitenweise geladen (`alleZeilen` in `logik.js`, sortiert nach `user_id`, `datum`). Sorten, Reviews und Orte seit v30 auch.
-- v27 (2026-12-29): Mitteilungen zur Challenge („neu“ und „vorbei“). Im Profil heißt der Bereich „Mitteilungen“, mit zwei Schaltern je Gerät. Sind beide aus, wird das Gerät abgemeldet.
-  - `supabase/umbau-challenge-mitteilungen.sql` (nach den beiden anderen): Spalten `erinnerung` und `challenges` in `geraete`, Tabelle `challenge_mitteilungen`. Wer wann was bekommt, steht nur in `challenge_belegen`. Die App ab v27 meldet über `geraet_eintragen` an, ohne den Umbau weiter über `geraet_anmelden`.
-  - `geraet_anmelden` und `geraete_belegen` stehen wortgleich in `umbau-erinnerung.sql` und im neuen Umbau, immer beide ändern (ein Test vergleicht sie). Nur so ist die Reihenfolge der Dateien egal.
-  - Die Funktion `erinnerung` verschickt beides getrennt, Titel und Text baut `challengeInhalt`. `sw.js` öffnet beim Antippen den Reiter Smoke (Nachricht an die offene App, sonst `#smoke`).
-- v26 (2026-12-29): Rauchfreie Challenge im Reiter Smoke, über dem Vergleich.
-  - Rechnung `challenge()` in `logik.js`: Phase, Plätze, Gewinner, immer Berliner Zeit. Gespeichert wird kein Stand, er kommt aus `rauchtage`.
-  - `supabase/umbau-challenge.sql`: Tabellen `challenges` und `challenge_teilnahme`. Anlegen nur über `challenge_starten`. Fehlt der Umbau, steht dort nur ein Hinweis.
-  - Oberfläche in `app.js` (`zeichneChallenge`, `feiereChallenge`). Die Feier ist je Gerät gemerkt (`hasezaehler.challenge.…`).
-- v25 (2026-12-29): Die Erinnerung kommt von „Snoop“ und fragt „Heute schon 🐰 geraucht?“ (Probe mit „Probe: “ davor). Titel und Text kommen aus dem Push, dieselben stehen als Rückfall in `sw.js`. Die Funktion muss dafür in Supabase neu eingefügt werden.
-- v24 (2026-12-29): Erinnerung per Push, wenn der Tag noch offen ist, je Gerät Mo–Fr (Vorgabe 18:00) und Sa/So (Vorgabe 14:00), im Profil. Kein Zähler am App-Icon.
-  - `erinnerung.js`: Abo und Zeile gemeinsam verwalten, Prüfung bei jedem Start und beim Zurückkommen, Abmelden beendet das Abo auch ohne Netz. `sw.js` zeigt die Mitteilung.
-  - `supabase/umbau-erinnerung.sql`: Tabelle `geraete`, Zeitplan alle 15 Minuten. Die Fälligkeit steht nur dort (`geraete_belegen`).
-  - `supabase/functions/erinnerung/index.ts`: Versand ohne Paket, JWT-Prüfung der Plattform aus, sie prüft selbst. Schlüssel aus `werkzeug/schluessel.mjs`, der öffentliche steht in `config.js` (`pushSchluessel`).
-- v23 (2026-12-29): Zwischen den Reitern lässt sich wischen, am iPhone mit dem Finger, am Mac mit zwei Fingern auf dem Trackpad. Rechnung in `wischen.js` (rein, mit Tests), Finger und Trackpad in `seiten.js`, das Hinlegen der Seiten in `app.js` (`lege`, `fertig`).
-- Gestaltung seit v22 aus dem App-Icon abgeleitet, Regeln in `DESIGN.md`.
-- Die Nachbarseiten werden in Ruhe im Voraus gezeichnet (`zeichneVorab`). Wer Daten ändert, ruft `zeichne()` auf, dann gelten alle anderen Seiten als veraltet.
-- MapLibre 5.24.1. `sw.js` räumt nur Caches mit `hasedb-`, `hasenbau-` und `hasebau-` am Anfang auf.
-- Startseite: Snoops Bau füllt den Bildschirm. Hügel = Rauchtag, kleine Kammer = rauchfrei, vier große Räume führen zu Sorten, Smoke, Karte und Profil. Reines SVG ohne Bibliothek, Code in `welt/`.
-- Statistik ist über den Knopf oben in Sorten erreichbar. Sortieren steht im Filterblatt.
-- Schriften und Bibliotheken liegen lokal. Von außen kommen nur Datenbank, Kartenkacheln und Straßendaten.
-- Tests: `node tests/logik.test.js`, `node tests/graph.test.js`, `node tests/welt.test.mjs` (Tage → Welt, Trefferflächen, Versionsnummern), `node tests/wischen.test.mjs` (Wischen, Caches), `node tests/ablage.test.mjs` (ohne Netz, zwei Geräte, Konten, Speicher; Datenbank nachgebaut in `tests/nachbau.mjs`), `node tests/arten.test.mjs` (mehrere Arten, Ziel, v32 neben v33), `node tests/arten-oberflaeche.test.mjs` (dasselbe im echten Browser, dazu „Tage offen“ und Gras aus mit Erinnerung), `node tests/speichern.test.mjs` (Speichern dahinter), `node tests/schneller.test.mjs` (echter Browser: Start, Speichern, Knöpfe, Karte, Abmelden, mit `MAC=1` in Mac-Breite; Aufruf im Kopf von `tests/browser.mjs`), `node tests/feinschliff.test.mjs` (echter Browser: Symbole, Scrollstand, Erinnerung, Griff, Vibration, Tastatur), `node tests/tempo.mjs` (misst Wartezeiten), `node tests/erinnerung.test.mjs` (Verschlüsselung, Funktion, Service Worker, Gerät), `node tests/erinnerung-sql.test.mjs`, `node tests/gewohnheiten-sql.test.mjs`, `node tests/challenge-sql.test.mjs` und `node tests/challenge-mitteilungen-sql.test.mjs` (SQL mit PGlite, Aufruf im Kopf der Datei).
-- Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `snoop.js`, `rueckblick.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen.
+- v34 (2027-01-01): Neue Oberfläche nach Entwurf A „Über den Dächern“, neuer Name, Kater statt Hase. Kein SQL, keine neue Bibliothek, Datenbank und Funktion `erinnerung` unverändert. Regeln in `DESIGN.md`.
+  - Vier Reiter: Start (Häuserreihe), Kalender (Monat, Bilanz je Art, Rückblick), Vergleich (Türme, Challenge, Tabelle), Ich (Arten, Zubehör, Konto, Mitteilungen). Sorten, Statistik und Karte sind Seiten dahinter (`HINTER`, `reihe()` in `app.js`).
+  - Zeichnungen sind reine Funktionen, die SVG-Text liefern: `welt/figur.js` (Kater), `welt/haeuser.js` (Häuser, Fenster, Himmel, Türme, Dachboden), `welt/formen.js` (Zeichen, Symbole). `einmal()` macht Kennungen eindeutig, `setz()` und `gleicheAb()` in `app.js` tauschen nur, was sich geändert hat.
+  - Regeln des Katers: `haltung` und `vergleichHaltung` in `logik.js`. Fensterzustand: `zustand` in `welt/haeuser.js`. Takt, Hüpfen, Feier: `kater.js` (früher `snoop.js`).
+  - Eingetragen wird in einem Blatt (`zeigeTag`, `zeichneTag`), weiter nur über `speichereTag`. ±1 ist darin still, die Meldung mit „Rückgängig“ kommt beim Schließen.
+  - Lage der Häuserreihe ist der Abstand zu heute (`reihenWeg`), nicht `scrollLeft`.
+- Mehrere Arten (v33): `arten.js` ist die Liste mit ihren Worten. **SQL nötig: `supabase/umbau-gewohnheiten.sql`**, ohne zählt nur Gras.
+  - Gras steht in `rauchtage`, alles andere in `zaehltage`. `gewohnheiten` = verfolgt und Preis, `ziele` = eine Zeile je „gilt ab“.
+  - `ablage` je Art, `ablagen` fasst sie zusammen (`A.je('bier')`). Gras behält seine Schlüssel, andere liegen unter `hasebau.artwartet.<Konto>.<Art>.<Tag>`.
+  - `aktArt()` = gewählte Art, `zaehltag()` = heute oder nachts auf Wunsch gestern (0 bis 5 Uhr). Ziel: `grenzeAm`, `zielTag`, `zielSerie` in `logik.js`.
+  - Nur für Gras: Challenge, Erinnerung, Rückblick, Meilenstein-Feier.
+- Ohne Netz (v29): `ablage.js` merkt Stand und wartende Einträge je Konto. Geschrieben wird nur, wenn auf dem Server noch der letzte bekannte Wert steht. `Z.ohne` = es gilt der gemerkte Stand, `Z.getrennt` = es gibt keinen. Alles andere braucht Netz (`nurMitNetz`).
+- Warten (v31): Der gemerkte Stand steht sofort da (`Z.laedt`). Von selbst Geladenes geht über `nachladen()` und `leise()`, nie direkt über `zeichne()`. `speichern.js` legt Ungespeichertes als Schicht über den Serverstand, `warten.js` für Knöpfe (`warteAuf`) und den Kater (`katerWartet`).
+- `sw.js`: Nur die Startseite fragt zuerst das Netz (1 s), alles andere kommt aus dem Speicher. **Wer etwas in `vendor/` oder `schriften/` tauscht, muss die Version hochzählen.**
+- Bedienung: `symbole.js` (Bewegung der Reiter), `griff.js` (Blatt herunterziehen), `gefuehl.js` (Vibration, nur Android), `wischen.js` und `seiten.js` (Wischen). Scrollstand je Reiter in `stellen`, Regel `stelle` in `logik.js`.
+- Mitteilungen: `erinnerung.js`, `sw.js`, Funktion `erinnerung`, `supabase/umbau-erinnerung.sql` und `umbau-challenge-mitteilungen.sql` (`geraet_anmelden` und `geraete_belegen` stehen in beiden wortgleich). Antippen öffnet `#tag=JJJJ-MM-TT` oder `#smoke` (= Vergleich, der Name bleibt wegen alter Mitteilungen).
+- Challenge: `challenge()` in `logik.js`, `supabase/umbau-challenge.sql`. Rückblick: `rueckblick()` in `logik.js`, Bild in `rueckblick.js`.
+- Karte: MapLibre 5.24.1, lädt mit der Karte oder in Ruhe voraus (`darfVoraus`).
+- Tests ohne Browser: `node tests/<name>` für `logik.test.js`, `graph.test.js`, `welt.test.mjs` (Häuser, Kater, Kontrast, Namen, Versionen), `wischen`, `ablage`, `arten`, `speichern`, `erinnerung` (je `.test.mjs`).
+- Tests im Browser (Aufruf im Kopf von `tests/browser.mjs`): `haeuser` (Häuserreihe, 44 px, Geräte), `arten-oberflaeche` (Arten, Update von v33, „Tage offen“), `schneller` (auch mit `MAC=1`), `feinschliff`, dazu `tests/tempo.mjs` (Wartezeiten, Bildrate).
+- Tests für SQL (PGlite, Aufruf im Kopf der Datei): `erinnerung-sql`, `gewohnheiten-sql`, `challenge-sql`, `challenge-mitteilungen-sql`.
+- Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `kater.js`, `rueckblick.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen. Icons und Ladebild: `werkzeug/bilder.mjs`.
 
 ## Aufgaben
+- [ ] iPhone: Update auf v34 prüfen, danach Homescreen-Symbol erneuern (Anleitung im PR) ➕ 2027-01-01
+- [ ] iPhone: Läuft das Wischen durch die Häuser flüssig? Gemessen ist nur im Browser am Mac ➕ 2027-01-01
+- [ ] iPhone: VoiceOver auf Start, Kalender und im Blatt ausprobieren ➕ 2027-01-01
+- [ ] Nächster Auftrag: Texte der Mitteilungen von „Snoop“ auf den Kater umstellen (Funktion `erinnerung`, Ersatztext in `sw.js`) ➕ 2027-01-01
 - [ ] `supabase/umbau-gewohnheiten.sql` im SQL Editor ausführen, dann die App einmal neu öffnen (Lucas) ➕ 2027-01-01
-- [ ] Auf dem echten iPhone: Zigaretten schnell hintereinander tippen, nachts „Gestern“ wählen, „Tage offen“ durchgehen ➕ 2027-01-01
-- [ ] Später für alle Arten: Challenge, Erinnerung, Rückblick, Bau und Figur ➕ 2027-01-01
+- [ ] Auf dem echten iPhone: im Blatt schnell +1 tippen, nachts „Gestern“ am Haus wählen, „Tage offen“ durchgehen ➕ 2027-01-01
+- [ ] Später für alle Arten: Challenge, Erinnerung, Rückblick ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: „Probe schicken“, Mitteilung antippen, einmal mit offener und einmal mit geschlossener App. Kommt das Blatt mit dem richtigen Tag? Dazu Blatt am Kopf herunterziehen und die Symbole ansehen ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: App öffnen (sofort da?), Review speichern, abmelden, erste Karte. Zählt Safari beim Vorausladen und „Weniger Bewegung“ wie erwartet? ➕ 2026-12-31
 - [ ] Auf dem echten iPhone (Homescreen-App): „Meine Daten sichern“, beide Knöpfe. Kommt das Teilen-Menü und landet die Datei in „Dateien“? ➕ 2026-12-31
@@ -76,12 +45,18 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - [ ] Am Mac mit dem echten Trackpad wischen: Schwung und Nachrollen, getestet ist bisher nur mit nachgestellten Ereignissen ➕ 2026-12-29
 
 ## Entscheidungen
-- 2027-01-01: Der Reiter heißt weiter „Smoke“, nur die Art heißt „Gras“. Alle Konten sehen alles. Nichts zählt über Arten zusammen (Lucas).
+- 2027-01-01: Die App heißt Purrpose. Repo, Adresse, Tabellen, Spalte `snoop`, Speicherschlüssel, Cache-Namen und die Funktion `erinnerung` behalten ihre alten Namen, sonst gingen Anmeldung, Mitteilungen oder wartende Einträge verloren (Lucas).
+- 2027-01-01: Mitteilungen heißen bis zum nächsten Auftrag „Snoop“ mit 🐰, auch der Ersatztext in `sw.js` (Lucas).
+- 2027-01-01: Schlafend ist der Kater nur nachts oder ohne Daten. Im Vergleich ist er bis zur Hälfte freier Tage müde (Lucas).
+- 2027-01-01: Auf den Häusern blättert Wischen nur durch die Tage, auch am Ende der Reihe. Heute steht rechts (Lucas).
+- 2027-01-01: „Ohne Ziel“ ist neutral: Vorhang zu, nur die Zahl. Nur „über der Grenze“ hat den Querbalken (Lucas).
+- 2027-01-01: Alle Konten sehen alles. Nichts zählt über Arten zusammen (Lucas). „Tage offen“ zählt Tage, auch wenn an einem mehrere Arten fehlen.
+- 2027-01-01: „Gestern“ (nachts) gibt es nur noch auf Start, direkt am Haus. Im Kalender tippt man den Tag an.
+- 2027-01-01: iOS wechselt Symbol und Namen einer Homescreen-App nicht von selbst (WebKit-Fehler 216197). Löschen und neu hinzufügen löscht den Gerätespeicher und das Abo.
 - 2027-01-01: Bei „höchstens X“ kommt heute erst in die Zielserie, wenn der Tag vorbei ist. Darüber beendet sie sofort. Bei „ganz aufhören“ zählt ein freier Tag gleich, wie die freie Serie.
 - 2027-01-01: Nachts bleibt der Kalendertag die Vorgabe, „Gestern“ gilt für alle Arten, bis 5 Uhr oder bis zum Neuöffnen (Lucas).
 - 2027-01-01: Ausschalten blendet aus. Wer eine Art nicht zählt, fehlt dort auch im Vergleich. Eine Art bleibt immer an. Ist Gras aus, bleibt eine laufende Challenge sichtbar (Lucas).
 - 2027-01-01: Ausgaben stehen nur in der eigenen Ansicht und rechnen den Monat mit dem aktuellen Preis.
-- 2027-01-01: Die Symbole der Tab-Leiste bewegen sich beim Antippen (Lucas), vorher galt „wechselt ohne Animation“.
 - 2027-01-01: Keine Vibration am iPhone. Safari kennt `navigator.vibrate` nicht, der Umweg über einen versteckten Schalter ist laut mehreren Bibliotheken seit iOS 26.5 gesperrt, und die Homescreen-App verrät ihre iOS-Version nicht verlässlich.
 - 2027-01-01: Eine Mitteilung gehört zu dem Tag, an dem sie eintrifft. Das genügt, weil sie beim Versand nur bis Mitternacht gültig ist.
 - 2026-12-31: Scheitert das Laden, gelten Challenge-Ergebnis und „Tage offen“ wie bisher aus dem gemerkten Stand. Gewartet wird nur, solange der frische unterwegs ist.
@@ -101,16 +76,9 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - 2026-12-29: Verlassen und Löschen gehen nur bis zur Auswertung (12:00 am Folgetag), danach bleibt das Ergebnis stehen. Einträge ändern wirkt auch danach, ohne zweite Feier (Lucas).
 - 2026-12-29: „Höchstens eine“ ist eine Ausschlussregel über die Zeit vom Anlegen bis zur Auswertung. Ein eindeutiger Index ginge nicht, weil das Ende allein durch Zeitablauf kommt.
 - 2026-12-29: Konto der startenden Person gelöscht: Die Challenge läuft weiter, `ersteller` ist leer, löschen kann sie dann niemand mehr in der App (Lucas).
-- 2026-12-29: Die Zeile „from HaseBau“ in der Mitteilung setzt iOS selbst, sie lässt sich nicht entfernen. Darum steht Snoop im Titel.
 - 2026-12-29: Eigenes Geheimnis für den Zeitplan statt des Supabase-Secret-Keys: pg_net legt es kurz lesbar ab, und mit ihm lässt sich nur die Erinnerung auslösen.
 - 2026-12-29: Scheitert ein Versand, gibt es an dem Tag keinen zweiten Versuch, sonst wären doppelte Mitteilungen möglich (Lucas).
 - 2026-12-29: Wer nach der Uhrzeit einschaltet, wird beim nächsten Lauf noch am selben Tag erinnert (Lucas).
 - 2026-12-29: Wischen läuft umgekehrt zu HamsterRad: Finger nach links = Reiter rechts daneben (Lucas).
 - 2026-12-29: Finger über Touch-Ereignisse statt Pointer-Ereignisse, weil nur dort `preventDefault` das Scrollen nach der Entscheidung sicher anhält.
 - 2026-12-29: MapLibre passt seine Größe nicht mehr selbst an (`trackResize: false`), sondern über `passen()` in `karte.js`. Sonst schrumpft die versteckte Karte auf 400 × 300 und springt beim Hinwischen.
-- 2026-12-28: `icons/icon.svg` ist die Grundlage der Designsprache (Lucas). Die realistische 3D-Fassung ist verworfen, sie wirkte gruselig.
-- 2026-12-28: Räume sind ein zweiter Weg zu den Reitern, die Tab-Leiste bleibt unverändert (Lucas). Kein Text und keine Pfeile im Bau.
-- 2026-12-28: Unter der Erde bleibt es leer und ruhig, Tiefe kommt aus den Erdschichten (Lucas).
-- 2026-12-28: Räume und Gänge sind eine einzige berechnete Kontur statt einzelner Formen. Nur so verlaufen die Mündungen ohne Kanten, auch in Safari.
-- 2026-12-28: Speicher-Schlüssel im Browser (`hasezaehler.…`, `hasedb.karte.…`) bleiben, sonst gingen Einstellungen verloren.
-- 2026-12-28: „Dark Swiss“ und „Lucas OS Glas“ gelten hier nicht mehr.

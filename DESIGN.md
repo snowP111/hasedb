@@ -58,7 +58,7 @@ Ein Fenster je Art, immer in der Reihenfolge Gras, Zigaretten, Bier. Die Zustän
 | ohne Ziel | Vorhang ganz zu, sonst nichts | nur die Zahl |
 | offen | Läden zu | „?“, „offen“ |
 
-Der Querbalken ist die Grenze. Er bleibt auch in den kleinen Fenstern zu sehen. Ohne Ziel gibt es keine Grenze, also auch keinen Balken und kein Urteil. Nichts wird über Arten zusammengezählt.
+Der Querbalken ist die Grenze. Er bleibt auch in den kleinen Fenstern zu sehen. Ohne Ziel gibt es keine Grenze, also auch keinen Balken und kein Urteil. „Ganz aufhören“ mit einer Zahl über 0 sieht genauso aus. Nichts wird über Arten zusammengezählt.
 
 ## Seiten
 - Vier Reiter: Start, Kalender, Vergleich, Ich. Nur der aktive trägt seinen Namen, die anderen nur ihr Symbol (mit `aria-label`).
@@ -90,3 +90,5 @@ Der Querbalken ist die Grenze. Er bleibt auch in den kleinen Fenstern zu sehen. 
 
 ## Maße
 Handy-Grenze 820 px. `--hoch` ist die Höhe der App (Homescreen-App am iPhone: Bildschirmhöhe), darum kein `position: fixed` und kein `height: 100%` für feste Leisten. Kleinste geprüfte Größe: 320 × 568.
+
+Icons und Ladebild entstehen aus `welt/figur.js` mit `node werkzeug/bilder.mjs`. Entwurf und App nebeneinander: `docs/screenshots/vergleich-iphone.png` und `vergleich-mac.png`.

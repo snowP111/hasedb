@@ -985,7 +985,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
     const j = Z.monat.getFullYear(), mo = Z.monat.getMonth(), versatz = (new Date(j, mo, 1).getDay() + 6) % 7, tageImMonat = new Date(j, mo + 1, 0).getDate(), zeilen = Math.ceil((versatz + tageImMonat) / 7);
     $('#kal-titel').textContent = j === heute.getFullYear() ? MONATE[mo] : `${MONATE[mo]} ${j}`; $('#kal-vor').disabled = new Date(j, mo + 1, 1) > heute;
     // Häuser so groß, wie es der Platz bis zum Boden erlaubt. Es zählen immer sechs Wochen, damit beim Blättern nichts springt
-    const szene = $('#kalender-szene'), rest = [...szene.children].filter((x) => x.id !== 'kalender').reduce((a, x) => a + x.offsetHeight, 0) + parseFloat(getComputedStyle(szene).paddingTop) + 24;
+    const szene = $('#kalender-szene'), rest = [...szene.children].filter((x) => !x.matches('#kalender, .meldungen')).reduce((a, x) => a + x.offsetHeight, 0) + parseFloat(getComputedStyle(szene).paddingTop) + 76;   // 52 davon für „Tage offen“: Kommt die Zeile später, bleiben die Häuser gleich groß
     const zh = Math.round(Math.max(64, Math.min(breit() ? 118 : 108, (sz - rest) / Math.max(5, zeilen)))), zb = Math.min(breit() ? 92 : 60, Math.max(44, (B - 16) / 7));
     let k = `<div class="wochentage" aria-hidden="true">${WT_KURZ.map((w) => `<span style="width:${zb}px">${w}</span>`).join('')}</div>`, ziele = false, zu = false;
     for (let z = 0; z < zeilen; z++) {
