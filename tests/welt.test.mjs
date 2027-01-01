@@ -20,6 +20,18 @@ ok('„über der Grenze“ sagt auch das Bild, „ohne Ziel“ nicht', ohneFarbe
 // Häuser
 ok('ein Tag hat immer dasselbe Haus', W.altesHaus([{ art: 'gras', z: 'frei' }], 20453).svg === W.altesHaus([{ art: 'gras', z: 'frei' }], 20453).svg);
 ok('Häuser sehen verschieden aus', new Set(Array.from({ length: 30 }, (_, i) => W.altesHaus([{ art: 'gras', z: 'zu' }], i).svg)).size > 8);
+// Kalender: dasselbe Haus wie auf Start, Höhen verschieden, Fenster auf einer Linie, Boris verdeckt nichts
+const dachVon = (s) => s.match(/scale\([^)]*\)"><path d="([^"]+)" fill="(#\w+)"/).slice(1).join(), FREI = (k) => ARTEN.slice(0, k).map((art) => ({ art, z: 'frei' }));
+let gleichesHaus = true; for (let t = 20600; t < 20700; t++) { const a = W.altesHaus(FREI(1), t).svg, b = W.kalenderHaus(FREI(3), t, 52, 50), kamin = (s) => (s.match(/<rect[^>]*fill="(#\w+)"/) || [])[1]; if (dachVon(a) !== dachVon(b) || kamin(a) !== kamin(b)) gleichesHaus = false; }
+ok('Start und Kalender: 100 Tage mit gleichem Dach, gleicher Farbe und gleichem Schornstein', gleichesHaus);
+const plaene = Array.from({ length: 84 }, (_, i) => W.bauplan(W.tagNummer(2027, 0, 1) + i)), kamine = plaene.filter((p) => p.kamin).length; ok('Schornstein nur bei manchen', kamine > 20 && kamine < 70, kamine);
+ok('Nachbarn sind verschieden hoch', plaene.every((p, i) => !i || Math.abs(p.hoch - plaene[i - 1].hoch) > 0.12)); ok('Nachbarn haben nie dasselbe Dach', plaene.every((p, i) => !i || (p.art !== plaene[i - 1].art && p.dach !== plaene[i - 1].dach)));
+for (const [g, zb, hh] of [['klein', 44, 42], ['iPhone SE, eine Art', 51.3, 52], ['iPhone SE', 51.3, 48], ['iPhone 13', 53.4, 62], ['iPhone 13, eine Art', 53.4, 71], ['Mac', 92, 61], ['groß', 60, 86]]) for (const k of [1, 2, 3]) {
+  const m = W.kalenderMasse(k, zb, hh), fall = `Kalender ${g}, ${k} Arten`; ok(`${fall}: Dächer passen ins Feld, dazwischen bleibt Luft`, m.b * (1 + 18 / 118) < zb - 2 && m.hoch - m.r * 60 / 52 >= 0, JSON.stringify(m));
+  ok(`${fall}: kein Dach über einem Fenster`, m.tief < m.fy - 2 && m.fy + m.fh < hh - 2 && m.x0 > m.x + 3); if (g !== 'klein') ok(`${fall}: Höhen sichtbar verschieden`, m.tief - m.hoch >= 6, (m.tief - m.hoch).toFixed(1));
+  const h = W.kalenderHaus(FREI(k), 20600, zb, hh, { heute: true }); ok(`${fall}: Boris steht ganz über der Dachkante`, h.includes('class="boris"') === (m.kopf > 0) && m.kopf < m.tief - 1); if (g !== 'klein') ok(`${fall}: … und ist da`, m.kopf >= 12, m.kopf);
+}
+ok('kommende Tage bleiben dunkel', !/#(e0685f|b8518a|8a5cc4|d98256|5f6fd0)|boris/.test(W.kalenderHaus(FREI(3), 20600, 52, 50, { zu: true })));
 for (const [g, B, H] of [['klein', 320, 568], ['iPhone SE', 375, 667], ['iPhone 13', 390, 844], ['iPhone 13 Safari', 390, 664], ['iPhone Pro Max', 430, 932], ['iPad', 820, 1180], ['Mac', 1440, 900], ['Mac klein', 1180, 720]]) for (const k of [1, 2, 3]) for (const nachts of [false, true]) {
   const m = W.heuteMasse(B, H, k, B > 820, nachts), fall = `${g}, ${k} Arten${nachts ? ', nachts' : ''}`;
   ok(`${fall}: Fenster mindestens 44 px`, m.fb >= 44 && m.fh >= 44, `${m.fb}×${m.fh}`);
@@ -90,7 +102,9 @@ ok('Name Purrpose', /<title>Purrpose</.test(html) && /"name": "Purrpose"/.test(l
 const ohneKommentar = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/(^|\s)\/\/ .*$/gm, '$1');
 const erlaubt = /„Purrpose“ \(ältere Symbole heißen „HaseBau“\)/;
 for (const d of ['index.html', 'app.js', 'kater.js', 'warten.js', 'symbole.js', 'seiten.js', 'karte.js', 'rueckblick.js', 'erinnerung.js', 'logik.js', 'manifest.webmanifest']) { const t = ohneKommentar(lies(d)).replace(erlaubt, '').match(/.{0,40}(HaseBau|Hasenbau|Hasezähler|Snoop\b|🐰|Hoppel).{0,30}/); ok(`${d}: kein alter Name im Text`, !t, t && t[0]); }
-ok('auch die Mitteilung heißt Purrpose', /'Purrpose'/.test(sw) && /Der Kater fragt: Wie war heute\?/.test(sw) && !/Snoop|HaseBau|🐰/.test(sw));
+const funktion = lies('supabase/functions/erinnerung/index.ts'), TEXTE = [/'Boris'/, /'Na, heute schon eingetragen\?'/];
+ok('Mitteilungen kommen von Boris, Ersatztext gleich', [sw, funktion].every((d) => TEXTE.every((t) => t.test(d)) && !/'Purrpose'|Der Kater fragt|Snoop|HaseBau|🐰/.test(d)));
+ok('„Ich“ nennt die zwei Zeiten, keine Auswahl mehr', html.includes('Um 14:30 und 21:00 Uhr, wenn noch etwas fehlt.') && !/er-woche|er-ende/.test(html + lies('app.js') + css));
 const alt = ['snoop.js', 'welt/plan.js', 'welt/hohl.js', 'welt/szene.js', 'welt/welt.js', 'schriften/figtree.woff2', 'schriften/bricolage-grotesque.woff2'];
 ok('nichts von der Hasenwelt ist übrig', alt.every((d) => !fs.existsSync(new URL('../' + d, import.meta.url)) && !alleDateien.includes(d)), alt.filter((d) => fs.existsSync(new URL('../' + d, import.meta.url))).join());
 // Was auf installierten Geräten liegt, muss die neue Fassung wiederfinden

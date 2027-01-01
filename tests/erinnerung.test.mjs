@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { verschluesseln, ausweis, erlaubt, gleich, bearbeiten, ausB64, b64, challengeInhalt } from '../supabase/functions/erinnerung/index.ts';
 import { erzeuge } from '../werkzeug/schluessel.mjs';
-import { erinnerung, ZEITEN, SATZ } from '../erinnerung.js';
+import { erinnerung, SATZ } from '../erinnerung.js';
 let gut = 0, schlecht = 0;
 const ok = (n, b, x = '') => { if (b) gut++; else { schlecht++; console.log('FEHLER:', n, x); } };
 const lies = (d) => fs.readFileSync(new URL('../' + d, import.meta.url), 'utf8');
@@ -78,7 +78,7 @@ const plan = { 'x-zeitplan-geheimnis': V.geheimnis };
 let f = await funktion({ kopf: plan, faellig: [zeile()] });
 ok('Zeitplan: gesendet', f.status === 200 && f.o.gesendet === 1 && f.push.length === 1);
 ok('Zeitplan: erst belegt, dann gesendet', f.rufe[0].u === 'https://db.test/rest/v1/rpc/geraete_belegen' && f.rufe.at(-1).u === APPLE);
-ok('Zeitplan: der Kater fragt', JSON.stringify(JSON.parse(auf(f.push[0].body))) === '{"titel":"Purrpose","text":"Der Kater fragt: Wie war heute?"}');
+ok('Zeitplan: Boris fragt', JSON.stringify(JSON.parse(auf(f.push[0].body))) === '{"titel":"Boris","text":"Na, heute schon eingetragen?"}');
 f = await funktion({ kopf: plan, challenge: [zeile({ art: 'neu', name: 'Lü 🐰', beginn: '2027-01-01', dauer: 7, ab_heute: false })] }); ok('Umlaut und Emoji kommen nach dem Entschlüsseln unverändert an', JSON.parse(auf(f.push[0].body)).titel === 'Lü 🐰');
 ok('Zeitplan: gilt höchstens bis Mitternacht', +f.push[0].headers.TTL <= 21600 && +f.push[0].headers.TTL > 21590 && f.push[0].redirect === 'manual');
 ok('neuer Server-Schlüssel nur in apikey', f.rufe[0].headers.apikey === 'sb_secret_test' && !f.rufe[0].headers.Authorization);
@@ -102,8 +102,8 @@ ok('Challenge: Titel, Text und Art', auf(f.push[0].body) === '{"titel":"Lucas","
 ok('Challenge: gilt nur bis zum Ende der Zeit, eigener Zähler', +f.push[0].headers.TTL <= 3600 && +f.push[0].headers.TTL > 3590 && f.o.faellig === 0 && f.o.challenge.gesendet === 1);
 f = await funktion({ kopf: plan, challenge: [cz({ rest_sekunden: 0 })] }); ok('Challenge: Zeit vorbei, nichts gesendet', !f.push.length);
 f = await funktion({ kopf: plan, challenge: [cz({ art: 'ende' })] });
-ok('Challenge vorbei: Purrpose, ohne Namen', auf(f.push[0].body) === '{"titel":"Purrpose","text":"Die Challenge ist vorbei! Schau in Purrpose, wer gewonnen hat.","art":"challenge-ende"}');
-for (const [n, name] of [['fehlt', null], ['leer', '   '], ['nur Umbruch', '\n\t'], ['nur unsichtbar', '\u202e\u200f']]) { const i = challengeInhalt(cz({ name })); ok('Name ' + n + ': Purrpose', i.titel === 'Purrpose' && i.text === OHNE && i.art === 'challenge-neu', JSON.stringify(i)); }
+ok('Challenge vorbei: Boris, ohne Namen', auf(f.push[0].body) === '{"titel":"Boris","text":"Die Challenge ist vorbei! Schau in Purrpose, wer gewonnen hat.","art":"challenge-ende"}');
+for (const [n, name] of [['fehlt', null], ['leer', '   '], ['nur Umbruch', '\n\t'], ['nur unsichtbar', '\u202e\u200f']]) { const i = challengeInhalt(cz({ name })); ok('Name ' + n + ': Boris', i.titel === 'Boris' && i.text === OHNE && i.art === 'challenge-neu', JSON.stringify(i)); }
 ok('Name: Umbrüche und Steuerzeichen weg', challengeInhalt(cz({ name: ' Lu\r\ncas\u2028\u0000 \u202eX ' })).titel === 'Lu cas X');
 ok('Name: 40 Zeichen, Emoji bleibt ganz', challengeInhalt(cz({ name: 'a'.repeat(39) + '🐰🐰' })).titel === 'a'.repeat(39) + '🐰');
 ok('Text: 1 Tag, heute', challengeInhalt(cz({ dauer: 1, ab_heute: true })).text === 'Neue Challenge: 1 Tag ab heute. Machst du mit?');
@@ -130,7 +130,7 @@ const fenster = (url, geht = true) => ({ url, focus: async () => { if (!geht) th
 vm.runInNewContext(lies('sw.js'), { URL, location: { origin: 'x' }, caches: {}, self: { addEventListener: (n, h) => { horcher[n] = h; }, registration: { scope: 'https://x/hasedb/', showNotification: async (t, o) => { gezeigt.push([t, o]); } }, clients: { matchAll: async () => offen, openWindow: async (u) => { geoeffnet.push('neu ' + u); } } } });
 const ruf = async (n, o) => { warten = null; horcher[n]({ ...o, waitUntil: (p) => { warten = p; } }); await warten; };
 const daten = (t) => ({ data: { json: () => JSON.parse(t) } });
-const TITEL = 'Purrpose', TEXT = 'Der Kater fragt: Wie war heute?';
+const TITEL = 'Boris', TEXT = 'Na, heute schon eingetragen?';
 for (const [n, o, titel, text] of [['Titel und Text', daten('{"titel":"T","text":"Probe"}'), 'T', 'Probe'], ['ohne Titel', daten('{"text":"Probe"}'), TITEL, 'Probe'], ['ohne Text', daten('{"titel":"T"}'), 'T', TEXT],
   ['beides leer', daten('{"titel":"","text":""}'), TITEL, TEXT], ['leer', { data: null }, TITEL, TEXT], ['kaputt', daten('{'), TITEL, TEXT], ['null', daten('null'), TITEL, TEXT], ['falsche Art', daten('{"titel":1,"text":5}'), TITEL, TEXT]]) {
   gezeigt.length = 0; await ruf('push', o); ok('Push zeigt immer etwas: ' + n, gezeigt.length === 1 && gezeigt[0][0] === titel && gezeigt[0][1].body === text);
@@ -190,15 +190,13 @@ function geraet(o = {}) {
   g.start(); return g;
 }
 const an = async (o) => { const g = geraet(o); await g.app.pruefe('lucas'); await g.app.schalten('lucas', 'an', true); return g; };
-ok('96 Viertelstunden', ZEITEN.length === 96 && ZEITEN[0] === '00:00' && ZEITEN[73] === '18:15' && ZEITEN[95] === '23:45');
 
 let g = geraet(); await g.app.pruefe('lucas');
 ok('Start fragt nie nach der Erlaubnis', g.gefragt === 0 && !g.app.stand.an && g.app.stand.bereit && !g.abo);
 g.app.schalten('lucas', 'an', true); ok('Tipp fragt sofort', g.gefragt === 1);
 await g.app.pruefe('lucas');
-ok('eingeschaltet mit Vorgaben 18:00 und 14:00', g.app.stand.an && g.zeilen.length === 1 && g.zeilen[0].zeit_woche === '18:00:00' && g.zeilen[0].zeit_ende === '14:00:00');
-ok('Uhrzeit Sa/So ändern', await g.app.zeitSetzen('ende', '15:45') === '' && g.zeilen[0].zeit_ende === '15:45' && g.zeilen[0].zeit_woche === '18:00:00');
-ok('krumme Uhrzeit geht nicht', await g.app.zeitSetzen('ende', '15:46') !== '' && g.app.stand.ende === '15:45');
+ok('eingeschaltet, die Datenbank bekommt weiter zwei Uhrzeiten', g.app.stand.an && g.zeilen.length === 1 && g.zeilen[0].zeit_woche === '18:00:00' && g.zeilen[0].zeit_ende === '14:00:00');
+g.zeilen[0].zeit_ende = '15:45:00';   // hat ein Browser mit v35 gewählt
 let vorher = g.abo; g.start(); await g.app.pruefe('lucas');
 ok('nächster Start: alles passt, nichts neu', g.abo === vorher && g.app.stand.an && g.app.stand.ende === '15:45' && g.gefragt === 1);
 ok('Probe geht an dieses Gerät', await g.app.probe('lucas') === 'Probe ist unterwegs' && g.geprobt === g.abo.endpoint);
@@ -252,7 +250,7 @@ for (const von of FAELLE) for (const nach of FAELLE) {
 }
 g = geraet(); await g.app.pruefe('lucas'); g.app.schalten('lucas', 'challenges', true); ok('Challenges: Tipp fragt sofort', g.gefragt === 1); await g.app.pruefe('lucas');
 ok('nur Challenges: Erinnerung bleibt aus', stehen(g) === '01' && g.rpc === 'geraet_eintragen');
-ok('nur Challenges: Uhrzeit lässt sich merken, Probe geht', await g.app.zeitSetzen('woche', '19:00') === '' && g.zeilen[0].zeit_woche === '19:00' && await g.app.probe('lucas') === 'Probe ist unterwegs');
+ok('nur Challenges: Probe geht', await g.app.probe('lucas') === 'Probe ist unterwegs');
 g.abo = null; g.start(); await g.app.pruefe('lucas'); ok('Abo weg: Schalter bleiben', stehen(g) === '01' && db(g) === '01');
 g.zeilen = []; g.start(); await g.app.pruefe('lucas'); ok('Zeile weg: Schalter bleiben', stehen(g) === '01' && db(g) === '01');
 g.netz = false; g.start(); await g.app.pruefe('lucas'); ok('ohne Netz: Schalter wie gemerkt', stehen(g) === '01' && !g.app.stand.bereit);

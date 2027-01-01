@@ -1,9 +1,9 @@
 /* Purrpose – Rückblick auf einen Monat als Bild (1080 × 1350). Rechnung: L.rueckblick in logik.js.
  * Gezeichnet wird nur auf dem Gerät (Canvas), nichts wird hochgeladen. Nur die eigenen Werte, keine Namen.
  * Es geht immer um eine Art. o: { art, allein } – allein = die Person zählt nur Gras, dann heißt es wie immer „rauchfrei“. */
-import { himmel, kalenderHaus, fenster } from './welt/haeuser.js?v=35';
-import { kater, einmal } from './welt/figur.js?v=35';
-import { ARTEN } from './arten.js?v=35';
+import { himmel, kalenderHaus, fenster, tagNummer } from './welt/haeuser.js?v=36';
+import { kater, einmal } from './welt/figur.js?v=36';
+import { ARTEN } from './arten.js?v=36';
 
 export const BREITE = 1080, HOEHE = 1350;
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -42,7 +42,7 @@ function gassen(d) {
 function szene(d, haltung, zeug, art, x2) {
   const G = gassen(d), ZUSTAND = { frei: 'frei', rauch: 'zu', offen: 'offen' }, lichter = d.felder.filter((f) => f === 'frei').map(() => art);
   const teil = (x, y, s, i) => `<g transform="translate(${x} ${y}) scale(${s})">${einmal(i)}</g>`;
-  const haeuser = d.felder.map((f, i) => { const [x, y] = G.ort(i); return teil(x, y, 2, kalenderHaus([{ art, z: ZUSTAND[f] || 'offen' }], i + 1, G.b / 2, (G.h - 34) / 2, { zu: f === 'zukunft' })); }).join('');
+  const haeuser = d.felder.map((f, i) => { const [x, y] = G.ort(i); return teil(x, y, 2, kalenderHaus([{ art, z: ZUSTAND[f] || 'offen' }], tagNummer(d.jahr, d.monat, i + 1), G.b / 2, (G.h - 34) / 2, { zu: f === 'zukunft' })); }).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${BREITE}" height="${HOEHE}" viewBox="0 0 ${BREITE} ${HOEHE}">${teil(0, 0, 2, himmel(BREITE / 2, HOEHE / 2, lichter, { mond: [418, 136, 92], unten: 370, frei: 20, ohne: [30, 30, 300, 300] }))}
     <rect y="632" width="${BREITE}" height="${HOEHE - 632}" fill="${BODEN}"/><rect x="630" y="486" width="404" height="160" fill="#423a96"/><path d="M612 510Q606 488 626 474L690 424Q706 410 730 410H940Q962 410 976 424L1038 474Q1058 488 1052 510Z" fill="#e0685f"/>
     ${teil(716, 168, haltung === 'schlaf' ? 1.16 : 1.1, `<g>${kater(haltung, { zeug })}</g>`)}${haeuser}

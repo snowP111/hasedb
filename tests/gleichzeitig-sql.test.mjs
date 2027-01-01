@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
-import { SQL, ALT, AKTIV, GRUNDLAGE, KONTEN } from './sql-grundlage.mjs';
+import { SQL, ALT, AKTIV, AKTIV_B, GRUNDLAGE, KONTEN } from './sql-grundlage.mjs';
 if (!process.env.ECHT) { console.log('ÜBERSPRUNGEN: ECHT nicht gesetzt, gleichzeitige Zugriffe wurden nicht geprüft (siehe Kopf der Datei).'); process.exit(0); }
 const holen = createRequire(path.join(path.resolve(process.env.ECHT), 'x.js')), pg = holen('pg');
 let gut = 0, schlecht = 0;
@@ -78,6 +78,25 @@ try {
     if (alle.length !== 40 || new Set(alle).size !== 40) doppelt = `${alle.length} statt 40: ${alle.filter((x) => !x.startsWith('https')).join()}`;
   }
   ok('10 × acht Läufe zugleich, 40 Geräte: jedes genau einmal', !doppelt, doppelt);
+
+  // ---------------------------------------------------------------- Boris: 14:30 und 21:00 (umbau-boris.sql)
+  await chef.query(SQL.B); gleich('umbau-boris aktiv', Object.values((await q(AKTIV_B))[0]), [true, true, true]);
+  const BELEGE = (t) => `select adresse from public.geraete_belegen('2027-01-04 ${t}+01')`; let falsch = '';
+  for (let r = 0; r < 10; r++) {
+    await chef.query('delete from public.geraete'); await chef.query(`insert into public.geraete (user_id, adresse, p256dh, auth, seit) select user_id, adresse, p256dh, auth, '2026-12-01' from (values ${geraete(40)}) g (user_id, adresse, p256dh, auth)`.replace('select user_id', 'select user_id::uuid'));
+    for (const t of ['14:30', '14:45', '21:00', '21:15']) {
+      const alle = (await Promise.all(leute.map((c) => anfrage(c, '', BELEGE(t), 'service_role')))).flatMap((x) => (Array.isArray(x) ? x.map((z) => z.adresse) : [String(x)])), soll = /45|15/.test(t) ? 0 : 40;
+      if (alle.length !== soll || new Set(alle).size !== soll) falsch = `${t}: ${alle.length} statt ${soll}`;
+    }
+  }
+  ok('10 × acht Läufe zugleich je Zeit, 40 Geräte: um 14:30 und 21:00 jedes genau einmal', !falsch, falsch);
+  {
+    await chef.query('update public.geraete set zuletzt_zeit = null, zuletzt_erinnert = null'); const [a, b] = leute, p = await pid(b);
+    await beginne(a, 'service_role', ''); const erster = (await a.query(BELEGE('21:00'))).rows.length, zweiter = anfrage(b, '', BELEGE('21:00'), 'service_role');
+    ok('der zweite Lauf wartet auf den ersten', await wartet(p)); await a.query('commit'); gleich('… und bekommt dann nichts', [erster, await zweiter], [40, []]);
+    await chef.query('update public.geraete set zuletzt_zeit = null, zuletzt_erinnert = null'); await beginne(a, 'service_role', ''); await a.query(BELEGE('21:00')); const dann = anfrage(b, '', BELEGE('21:00'), 'service_role');
+    ok('der zweite Lauf wartet wieder', await wartet(p)); await a.query('rollback'); gleich('bricht der erste ab, übernimmt der zweite', (await dann).length, 40);
+  }
 
   // ---------------------------------------------------------------- Umbau, während jemand startet
   await leer(); const [a, b] = leute, p = await pid(b);

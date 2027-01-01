@@ -3,19 +3,19 @@
  * Zählen je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Gezählt werden Gras (rauchtage), Zigaretten, Bier … (zaehltage), siehe arten.js.
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, zaehltage, gewohnheiten, ziele, profile, orte, challenges, challenge_teilnahme). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=35';
-import * as W from './welt/haeuser.js?v=35';
-import { katerSvg, einmal, FREMD } from './welt/figur.js?v=35';
-import { Seiten } from './seiten.js?v=35';
-import { rege } from './symbole.js?v=35';
-import { griff } from './griff.js?v=35';
-import { gefuehl } from './gefuehl.js?v=35';
-import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=35';
-import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=35';
-import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=35';
-import { hintergrund } from './speichern.js?v=35';
-import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=35';
-import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=35';
+import * as F from './welt/formen.js?v=36';
+import * as W from './welt/haeuser.js?v=36';
+import { katerSvg, einmal, FREMD } from './welt/figur.js?v=36';
+import { Seiten } from './seiten.js?v=36';
+import { rege } from './symbole.js?v=36';
+import { griff } from './griff.js?v=36';
+import { gefuehl } from './gefuehl.js?v=36';
+import { erinnerung, SATZ } from './erinnerung.js?v=36';
+import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=36';
+import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=36';
+import { hintergrund } from './speichern.js?v=36';
+import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=36';
+import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=36';
 
 (function () {
   const C = window.HASE_CONFIG, L = window.Logik;
@@ -520,7 +520,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=35';
   const zustand = (art, k) => W.zustand(tageVon(ich(), art)[k], L.grenzeAm(meineZiele(art), k));
   const fensterAm = (k, arten) => arten.map((art) => ({ art, z: zustand(art, k) }));
   /** Feste Nummer eines Tages: Danach richten sich Dach und Farbe, darum sieht ein Haus immer gleich aus. */
-  const tagNr = (k) => Math.round(Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8)) / 864e5);
+  const tagNr = (k) => W.tagNummer(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8));
   /** Ein Tag mit allen Arten in Worten, für VoiceOver. */
   function sageTag(k, arten) {
     const d = L.ausIso(k), h = L.iso(L.heute());
@@ -1004,7 +1004,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=35';
     $('#kal-titel').textContent = j === heute.getFullYear() ? MONATE[mo] : `${MONATE[mo]} ${j}`; $('#kal-vor').disabled = new Date(j, mo + 1, 1) > heute;
     // Häuser so groß, wie es der Platz bis zum Boden erlaubt. Es zählen immer sechs Wochen, damit beim Blättern nichts springt
     const szene = $('#kalender-szene'), rest = [...szene.children].filter((x) => !x.matches('#kalender, .meldungen')).reduce((a, x) => a + x.offsetHeight, 0) + parseFloat(getComputedStyle(szene).paddingTop) + 76;   // 52 davon für „Tage offen“: Kommt die Zeile später, bleiben die Häuser gleich groß
-    const zh = Math.round(Math.max(64, Math.min(breit() ? 118 : 108, (sz - rest) / Math.max(5, zeilen)))), zb = Math.min(breit() ? 92 : 60, Math.max(44, (B - 16) / 7));
+    // Auf dem kleinen iPhone nehmen sie den Vorrat für „Tage offen“ mit, bis 74 px: Sonst bliebe über den Fenstern kein Platz für Dächer und Boris
+    const wochen = Math.max(5, zeilen), zh = Math.round(Math.max(64, Math.min(74, (sz - rest + 90) / wochen), Math.min(breit() ? 118 : 108, (sz - rest) / wochen))), zb = Math.min(breit() ? 92 : 60, Math.max(44, (B - 16) / 7));
     let k = `<div class="wochentage" aria-hidden="true">${WT_KURZ.map((w) => `<span style="width:${zb}px">${w}</span>`).join('')}</div>`, ziele = false, zu = false;
     for (let z = 0; z < zeilen; z++) {
       k += '<div class="gasse">';
@@ -1012,7 +1013,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=35';
         const d = z * 7 + i - versatz + 1; if (d < 1 || d > tageImMonat) { k += `<i style="width:${zb}px"></i>`; continue; }
         const dat = new Date(j, mo, d), iso = L.iso(dat), zuk = dat > heute, fe = fensterAm(iso, arten), w = tagWartet(iso, arten), n = tageVon(ich(), arten[0])[iso];
         if (arten.some((a) => L.grenzeAm(meineZiele(a), iso) > 0)) ziele = true; if (fe.some((x) => x.z === 'zu')) zu = true;
-        k += `<button class="tag${iso === hIso ? ' heute' : ''}${w ? ' wartet' : ''}" data-tag="${iso}" aria-label="${esc(zuk ? `${WT[dat.getDay()]}, ${d}. ${MONATE[mo]}` : sageTag(iso, arten))}${w ? ', wartet' : ''}" style="width:${zb}px;height:${zh}px" ${zuk ? 'disabled' : ''}>${W.kalenderHaus(fe, tagNr(iso), zb, zh - 22, { zu: zuk, zahl: arten.length === 1 && n > 0 ? n : 0 })}<span>${d}</span></button>`;
+        k += `<button class="tag${iso === hIso ? ' heute' : ''}${w ? ' wartet' : ''}" data-tag="${iso}" aria-label="${esc(zuk ? `${WT[dat.getDay()]}, ${d}. ${MONATE[mo]}` : sageTag(iso, arten))}${w ? ', wartet' : ''}" style="width:${zb}px;height:${zh}px" ${zuk ? 'disabled' : ''}>${W.kalenderHaus(fe, tagNr(iso), zb, zh - 22, { zu: zuk, heute: iso === hIso, zahl: arten.length === 1 && n > 0 ? n : 0 })}<span>${d}</span></button>`;
       }
       k += '</div>';
     }
@@ -1482,20 +1483,16 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=35';
   });
 
   // ------------------------------------------------------------------ Mitteilungen (Push auf diesem Gerät): Erinnerung und Challenges
-  const zeitWahl = ZEITEN.map((z) => `<option>${z}</option>`).join('');
-  $('#er-woche').innerHTML = $('#er-ende').innerHTML = zeitWahl;
   function zeigeErinnerung(s) {
     $('#er-an').checked = s.an; $('#er-an').disabled = !s.bereit;
     $('#er-challenges').checked = s.challenges; $('#er-challenges').disabled = !(s.bereit && s.mitChallenges);
-    $('#er-woche').value = s.woche; $('#er-ende').value = s.ende;
-    $('#er-woche').disabled = $('#er-ende').disabled = !s.bereit; $('#er-probe').disabled = !((s.an || s.challenges) && s.bereit);
+    $('#er-probe').disabled = !((s.an || s.challenges) && s.bereit);
     const satz = s.satz || (s.bereit && !s.mitChallenges ? SATZ.challenges : '');
     $('#er-satz').textContent = satz; $('#er-satz').hidden = !satz;
   }
   const Erinnerung = erinnerung({ sb, schluessel: C.pushSchluessel || '', fenster: window, wechsel: zeigeErinnerung });
   zeigeErinnerung(Erinnerung.stand);
   for (const [id, art] of [['#er-an', 'an'], ['#er-challenges', 'challenges']]) $(id).addEventListener('change', (e) => { const wert = e.target.checked; $('#er-an').disabled = $('#er-challenges').disabled = true; Erinnerung.schalten(ich(), art, wert); });
-  for (const art of ['woche', 'ende']) $('#er-' + art).addEventListener('change', async (e) => { const f = await Erinnerung.zeitSetzen(art, e.target.value); meldung(f || 'Uhrzeit gespeichert', f ? 5000 : undefined); });
   $('#er-probe').addEventListener('click', async (e) => { const t = await warteAuf(e.currentTarget, 'Wird geschickt …', () => Erinnerung.probe(ich())); if (t) meldung(t, 5000); zeigeErinnerung(Erinnerung.stand); });
 
   $('#opt-3d').addEventListener('change', (e) => { if (!window.Karte.gestartet()) try { localStorage.setItem('hasedb.karte.3d', JSON.stringify(e.target.checked)); } catch (err) { /* egal */ } });

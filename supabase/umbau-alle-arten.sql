@@ -5,7 +5,7 @@
 --
 --   challenges.art    – worum es geht. Was es schon gibt, bleibt Gras.
 --   challenge_starten – nimmt die Art an. Ohne Angabe Gras, so starten Browser mit v34 weiter.
---   geraete_belegen   – erinnert, wenn heute bei mindestens einer verfolgten Art etwas fehlt
+--   geraete_belegen   – erinnert, wenn heute bei mindestens einer verfolgten Art etwas fehlt (die Uhrzeiten regelt inzwischen umbau-boris.sql)
 --
 -- Die älteren Dateien im Repo erkennen diesen Stand und lassen die beiden Funktionen in Ruhe. Alte Kopien, die noch im
 -- SQL Editor gespeichert sind, tun das nicht: Bitte nicht mehr ausführen. Ist es doch passiert, diese Datei noch einmal ausführen.
@@ -74,6 +74,10 @@ grant execute on function public.challenge_starten(date, integer, text) to authe
 -- Wie bisher ein einziger Befehl: Überschneiden sich zwei Läufe, wartet der zweite auf die Zeile, prüft sie neu und lässt sie aus.
 -- zuletzt_erinnert bleibt die Sperre, darum kommt auch am Tag des Umbaus höchstens eine Erinnerung je Gerät.
 -- Was jemand verfolgt, steht in gewohnheiten und gilt wie in arten.js: ohne Zeile nur Gras, und ist gar nichts an, auch Gras.
+-- umbau-boris.sql hat eine neuere Fassung. Ist sie da, bleibt sie: Diese Datei dreht sie nicht zurück.
+do $wenn$ begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'geraete' and column_name = 'zuletzt_zeit') then return; end if;
+  execute $alt$
 create or replace function public.geraete_belegen(p_jetzt timestamptz default now())
 returns table (id uuid, adresse text, p256dh text, auth text, rest_sekunden integer)
 language sql volatile security definer set search_path = '' as $$
@@ -99,6 +103,8 @@ language sql volatile security definer set search_path = '' as $$
 $$;
 revoke all on function public.geraete_belegen(timestamptz) from public, anon, authenticated, service_role;
 grant execute on function public.geraete_belegen(timestamptz) to service_role;
+  $alt$;
+end $wenn$;
 
 commit;
 

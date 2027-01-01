@@ -62,6 +62,19 @@ F['Vergleich: müde bei der Hälfte, schläft nur ohne Daten'] = async (ok) => {
 };
 
 // Alle Ansichten: 44-px-Ziele, Namen für VoiceOver, nichts ragt seitlich heraus oder ist abgeschnitten
+// Kalender: ein Monat mit sechs Wochen und der heutige Tag, im Browser gemessen
+for (const g of ['iPhone 13', 'iPhone SE', 'klein', 'Mac']) for (const k of [1, 3]) F[`Kalender: ${g}, ${k} ${k > 1 ? 'Arten' : 'Art'}`] = async (ok) => {
+  const G = await auf(daten({ k }), GERAETE[g] ? { kontext: { viewport: GERAETE[g] } } : { mac: true }), dachVon = (wo) => G.p.evaluate((w) => { const x = document.querySelector(w + ' svg'), d = x && [...x.querySelectorAll('g > path')].find((y) => /^#/.test(y.getAttribute('fill') || '')); return d && d.getAttribute('d') + d.getAttribute('fill'); }, wo);
+  const gestern = iso(1), start = await dachVon(`#zeile [data-tag="${gestern}"]`); await G.reiter('kalender'); await pause(G, 500);
+  const miss = () => G.p.evaluate(() => { const r = (x) => { const a = x.getBoundingClientRect(); return { o: a.top, u: a.bottom, l: a.left, r: a.right, b: a.width, h: a.height }; }; return [...document.querySelectorAll('.gasse')].map((z) => [...z.querySelectorAll('.tag')].map((t) => ({ tag: t.dataset.tag, zu: t.disabled, feld: r(t), zahl: r(t.querySelector('span')), dach: r(t.querySelector('svg > g[transform*="scale"]')), fenster: [...t.querySelectorAll('svg > g:has(> defs)')].map((f) => r(f.querySelector(':scope > path'))), boris: t.querySelector('.boris') && r(t.querySelector('.boris')) }))); });
+  const pruefeMonat = (wochen, was) => { const alle = wochen.flat(); ok(`${was}: jeder Tag mindestens 44 px`, alle.every((t) => t.feld.b >= 44 && t.feld.h >= 44)); ok(`${was}: Fenster einer Reihe auf gleicher Höhe`, wochen.every((w) => new Set(w.flatMap((t) => t.fenster.map((f) => f.o.toFixed(1)))).size <= 1)); ok(`${was}: Dächer berühren sich nicht`, wochen.every((w) => w.every((t, i) => !i || t.dach.l > w[i - 1].dach.r + 0.5))); ok(`${was}: kommende Tage ohne Fenster`, alle.every((t) => !t.zu || !t.fenster.length)); };
+  const jetzt = await miss(), heute = jetzt.flat().find((t) => t.tag === iso(0)); pruefeMonat(jetzt, 'dieser Monat'); ok('nur heute sitzt Boris auf dem Dach', jetzt.flat().every((t) => !t.boris || t === heute) && (g === 'klein' || !!heute.boris));
+  if (heute.boris) ok('Boris verdeckt kein Fenster und keine Zahl', heute.fenster.every((f) => heute.boris.u < f.o) && heute.boris.u < heute.zahl.o && heute.boris.o >= heute.feld.o - 0.5, JSON.stringify(heute));
+  if (gestern.slice(0, 7) !== iso(0).slice(0, 7)) { await G.p.click('#kal-zurueck'); await pause(G, 300); } ok('gestern: dasselbe Dach wie auf Start', !!start && (await dachVon(`#kalender [data-tag="${gestern}"]`)) === start);
+  let w = []; for (let i = 0; i < 12 && w.length !== 6; i++) { await G.p.click('#kal-zurueck'); await pause(G, 120); w = await miss(); } ok('sechs Wochen gefunden', w.length === 6); pruefeMonat(w, 'sechs Wochen');
+  const hoehen = w.filter((x) => x.length === 7).map((x) => { const d = x.map((t) => t.dach.u); return Math.max(...d) - Math.min(...d); }); ok('die Höhen sind in jeder vollen Woche verschieden', hoehen.every((h) => h >= (g === 'klein' ? 2 : 5)), hoehen.map((h) => h.toFixed(1)).join()); return G;
+};
+
 const SEITEN = ['start', 'kalender', 'vergleich', 'ich', 'sorten', 'statistik'];
 const messe = (G) => G.p.evaluate(() => {
   const s = document.querySelector('.ansicht:not([hidden])'), B = document.querySelector('#app').clientWidth, sieht = (e) => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 0, wer = (e) => (e.id ? '#' + e.id : e.className?.baseVal ?? e.className) + ' ' + (e.textContent || '').trim().slice(0, 20), rollt = (e) => e.closest('.strasse, .tuerme');

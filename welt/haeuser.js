@@ -1,6 +1,7 @@
 // Purrpose – Häuser, Fenster, Himmel, Türme und Dachboden (Entwurf A, entwurf/a-daecher.js). Nur Zeichnung: Jede Funktion bekommt fertige Zustände und gibt SVG zurück.
 // Kennungen heißen §…, erst einmal() aus figur.js macht sie eindeutig.
-import { n, wurf, licht, dunkel, zeichen, glas, WAND, DACH } from './formen.js?v=35';
+import { n, wurf, licht, dunkel, zeichen, glas, WAND, DACH } from './formen.js?v=36';
+import { katerKopf } from './figur.js?v=36';
 
 /** Dach über einer Wand von x bis x + b, Unterkante y */
 export function dach(art, x, b, y, f, h = 56, strich = 8) {
@@ -47,12 +48,22 @@ export function himmel(W, H, lichter, o = {}) {
   return `<svg class="bild" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><linearGradient id="§h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16164a"/><stop offset=".45" stop-color="#3a2f80"/><stop offset=".72" stop-color="#8a4f98"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#§h)"/>${sterne}${mr ? `<circle cx="${n(mx)}" cy="${n(my)}" r="${n(mr * 1.24)}" fill="#ffd76a" opacity=".13"/><circle cx="${n(mx)}" cy="${n(my)}" r="${n(mr)}" fill="#ffdf8a"/><g fill="#f7c968">${krater(-0.55, -0.3, 0.15)}${krater(0.62, 0.2, 0.11)}${krater(0.4, -0.62, 0.08)}</g>` : ''}${hinten}${vorn}<g class="lichter">${an}</g></svg>`;
 }
 
+/** Feste Nummer eines Tages, m = 0–11 */
+export const tagNummer = (j, m, t) => Math.round(Date.UTC(j, m, t) / 864e5);
+/** Bauplan eines Tages: Alles folgt aus seiner festen Nummer, darum steht auf Start und im Kalender dasselbe Haus. hoch = 0 (niedrig) bis 1 */
+export const bauplan = (nr) => ({ art: nr % 4, dach: DACH[nr % 5], wand: WAND[nr % 5], kamin: nr % 3 === 1 ? '' : DACH[(nr + 1) % 5], hoch: ((nr * 37 + Math.floor(nr / 7) * 11) % 64) / 63 });
+/** Schornstein, Wand und Dach eines Hauses. Gezeichnet für 118 × 52, hier auf Breite b und Dachhöhe r gebracht. y = Dachkante, unten = Boden */
+function huelle({ art, dach: f, wand, kamin }, { x, b, y, r, unten }) {
+  const s = b / 118, v = r / 52;
+  return `${kamin ? `<rect x="${n(x + b * 0.68)}" y="${n(y - 60 * v)}" width="${n(17 * s)}" height="${n(46 * v)}" rx="${n(4 * s)}" fill="${kamin}"/>` : ''}<rect x="${n(x)}" y="${n(y - 14 * v)}" width="${n(b)}" height="${n(unten - y + 14 * v)}" fill="${wand}"/><g transform="translate(${n(x)} ${n(y)}) scale(${s.toFixed(3)} ${v.toFixed(3)})">${dach(art, 0, 118, 0, f, 52)}</g>`;
+}
+
 /** Haus eines früheren Tages. fenster = [{ art, z }], nr = feste Nummer des Tages, damit es immer gleich aussieht */
 export const ALT = 138;
 export function altesHaus(fenstern, nr) {
-  const B = ALT, b = 118, wh = 282 + (nr * 37) % 64, dh = 52, h = wh + dh + 16, x = (B - b) / 2, k = fenstern.length, fb = k === 1 ? 58 : k <= 3 ? 29 : 20, fh = k === 1 ? 72 : 42, lu = k === 1 ? 0 : k <= 3 ? 7 : 4, x0 = B / 2 - (k * fb + (k - 1) * lu) / 2, fy = h - 226;
+  const B = ALT, b = 118, plan = bauplan(nr), h = 350 + Math.round(plan.hoch * 63), k = fenstern.length, fb = k === 1 ? 58 : k <= 3 ? 29 : 20, fh = k === 1 ? 72 : 42, lu = k === 1 ? 0 : k <= 3 ? 7 : 4, x0 = B / 2 - (k * fb + (k - 1) * lu) / 2, fy = h - 226;
   const f = fenstern.map(({ art, z }, j) => { const fx = x0 + j * (fb + lu); return `${hell(z) ? schein(fx + fb / 2, fy + fh / 2, fb * 0.95, art) : ''}<g transform="translate(${n(fx)} ${fy})">${fenster(art, z, fb, fh, { k: j })}</g>`; }).join('');
-  return { h, svg: `<svg width="${B}" height="${h}" viewBox="0 0 ${B} ${h}" aria-hidden="true"><rect x="${n(x + b * 0.68)}" y="6" width="17" height="46" rx="4" fill="${DACH[(nr + 1) % 5]}"/><rect x="${x}" y="${dh}" width="${b}" height="${wh + 20}" fill="${WAND[nr % 5]}"/>${dach(nr % 4, x, b, dh + 14, DACH[nr % 5], dh)}${f}</svg>` };
+  return { h, svg: `<svg width="${B}" height="${h}" viewBox="0 0 ${B} ${h}" aria-hidden="true">${huelle(plan, { x: 10, b, y: 66, r: 52, unten: h })}${f}</svg>` };
 }
 /** Die Häuser rechts von heute: Dort hat noch kein Tag angefangen */
 export const morgenHaus = (i) => { const h = 300 + i * 30 % 50; return `<svg width="138" height="${h}" viewBox="0 0 138 ${h}"><rect x="10" y="52" width="118" height="400" fill="#2a2768"/>${dach((i + 1) % 4, 10, 118, 66, '#373180', 52)}</svg>`; };
@@ -62,17 +73,30 @@ export function heuteMasse(W, H, k, breit, nachts) {
   const b = Math.min(breit ? 380 : 306, Math.max(240, W - 112)), flach = H < 620, lu = k > 3 ? 8 : 12, oben = nachts ? 62 : 24, fb = k === 1 ? b * 0.68 : (b - 36 - lu * (k - 1)) / k, fh = (k === 1 ? 126 : 112) - (flach ? 24 : 0), dh = 96, wh = (flach ? 308 : 330) + (nachts ? 48 : 0);
   return { b, B: b + 20, fb, fh, lu, dh, wh, h: wh + dh, oben, kater: Math.max(0, Math.min(196, H - wh - dh - 58)) };
 }
+/** Rotes Dach mit Schornstein, auf Start und im Kalender. Links oben bei 0/0, Dachkante bei dh */
+const heuteKamin = (b) => `<rect x="${n(10 + b * 0.8)}" y="6" width="30" height="74" rx="6" fill="#b8518a"/><rect x="${n(5 + b * 0.8)}" y="0" width="40" height="14" rx="6" fill="#d76ba4"/>`;
+const heuteDach = (b, B, dh) => `<path d="M0 ${dh}Q-2 ${dh - 8} 5 ${dh - 14}L${n(b * 0.17)} 26Q${n(b * 0.19)} 18 ${n(b * 0.24)} 18H${n(b * 0.8)}Q${n(b * 0.84)} 18 ${n(b * 0.87)} 26L${B - 5} ${dh - 14}Q${B + 2} ${dh - 8} ${B} ${dh}Z" fill="#e0685f"/><path d="M${n(b * 0.24)} 18H${n(b * 0.8)}Q${n(b * 0.84)} 18 ${n(b * 0.87)} 26L${n(b * 0.875)} 30H${n(b * 0.165)}L${n(b * 0.17)} 26Q${n(b * 0.19)} 18 ${n(b * 0.24)} 18Z" fill="#f48a78"/>`;
 export function heuteHaus({ b, B, dh, wh, h }) {
-  const x = 10;
-  return `<svg width="${B}" height="${h}" viewBox="0 0 ${B} ${h}" aria-hidden="true"><rect x="${n(x + b * 0.8)}" y="6" width="30" height="74" rx="6" fill="#b8518a"/><rect x="${n(x + b * 0.8 - 5)}" y="0" width="40" height="14" rx="6" fill="#d76ba4"/><rect x="${x}" y="${dh - 12}" width="${b}" height="${wh + 20}" fill="#423a96"/><path d="M0 ${dh}Q-2 ${dh - 8} 5 ${dh - 14}L${n(b * 0.17)} 26Q${n(b * 0.19)} 18 ${n(b * 0.24)} 18H${n(b * 0.8)}Q${n(b * 0.84)} 18 ${n(b * 0.87)} 26L${B - 5} ${dh - 14}Q${B + 2} ${dh - 8} ${B} ${dh}Z" fill="#e0685f"/><path d="M${n(b * 0.24)} 18H${n(b * 0.8)}Q${n(b * 0.84)} 18 ${n(b * 0.87)} 26L${n(b * 0.875)} 30H${n(b * 0.165)}L${n(b * 0.17)} 26Q${n(b * 0.19)} 18 ${n(b * 0.24)} 18Z" fill="#f48a78"/></svg>`;
+  return `<svg width="${B}" height="${h}" viewBox="0 0 ${B} ${h}" aria-hidden="true">${heuteKamin(b)}<rect x="10" y="${dh - 12}" width="${b}" height="${wh + 20}" fill="#423a96"/>${heuteDach(b, B, dh)}</svg>`;
 }
 /** Ein Fenster mit Zeichen und Schein, für das heutige Haus und das Blatt */
 export const grossesFenster = (art, z, b, h, mehr) => `${hell(z) ? schein(b / 2, h / 2, b * 0.86, art) : ''}${fenster(art, z, b, h, { zeichen: true, mehr })}`;
 
-/** Ein Haus im Kalender, zb × hh. zu = Tag in der Zukunft, zahl = Anzahl im einzigen Fenster */
-export function kalenderHaus(fenstern, nr, zb, hh, { zu = false, zahl } = {}) {
-  const b = zb - 7, wy = hh * 0.36, k = fenstern.length, fh = k === 1 ? Math.min(32, hh * 0.5) : Math.min(26, hh * 0.4), fb = k === 1 ? fh * 0.84 : (b - 12 - (k - 1) * 3) / k, x0 = (zb - k * fb - (k - 1) * 3) / 2, fy = wy + (hh - wy - fh) / 2 + 1;
-  return `<svg width="${n(zb)}" height="${n(hh)}" viewBox="0 0 ${n(zb)} ${n(hh)}" aria-hidden="true"><rect x="3.5" y="${n(wy - 4)}" width="${n(b)}" height="${n(hh - wy + 4)}" fill="${zu ? '#2c286c' : WAND[nr * 3 % 5]}"/>${dach(nr * 5 % 4, 5, b - 3, wy + 2, zu ? '#38327e' : DACH[nr * 3 % 5], hh * 0.3, 3)}${zu ? '' : fenstern.map(({ art, z }, j) => `<g transform="translate(${n(x0 + j * (fb + 3))} ${n(fy)})">${fenster(art, z, fb, fh, { k: j, zahl })}${zahl ? `<text x="${n(fb / 2)}" y="${n(fh * 0.82)}" text-anchor="middle" class="fz" font-size="${n(Math.min(19, fh * 0.6))}">${zahl}</text>` : ''}</g>`).join('')}</svg>`;
+/**
+ * Maße eines Hauses im Kalender, Feld zb × hh. Die Fenster stehen in jeder Reihe auf gleicher Höhe, die Dachkanten darüber zwischen hoch und tief.
+ * Heute ist es niedrig, damit Boris darüber Platz hat: kopf = Höhe, die über dem Dach von ihm zu sehen ist (0 = zu wenig, dann fehlt er)
+ */
+export function kalenderMasse(k, zb, hh) {
+  const b = (zb - 2.6) / 1.153, fh = k === 1 ? Math.min(32, hh * 0.44) : Math.min(26, hh * 0.4), fb = k === 1 ? fh * 0.84 : (b - 9 - (k - 1) * 3) / k, fy = hh - fh - Math.max(3.5, hh * 0.08), tief = fy - 3;
+  const r = Math.min(b * 0.34, Math.max(7, tief * 0.5)), hoch = Math.min(tief, r * 1.17 + 0.5), flach = Math.min(11, Math.max(7, tief * 0.4)), kopf = Math.min(24, tief - flach * 0.82 - 0.5);
+  return { b, x: (zb - b) / 2, fb, fh, fy, x0: (zb - k * fb - (k - 1) * 3) / 2, r, hoch, tief, flach, kopf: kopf < 11 ? 0 : kopf };
+}
+/** Ein Haus im Kalender. zu = Tag in der Zukunft, heute = rotes Dach mit Boris, zahl = Anzahl im einzigen Fenster */
+export function kalenderHaus(fenstern, nr, zb, hh, { zu = false, heute = false, zahl } = {}) {
+  const { b, x, fb, fh, fy, x0, r, hoch, tief, flach, kopf } = kalenderMasse(fenstern.length, zb, hh), plan = bauplan(nr), s = b / 240, v = flach / 96, breit = kopf * 1.16;
+  const bau = heute ? `${kopf ? `<svg class="boris" x="${n(x + b * 0.46 - breit / 2)}" y="${n(tief - flach * 0.82 - kopf)}" width="${n(breit)}" height="${n(kopf + 3)}" viewBox="0 0 116 ${n(100 * (kopf + 3) / kopf)}" preserveAspectRatio="xMidYMin meet">${katerKopf()}</svg>` : ''}<g transform="translate(${n(x - 10 * s)} ${n(tief - flach)}) scale(${s.toFixed(3)} ${v.toFixed(3)})">${heuteKamin(240)}</g><rect x="${n(x)}" y="${n(tief - 2)}" width="${n(b)}" height="${n(hh - tief + 2)}" fill="#423a96"/><g transform="translate(${n(x - 10 * s)} ${n(tief - flach)}) scale(${s.toFixed(3)} ${v.toFixed(3)})">${heuteDach(240, 260, 96)}</g>`
+    : huelle(zu ? { ...plan, dach: '#38327e', wand: '#2c286c', kamin: plan.kamin && '#332e76' } : plan, { x, b, y: tief - plan.hoch * (tief - hoch), r, unten: hh });
+  return `<svg width="${n(zb)}" height="${n(hh)}" viewBox="0 0 ${n(zb)} ${n(hh)}" aria-hidden="true">${bau}${zu ? '' : fenstern.map(({ art, z }, j) => `<g transform="translate(${n(x0 + j * (fb + 3))} ${n(fy)})">${fenster(art, z, fb, fh, { k: j, zahl })}${zahl ? `<text x="${n(fb / 2)}" y="${n(fh * 0.82)}" text-anchor="middle" class="fz" font-size="${n(Math.min(19, fh * 0.6))}">${zahl}</text>` : ''}</g>`).join('')}</svg>`;
 }
 
 /** Turm im Vergleich: anzahl Fenster in Reihen zu sp, jedes stufe hoch */
