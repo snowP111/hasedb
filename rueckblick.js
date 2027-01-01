@@ -1,9 +1,9 @@
 /* Purrpose – Rückblick auf einen Monat als Bild (1080 × 1350). Rechnung: L.rueckblick in logik.js.
  * Gezeichnet wird nur auf dem Gerät (Canvas), nichts wird hochgeladen. Nur die eigenen Werte, keine Namen.
  * Es geht immer um eine Art. o: { art, allein } – allein = die Person zählt nur Gras, dann heißt es wie immer „rauchfrei“. */
-import { himmel, kalenderHaus, fenster, tagNummer } from './welt/haeuser.js?v=36';
-import { kater, einmal } from './welt/figur.js?v=36';
-import { ARTEN } from './arten.js?v=36';
+import { himmel, kalenderHaus, fenster, tagNummer } from './welt/haeuser.js?v=37';
+import { kater, einmal } from './welt/figur.js?v=37';
+import { ARTEN } from './arten.js?v=37';
 
 export const BREITE = 1080, HOEHE = 1350;
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];

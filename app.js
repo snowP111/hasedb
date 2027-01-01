@@ -3,19 +3,19 @@
  * Zählen je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Gezählt werden Gras (rauchtage), Zigaretten, Bier … (zaehltage), siehe arten.js.
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, zaehltage, gewohnheiten, ziele, profile, orte, challenges, challenge_teilnahme). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=36';
-import * as W from './welt/haeuser.js?v=36';
-import { katerSvg, einmal, FREMD } from './welt/figur.js?v=36';
-import { Seiten } from './seiten.js?v=36';
-import { rege } from './symbole.js?v=36';
-import { griff } from './griff.js?v=36';
-import { gefuehl } from './gefuehl.js?v=36';
-import { erinnerung, SATZ } from './erinnerung.js?v=36';
-import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=36';
-import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=36';
-import { hintergrund } from './speichern.js?v=36';
-import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=36';
-import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=36';
+import * as F from './welt/formen.js?v=37';
+import * as W from './welt/haeuser.js?v=37';
+import { katerSvg, einmal, FREMD } from './welt/figur.js?v=37';
+import { Seiten } from './seiten.js?v=37';
+import { rege } from './symbole.js?v=37';
+import { griff } from './griff.js?v=37';
+import { gefuehl } from './gefuehl.js?v=37';
+import { erinnerung, SATZ } from './erinnerung.js?v=37';
+import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=37';
+import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=37';
+import { hintergrund } from './speichern.js?v=37';
+import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=37';
+import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
 
 (function () {
   const C = window.HASE_CONFIG, L = window.Logik;
@@ -517,6 +517,11 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=36';
     const k = zaehltag(), arten = meineArten().map((a) => ({ tage: tageVon(ich(), a), ziele: meineZiele(a) }));
     return L.haltung(arten, k, new Date(), feierBis > Date.now() || (meineArten().some(feierHeute) && arten.every((a) => a.tage[k] === 0)));
   }
+  /** Aussehen des Katers einer Person nach ihren letzten 30 Tagen (Regel: aussehen in logik.js). Gezählt wird nur, was sie verfolgt */
+  const artenVon = (p) => (p === ich() ? meineArten() : Z.mehr ? verfolgte(Z.gewohnheiten[p]) : ['gras']);
+  const aussehenVon = (p) => (Z.getrennt ? {} : L.aussehen(artenVon(p).map((art) => ({ art, tage: tageVon(p, art), ziele: (Z.ziele[p] || {})[art] || [] })), L.heute()));
+  /** Einen der eigenen Kater auf den neuesten Stand bringen */
+  const meinKater = (el) => window.Kater.zeige(el, { haltung: katerHaltung(), zeug: zubehoerVon(ich()), aussehen: aussehenVon(ich()) });
   const zustand = (art, k) => W.zustand(tageVon(ich(), art)[k], L.grenzeAm(meineZiele(art), k));
   const fensterAm = (k, arten) => arten.map((art) => ({ art, z: zustand(art, k) }));
   /** Feste Nummer eines Tages: Danach richten sich Dach und Farbe, darum sieht ein Haus immer gleich aus. */
@@ -561,15 +566,14 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=36';
     while (el.children[liste.length] !== vor) el.children[liste.length].remove();
   }
   // Das große Haus bleibt als Element stehen, nur was sich darin ändert, wird neu gezeichnet
-  const haus = document.createElement('div'), katerStart = window.Kater.erzeuge(), morgen = document.createElement('div');
+  const haus = document.createElement('div'), katerStart = window.Kater.erzeuge({ draussen: true }), morgen = document.createElement('div');
   haus.className = 'haus gross'; haus.innerHTML = '<div class="fassade"></div><button class="kater-knopf" id="kater"></button><div class="wahl haus-wahl" hidden></div><div class="reihe" id="fenster" role="group"></div>';
   haus.querySelector('#kater').append(katerStart); morgen.className = 'morgen'; morgen.setAttribute('aria-hidden', 'true'); $('#zeile').append(haus, morgen);
-  const HALTUNG_WORT = { fit: 'ist fit', muede: 'ist müde', schlaf: 'schläft', feiert: 'feiert', fragt: 'fragt nach heute' };
   function zeichneKater() {
-    const h = katerHaltung(); window.Kater.haltung(katerStart, h); window.Kater.zubehoer(katerStart, zubehoerVon(ich()));
-    $('#kater').setAttribute('aria-label', `Der Kater ${h === 'fragt' && zaehltag() !== L.iso(L.heute()) ? 'fragt nach gestern' : HALTUNG_WORT[h]}`);
+    meinKater(katerStart); $('#kater').setAttribute('aria-label', window.Kater.beschreibe(katerHaltung(), aussehenVon(ich()), 'Boris', zaehltag() !== L.iso(L.heute())));
   }
-  $('#kater').addEventListener('click', () => window.Kater.hopp(katerStart));
+  // Angetippt: Er antwortet, und wenn er sich verändert hat, steht kurz da, woher. Eine Meldung, die noch zu lesen ist (mit „Rückgängig“), bleibt stehen
+  $('#kater').addEventListener('click', () => { Gefuehl.tipp(8); window.Kater.antworte(katerStart); const t = window.Kater.woher(aussehenVon(ich())); if (t && ($('#meldung').hidden || $('#meldung-text').textContent === t)) meldung(t, 4000); });
 
   function zeichneStart() {
     const B = $('#app').clientWidth, H = $('#app').clientHeight; if (!B) return;
@@ -681,7 +685,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=36';
   }
   const katerSuche = window.Kater.erzeuge({ haltung: 'wartet' }), katerSorten = window.Kater.erzeuge(), katerStatistik = window.Kater.erzeuge(); $('#sorten-kater').append(katerSorten); $('#statistik-kater').append(katerStatistik);
   /** Regal hinter dem Kater: so viele Gläser, wie nebeneinanderpassen. */
-  function zeichneRegal(el, kater) { const b = $('#app').clientWidth; setz(el, W.regalbild(b, el.parentNode.offsetHeight, Z.hases.map((h) => ({ f: h.thc / 35, ton: h.id })))); window.Kater.haltung(kater, katerHaltung()); window.Kater.zubehoer(kater, zubehoerVon(ich())); }
+  function zeichneRegal(el, kater) { const b = $('#app').clientWidth; setz(el, W.regalbild(b, el.parentNode.offsetHeight, Z.hases.map((h) => ({ f: h.thc / 35, ton: h.id })))); meinKater(kater); }
   /** Glas einer Sorte: Füllstand = THC (35 % und mehr = voll). */
   const glas = (h) => `<svg viewBox="0 0 30 48" aria-hidden="true">${F.glas(h.thc / 35, h.id)}</svg>`;
   function zeichneSorten() {
@@ -1314,6 +1318,12 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=36';
 
   // ------------------------------------------------------------------ Vergleich: je Person ein Turm, je freiem Tag ein Fenster
   const fellVon = (p) => { const i = [...new Set([...Object.keys(Z.profile), ...Object.keys(Z.tage)])].filter((x) => x !== ich()).sort().indexOf(p); return p === ich() ? undefined : FREMD[Math.max(0, i) % FREMD.length]; };
+  // Je Person bleibt die Figur stehen, so fließen auch hier die Wechsel. Antippen: nur eine Antwort, kein Wort darüber, woher das Aussehen kommt
+  const vglKater = new Map();
+  function vergleichKater(p, h, breite) {
+    const fell = fellVon(p), key = p + (fell ? fell.fell : ''); let b = vglKater.get(key); if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'kater-tipp'; b.append(window.Kater.erzeuge({ fell })); b.onclick = () => { Gefuehl.tipp(8); window.Kater.antworte(b.firstChild); }; vglKater.set(key, b); }
+    const a = aussehenVon(p); b.style.width = breite + 'px'; b.setAttribute('aria-label', window.Kater.beschreibe(h, a, p === ich() ? 'Boris' : `Der Kater von ${name(p)}`)); window.Kater.zeige(b.firstChild, { haltung: h, zeug: zubehoerVon(p), aussehen: a }); return b;
+  }
   function zeichneVergleich() {
     const art = aktArt(), ps = personen().filter((p) => verfolgt(p, art)), B = $('#app').clientWidth, n = Z.vglTage, sz = szenenHoehe(); if (!B) return;   // nur wer diese Art auch zählt
     zeichneWahl($('#vgl-wahl'));
@@ -1322,7 +1332,9 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=36';
     const szene = $('#vergleich-szene'), rest = [...szene.children].filter((x) => x.id !== 'tuerme').reduce((a, x) => a + x.offsetHeight, 0) + parseFloat(getComputedStyle(szene).paddingTop);
     const b = Math.round(Math.max(56, Math.min(breit() ? 130 : 78, (B - 24 - ps.length * 18) / ps.length))), sp = n > 30 ? Math.floor((b - 12) / 11) : breit() ? 5 : 3, kh = b * 0.92 * 1.16, max = Math.max(120, sz - rest - kh - 82), stufe = Math.min(36, (max - 50) / Math.ceil(n / sp));
     const el = $('#tuerme'); el.setAttribute('aria-label', `${ARTEN[art].name}: freie Tage in ${n} Tagen`);
-    setz(el, stand.map(({ p, frei, da }, i) => `<li data-person="${esc(p)}" style="width:${b + 12}px"><div class="kater-figur" style="width:${Math.round(b * 0.92)}px">${katerSvg(L.vergleichHaltung(frei, n, da), { zeug: zubehoerVon(p), fell: fellVon(p) })}</div>${W.turm(art, frei, i, { b, sp, stufe })}<div class="schrift"><b>${frei}</b><span>${esc(p === ich() ? 'Du' : name(p))}</span></div></li>`).join(''));
+    const fokus = document.activeElement;
+    setz(el, stand.map(({ p, frei, da }, i) => `<li data-person="${esc(p)}" style="width:${b + 12}px">${W.turm(art, frei, i, { b, sp, stufe })}<div class="schrift"><b>${frei}</b><span>${esc(p === ich() ? 'Du' : name(p))}</span></div></li>`).join(''));
+    [...el.children].forEach((li, i) => { const { p, frei, da } = stand[i], k = vergleichKater(p, L.vergleichHaltung(frei, n, da), Math.round(b * 0.92)); if (li.firstChild !== k) li.prepend(k); }); if (fokus?.matches('.kater-tipp') && fokus !== document.activeElement) fokus.focus({ preventScroll: true });
     szene.style.minHeight = sz + 'px'; const hh = Math.max(sz, szene.offsetHeight) + 40;
     setz($('#vergleich-himmel'), W.himmel(B, hh, lichter().slice(0, 60), { unten: 200, mond: [B * 0.5, 96, 46], frei: 40 }));
     zeichneChallenge(); zeichneRangliste();
@@ -1372,7 +1384,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=36';
   const katerIch = window.Kater.erzeuge(); $('#ich-kater').append(katerIch);
   $('#ich-kater').addEventListener('click', () => {
     Gefuehl.tipp(8);
-    blatt('Zubehör', `<div class="kater-teile" role="group" aria-label="Zubehör für den Kater">${[['', 'Ohne'], ...Object.entries(window.Kater.ZUBEHOER).map(([k, z]) => [k, z.name])].map(([k, t]) => `<button type="button" class="kater-teil" data-zub="${k}" aria-pressed="${k === zubehoerVon(ich())}">${einmal(katerSvg('fit', { zeug: k }))}${esc(t)}</button>`).join('')}</div><p class="hinweis" style="margin-top:16px">Alle Konten sehen ihn so im Vergleich.</p>`);
+    blatt('Zubehör', `<div class="kater-teile" role="group" aria-label="Zubehör für Boris">${[['', 'Ohne'], ...Object.entries(window.Kater.ZUBEHOER).map(([k, z]) => [k, z.name])].map(([k, t]) => `<button type="button" class="kater-teil" data-zub="${k}" aria-pressed="${k === zubehoerVon(ich())}">${einmal(katerSvg('fit', { zeug: k }))}${esc(t)}</button>`).join('')}</div><p class="hinweis" style="margin-top:16px">Alle Konten sehen ihn so im Vergleich.</p>`);
     $('#blatt-inhalt').onclick = (e) => {
       const b = e.target.closest('[data-zub]'); if (!b || nurMitNetz()) return;
       const k = b.dataset.zub;
@@ -1447,7 +1459,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=36';
     setz($('#ich-himmel'), W.dachboden(B, Math.max(h, $('#ich-szene').offsetHeight) + 40, { boden: unten + 60, fenster: h > 430 ? [B / 2, Math.round(Math.max(118, (h - unten - 170) / 2 + 26))] : null }));
     setz($('#ich-regal'), W.regal(Z.hases.length ? Z.hases.slice(0, 3).map((x) => x.thc / 35) : []));
     setz($('#ich-fernrohr'), W.fernrohr);
-    window.Kater.haltung(katerIch, katerHaltung()); window.Kater.zubehoer(katerIch, zubehoerVon(ich()));
+    meinKater(katerIch); $('#ich-kater').setAttribute('aria-label', `${window.Kater.beschreibe(katerHaltung(), aussehenVon(ich()), 'Boris', zaehltag() !== L.iso(L.heute()))} Zubehör wählen`);
+    $('#ich-woher').textContent = window.Kater.woher(aussehenVon(ich())) || 'Boris verändert sich mit deinen letzten 30 Tagen.';
     const feld = $('#profil-name'), E = entwuerfe(window, ich()); let alt = H.laeuft('name') ? null : E.lies('name');
     if (alt === name(ich())) { E.weg('name'); alt = null; }
     if (document.activeElement !== feld && !feld.dataset.getippt) feld.value = alt ?? name(ich());
