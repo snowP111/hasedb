@@ -7,7 +7,9 @@ let gut = 0, schlecht = 0;
 const ok = (n, b, x = '') => { if (b) gut++; else { schlecht++; console.log('FEHLER:', n, x); } };
 const FAELLE = { alltag: [0, 2, 1, 3, 2, 4, 1, 2, 3, 1, 2, 5, 2, 3], serie: Array(14).fill(0), leer: Array(14).fill(null), offen: [1, 2, 0, 0, 1, null, 3, 0, 0, 0, 0, 0, 0, null], wechsel: Array.from({ length: 14 }, (_, i) => (i % 2 ? 0 : 1)) };
 const tage = (a, davor = 0) => { let l = davor; return a.map((n) => ({ anzahl: n, lauf: (l = n === 0 ? l + 1 : 0) })); };
-const GERAETE = { 'iPhone SE': [375, 667, 0], 'iPhone 13': [390, 844, 47], 'iPhone 13 Safari': [390, 664, 0], 'iPhone Pro Max': [430, 932, 59], iPad: [820, 1180, 24], Mac: [1440, 900, 17], 'Mac klein': [1180, 720, 17], 'Mac groß': [1920, 1080, 17] };
+const GERAETE = { 'iPhone SE': [375, 667, 0], 'iPhone 13': [390, 844, 47], 'iPhone 13 Safari': [390, 664, 0], 'iPhone Pro Max': [430, 932, 59], iPad: [820, 1180, 24], Mac: [1440, 900, 17], 'Mac klein': [1180, 720, 17], 'Mac groß': [1920, 1080, 17],
+  // mehrere Arten: Die Kapsel hat eine zweite Zeile, am Mac nachts eine dritte
+  'iPhone SE, Arten': [375, 667, 48], 'iPhone 13, Arten': [390, 844, 95], 'Mac, Arten': [1440, 900, 65], 'Mac klein, nachts': [1180, 720, 113] };
 const kasten = (q) => [q.x - q.b / 2, q.y - q.h / 2, q.x + q.b / 2, q.y + q.h / 2];
 const ueberlappt = (a, b) => { const [p, q] = [kasten(a), kasten(b)]; return Math.min(p[2], q[2]) - Math.max(p[0], q[0]) > 0.5 && Math.min(p[3], q[3]) - Math.max(p[1], q[1]) > 0.5; };
 

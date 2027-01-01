@@ -171,6 +171,39 @@
   /** Gemerkte Scrollstelle { y, zeit, tag }: gilt 10 Minuten und nur am selben Tag, sonst oben. */
   function stelle(s, jetzt, tag) { return s && s.tag === tag && jetzt - s.zeit < 10 * 60000 ? s.y : 0; }
 
+  // ---------------------------------------------------------------- Ziel je Art
+  // ziele: [{ ab, ziel: 'aufhoeren' | 'hoechstens' | 'keins', grenze }]. Jeder Tag zählt nach dem Ziel, das an ihm galt.
+  /** Grenze an einem Tag: 0 = ganz aufhören, n = höchstens n, null = kein Ziel. */
+  function grenzeAm(ziele, k) {
+    let z = null;
+    for (const x of ziele || []) if (x.ab <= k && (!z || x.ab > z.ab)) z = x;
+    return !z || z.ziel === 'keins' ? null : z.ziel === 'aufhoeren' ? 0 : z.grenze;
+  }
+  /** 'geschafft' | 'drueber' | 'offen' (kein Eintrag, oder heute noch unter der Grenze) | '' (kein Ziel). Heute steht bei „höchstens“ erst fest, wenn der Tag vorbei ist. */
+  function zielTag(tage, ziele, k, hIso) {
+    const g = grenzeAm(ziele, k), n = tage[k];
+    if (g === null) return '';
+    if (n === undefined) return 'offen';
+    if (n > g) return 'drueber';
+    return k >= hIso && g > 0 ? 'offen' : 'geschafft';
+  }
+  /** Geschaffte Tage in Folge. Ein fehlender Eintrag unterbricht wie bei der freien Serie, nur heute darf noch offen sein. */
+  function zielSerie(tage, ziele, h) {
+    h = h || heute();
+    const hIso = iso(h), ab = (ziele || []).map((z) => z.ab).sort()[0], wie = (d) => zielTag(tage, ziele, iso(d), hIso);
+    let serie = 0, rekord = 0;
+    if (ab) for (let d = ausIso(ab); iso(d) <= hIso; d = plusTage(d, 1)) {
+      const w = wie(d);
+      if (w === 'geschafft') serie++; else if (!(w === 'offen' && iso(d) === hIso)) serie = 0;
+      if (serie > rekord) rekord = serie;
+    }
+    return { serie, rekord };
+  }
+
+  // ---------------------------------------------------------------- Nach Mitternacht
+  /** Von 0 bis 5 Uhr lässt sich noch für gestern zählen. Liefert gestern oder '' */
+  function nochGestern(jetzt) { return jetzt.getHours() < 5 ? iso(plusTage(jetzt, -1)) : ''; }
+
   // ---------------------------------------------------------------- Vergessene Tage
   /** Tage ohne Eintrag in den letzten 7 Tagen vor heute, älteste zuerst. Vor dem allerersten Eintrag fehlt nichts. */
   function offeneTage(tage, h) {
@@ -194,11 +227,19 @@
   /** Rauchtage als Tabelle für Excel und Numbers (deutsch: Semikolon). */
   const rauchtageCsv = (tage) => ['Datum;Anzahl', ...Object.keys(tage).sort().map((k) => `${k};${tage[k]}`)].join('\r\n') + '\r\n';
 
-  /** Inhalt der Sicherung. Felder einzeln gewählt, damit nie eine fremde Kennung oder ein fremdes Review hineinrutscht. */
-  function sicherung({ uid, name, tage, hases, orte, stand }) {
+  /** Dasselbe mit allen Arten. arten: [{ name, tage }], nie zusammengezählt. */
+  const eintraegeCsv = (arten) => ['Datum;Art;Anzahl', ...arten.flatMap((a) => Object.keys(a.tage).map((k) => [k, a.name, a.tage[k]])).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map((z) => z.join(';'))].join('\r\n') + '\r\n';
+
+  /** Inhalt der Sicherung. mehr = { zaehltage: { art: tage }, gewohnheiten: { art: … }, ziele: { art: […] } }, nur Eigenes. Felder einzeln gewählt, damit nie eine fremde Kennung oder ein fremdes Review hineinrutscht. */
+  function sicherung({ uid, name, tage, hases, orte, stand, mehr }) {
     return {
       app: 'HaseBau', stand, name,
       rauchtage: Object.keys(tage).sort().map((datum) => ({ datum, anzahl: tage[datum] })),
+      ...(mehr && {
+        zaehltage: Object.keys(mehr.zaehltage).flatMap((art) => Object.keys(mehr.zaehltage[art]).sort().map((datum) => ({ datum, art, anzahl: mehr.zaehltage[art][datum] }))),
+        gewohnheiten: Object.keys(mehr.gewohnheiten).map((art) => ({ art, verfolgt: mehr.gewohnheiten[art].verfolgt, preis: mehr.gewohnheiten[art].preis ?? null })),
+        ziele: Object.keys(mehr.ziele).flatMap((art) => mehr.ziele[art].map((z) => ({ art, ab: z.ab, ziel: z.ziel, grenze: z.grenze ?? null }))),
+      }),
       sorten: hases.map((h) => ({ id: h.id, name: h.name, thc: h.thc, terpene: h.terpene, bestrahlt: !!h.bestrahlt })),
       reviews: hases.flatMap((h) => (h.reviews || []).filter((r) => r.user_id === uid).map((r) => ({ sorte_id: h.id, sorte: h.name, text: r.text, geaendert: r.geaendert }))),
       orte: orte.filter((o) => o.user_id === uid).map((o) => ({ name: o.name, kategorie: o.kategorie, notiz: o.notiz || '', lat: o.lat, lon: o.lon, geteilt: !!o.geteilt, erstellt: o.erstellt })),
@@ -271,7 +312,7 @@
     return !v.saveData && !/^(slow-2g|2g|3g)$/.test(v.effectiveType || '') && ms < 1500;
   }
 
-  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, berlin, plusIso, challenge, feier, istMeilenstein, rueckblick, alleZeilen, stelle, offeneTage, gegenTat, rauchtageCsv, sicherung, darfVoraus};
+  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, berlin, plusIso, challenge, feier, istMeilenstein, rueckblick, alleZeilen, stelle, offeneTage, gegenTat, rauchtageCsv, eintraegeCsv, sicherung, grenzeAm, zielTag, zielSerie, nochGestern, darfVoraus};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.Logik = api;
 })(typeof window !== 'undefined' ? window : globalThis);
