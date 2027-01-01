@@ -421,41 +421,49 @@ declare
   andere  uuid[] := array_remove(leute, ich);
   praegt  jsonb := '{}';
   personen jsonb; sorten jsonb; spiele jsonb; marke text;
-  kat record; los date; n integer; k integer; w smallint[]; nr integer; sicher boolean; vorn integer; erster integer; mit integer; klar boolean;
-  zahl integer[]; schlecht integer[]; anteil float8[]; x smallint;
+  offen uuid[]; rest uuid[] := '{}'; kat record; w integer[]; n integer; k integer; nr integer; x integer;
+  sicher boolean; klar boolean; vorn integer; erster integer; mit integer; zahl integer[]; schlecht integer[]; anteil float8[];
 begin
   if ich is null then raise exception 'Nicht angemeldet' using errcode = '42501'; end if;
 
-  -- Welche Art prägte den Kater der anderen am Stichtag? Dieselbe Regel wie aussehen() in logik.js, Tag für Tag. Nur nötig mit zwei Arten und älteren Einträgen
-  for kat in
-    select v.user_id, v.arten, a.anfang from (
-      select l.user_id, array_agg(z.art order by z.nr) as arten
-      from unnest(andere) l (user_id)
-      cross join unnest(p_arten) with ordinality z (art, nr)
-      left join public.gewohnheiten g on g.user_id = l.user_id and g.art = z.art
-      where coalesce(g.verfolgt, z.art = 'gras') group by l.user_id having count(*) > 1) v
-    cross join lateral (select least(
-      (select min(r.datum) from public.rauchtage r where r.user_id = v.user_id and 'gras' = any (v.arten)),
-      (select min(t.datum) from public.zaehltage t where t.user_id = v.user_id and t.art = any (v.arten))) as anfang) a
-    where a.anfang < von
-  loop
-    k := cardinality(kat.arten); los := greatest(kat.anfang, stichtag - 60);
+  -- Welche Art prägte den Kater der anderen am Stichtag? Dieselbe Regel wie aussehen() in logik.js, Tag für Tag. Nur nötig mit zwei Arten und älteren Einträgen.
+  -- Erst ein kurzer Rückblick: Meist gibt es dort einen Tag, an dem nur eine Antwort möglich ist, ab da steht alles fest. Sonst weiter zurück, zuletzt bis zum ersten Eintrag
+  -- Eine Abfrage je Runde für alle zusammen: je Person eine Liste [Tag][Art] mit 1 = nicht geschafft, 0 = geschafft, leer = kein Eintrag.
+  for runde in 1..3 loop
+    offen := case runde when 1 then andere else rest end; rest := '{}'; exit when offen = '{}';
+    for kat in
+      with v as materialized (
+        select l.user_id, c.art, c.nr from unnest(offen) l (user_id) cross join unnest(p_arten) with ordinality c (art, nr)
+        left join public.gewohnheiten g on g.user_id = l.user_id and g.art = c.art where coalesce(g.verfolgt, c.art = 'gras')
+      ), a as materialized (
+        select b.user_id, b.arten, b.anfang, greatest(b.anfang, case when b.anfang >= stichtag - 45 then b.anfang when runde = 1 then stichtag - 15 when runde = 2 then stichtag - 90 else b.anfang end) as los from (
+          select v.user_id, array_agg(v.art order by v.nr) as arten, min(case v.art when 'gras' then (select min(r.datum) from public.rauchtage r where r.user_id = v.user_id)
+            else (select min(t.datum) from public.zaehltage t where t.user_id = v.user_id and t.art = v.art) end) as anfang
+          from v group by v.user_id having count(*) > 1) b where b.anfang < von
+      ), grenzen as materialized (
+        select y.user_id, y.art, y.ab, lead(y.ab) over (partition by y.user_id, y.art order by y.ab) as bis, case y.ziel when 'hoechstens' then y.grenze else 0 end as grenze
+        from public.ziele y where y.user_id = any (offen)
+      ), wert as materialized (
+        select e.user_id, e.art, e.datum, e.anzahl
+        from a join (select r.user_id, 'gras' as art, r.datum, r.anzahl from public.rauchtage r where r.user_id = any (offen) and r.datum between (select min(a.los) - 29 from a) and stichtag
+          union all select t.user_id, t.art, t.datum, t.anzahl from public.zaehltage t where t.user_id = any (offen) and t.datum between (select min(a.los) - 29 from a) and stichtag) e on e.user_id = a.user_id and e.datum >= a.los - 29
+      )
+      -- Die Ziele erst hier dazu: Oben schätzt PostgreSQL eine Zeile und ginge sie für jeden Eintrag neu durch
+      select a.user_id, a.arten, a.anfang, a.los, r.w from a join (
+        select a.user_id, array_agg((w.anzahl > coalesce(y.grenze, 0))::integer order by t.tag, c.nr) as w
+        from a cross join lateral generate_series(0, stichtag - a.los + 29) t (tag) cross join lateral unnest(a.arten) with ordinality c (art, nr)
+        left join wert w on w.user_id = a.user_id and w.art = c.art and w.datum = a.los - 29 + t.tag
+        left join grenzen y on y.user_id = a.user_id and y.art = c.art and y.ab <= a.los - 29 + t.tag and (y.bis is null or y.bis > a.los - 29 + t.tag)
+        group by a.user_id) r on r.user_id = a.user_id
     loop
-      sicher := los = kat.anfang; vorn := null;       -- vom ersten Eintrag an ist der Anfang bekannt, sonst suchen wir einen Tag, an dem nur eine Antwort möglich ist
-      n := stichtag - los + 30;                     -- mit den 29 Tagen davor
-      select array_agg(d.wert order by t.tag, a.nr) into w
-      from generate_series(0, n - 1) t (tag) cross join unnest(kat.arten) with ordinality a (art, nr)
-      left join (
-        select e.datum, e.art, (e.anzahl > coalesce((select case z.ziel when 'hoechstens' then z.grenze else 0 end from public.ziele z
-            where z.user_id = kat.user_id and z.art = e.art and z.ab <= e.datum order by z.ab desc limit 1), 0))::integer::smallint as wert
-        from (select r.datum, 'gras' as art, r.anzahl from public.rauchtage r where r.user_id = kat.user_id and r.datum between los - 29 and stichtag
-          union all select s.datum, s.art, s.anzahl from public.zaehltage s where s.user_id = kat.user_id and s.datum between los - 29 and stichtag) e
-      ) d on d.datum = los - 29 + t.tag and d.art = a.art;
+      w := kat.w; k := cardinality(kat.arten); n := cardinality(w) / k; vorn := null;
+      sicher := kat.los = kat.anfang;               -- vom ersten Eintrag an ist der Anfang bekannt, sonst suchen wir einen Tag, an dem nur eine Antwort möglich ist
       zahl := array_fill(0, array[k]); schlecht := zahl; anteil := array_fill(null::float8, array[k]);
       for tag in 0..n - 1 loop
         erster := null; mit := 0;
         for a in 1..k loop
           x := w[tag * k + a]; if x is not null then zahl[a] := zahl[a] + 1; schlecht[a] := schlecht[a] + x; end if;
+          continue when tag < 29;                   -- noch keine 30 Tage beisammen
           if tag >= 30 then x := w[(tag - 30) * k + a]; if x is not null then zahl[a] := zahl[a] - 1; schlecht[a] := schlecht[a] - x; end if; end if;
           nr := zahl[a];
           if nr < 7 then anteil[a] := null; else
@@ -473,10 +481,8 @@ begin
         elsif (anteil[erster] - anteil[vorn]) * least(zahl[erster], zahl[vorn]) >= 2 - 1e-9 then vorn := erster;
         end if;
       end loop;
-      exit when sicher;
-      los := kat.anfang;
+      if sicher then praegt := praegt || jsonb_build_object(kat.user_id::text, jsonb_build_object('bis', to_char(stichtag, 'YYYY-MM-DD'), 'art', kat.arten[vorn])); else rest := rest || kat.user_id; end if;
     end loop;
-    praegt := praegt || jsonb_build_object(kat.user_id::text, jsonb_build_object('bis', to_char(stichtag, 'YYYY-MM-DD'), 'art', kat.arten[vorn]));
   end loop;
 
   with e as materialized (
@@ -493,11 +499,10 @@ begin
         select e.user_id, e.art, e.datum, e.datum - (row_number() over (partition by e.user_id, e.art order by e.datum))::integer as insel
         from e where e.user_id <> ich and e.datum < von and e.anzahl = 0) i group by i.user_id, i.art, i.insel) f group by f.user_id, f.art
   ), woche as (
-    select s.user_id, s.art, array_agg(s.summe order by s.tag) as woche from (
-      select a.user_id, a.art, t.tag, coalesce(sum(e.anzahl), 0) as summe
-      from (select distinct e.user_id, e.art from e where e.user_id <> ich and e.datum < von) a cross join generate_series(1, 7) t (tag)
-      left join e on e.user_id = a.user_id and e.art = a.art and e.datum < von and extract(isodow from e.datum) = t.tag
-      group by a.user_id, a.art, t.tag) s group by s.user_id, s.art
+    select w.user_id, w.art, array(select coalesce(sum(x.s), 0) from generate_series(0, 6) t (tag) left join unnest(w.tage, w.summen) x (tag, s) on x.tag = t.tag group by t.tag order by t.tag) as woche from (
+      select g.user_id, g.art, array_agg(g.tag) as tage, array_agg(g.summe) as summen from (
+        select e.user_id, e.art, ((e.datum - date '2000-01-03') % 7 + 7) % 7 as tag, sum(e.anzahl) as summe          -- der 3.1.2000 war ein Montag
+        from e where e.user_id <> ich and e.datum < von group by 1, 2, 3) g group by g.user_id, g.art) w
   ), vor as (
     select w.user_id, jsonb_object_agg(w.art, jsonb_build_object('bis', to_char(von - 1, 'YYYY-MM-DD'), 'serie', coalesce(f.serie, 0), 'rekord', coalesce(f.rekord, 0), 'woche', w.woche)) as vor
     from woche w left join frei f on f.user_id = w.user_id and f.art = w.art group by w.user_id
