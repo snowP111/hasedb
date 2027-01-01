@@ -54,6 +54,7 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 - Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `snoop.js`, `rueckblick.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen.
 
 ## Aufgaben
+- [ ] Entwurf „Katerfrei“ ansehen (`entwurf.html`, drei Richtungen) und eine wählen, erst danach wird umgesetzt ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: „Probe schicken“, Mitteilung antippen, einmal mit offener und einmal mit geschlossener App. Kommt das Blatt mit dem richtigen Tag? Dazu Blatt am Kopf herunterziehen und die Symbole ansehen ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: App öffnen (sofort da?), Review speichern, abmelden, erste Karte. Zählt Safari beim Vorausladen und „Weniger Bewegung“ wie erwartet? ➕ 2026-12-31
 - [ ] Auf dem echten iPhone (Homescreen-App): „Meine Daten sichern“, beide Knöpfe. Kommt das Teilen-Menü und landet die Datei in „Dateien“? ➕ 2026-12-31

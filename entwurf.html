@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Entwurf: Katerfrei</title>
+<link rel="stylesheet" href="entwurf/stil.css">
+<link rel="stylesheet" href="entwurf/seite.css">
+</head>
+<body>
+<div id="voll" hidden></div>
+<div id="seite">
+  <header>
+    <h1>Drei Richtungen für „Katerfrei“</h1>
+    <div class="schalter" role="group" aria-label="Was gezählt wird"><button data-arten="zig,bier,gras" aria-pressed="true">Drei Arten</button><button data-arten="zig" aria-pressed="false">Nur eine</button></div>
+  </header>
+
+  <section class="richtungen" id="richtungen" aria-label="Die drei Richtungen, zum Anklicken"></section>
+
+  <section aria-labelledby="t-mac"><h2 id="t-mac">Start am Mac</h2><div class="macs" id="macs"></div></section>
+
+  <section aria-labelledby="t-kater"><h2 id="t-kater">Der Kater und sein Icon</h2><div id="kater"></div></section>
+
+  <section aria-labelledby="t-name"><h2 id="t-name">Name</h2>
+    <table class="namen">
+      <thead><tr><th>Name</th><th>Gedanke</th><th>Gefunden am 1. Januar 2027</th></tr></thead>
+      <tbody>
+        <tr><th>Katerfrei</th><td>Frei vom Kater und frei wie ein Kater, sofort verstanden. Klingt aber nur nach Alkohol.</td><td><b>Nicht mehr frei im engeren Sinn:</b> Auf Instagram gibt es den alkoholfreien Onlineshop <a href="https://www.instagram.com/katerfrei.shop/">katerfrei.shop</a>. Ein Anti-Kater-Produkt hieß früher auch so und <a href="https://reboot-brause.de/reboot-und-der-katerkiller/">wurde laut einem Mitbewerber umbenannt</a>. Keine App gefunden. katerfrei.de steht zum Verkauf.</td></tr>
+        <tr><th>Klarkater</th><td>Klarer Kopf, gleiches Tier. Passt zu allen drei Arten.</td><td>Keine App, keine Firma, keine Marke gefunden. Für .de, .com und .app kein Eintrag im DNS, also wahrscheinlich frei.</td></tr>
+        <tr><th>Morgenkater</th><td>Das Tier und der Morgen danach in einem Wort. Klingt aber eher nach Kater haben als loswerden.</td><td>Nichts gefunden. Für .de, .com und .app kein Eintrag im DNS.</td></tr>
+        <tr><th>Siebenleben</th><td>Jeder Morgen ist ein neues. Freundlich, sagt aber nicht, worum es geht.</td><td>Keine App gefunden. .com ist vergeben, .de vermutlich auch, .app ohne Eintrag.</td></tr>
+        <tr><th>Ausgeschlafen</th><td>Das Ziel statt des Problems. Ein Alltagswort, darum schlecht zu finden und zu schützen.</td><td>Keine App mit genau diesem Namen gefunden. ausgeschlafen.de ist geparkt.</td></tr>
+      </tbody>
+    </table>
+    <p>Nachgesehen habe ich im App Store (Deutschland), bei Google Play, in der Websuche und im DNS. <b>Nicht prüfbar waren die Markenregister:</b> Das DPMA-Register lieferte über sein Suchformular keine Trefferliste, TMview (EU) lehnte die Anfrage ab. „Keine Marke gefunden“ heißt hier also nur: nicht in der Websuche. Vor einer Veröffentlichung bitte selbst suchen: <a href="https://register.dpma.de/DPMAregister/marke/basis">DPMA</a>, <a href="https://www.tmdn.org/tmview/">TMview</a>.</p>
+  </section>
+
+  <section aria-labelledby="t-rat"><h2 id="t-rat">Empfehlung: B, Noch fünf Minuten</h2>
+    <div class="rat">
+      <p>Nur hier erzählen Ort, Figur und Name dasselbe: der Morgen danach. Die Startseite zeigt ohne Umweg Wochen statt eines Tages, mit einer Art sieht sie genauso voll aus, und ein nicht freier Tag ist einfach ein schlichter Flicken. Hell und warm ist sie auch am weitesten vom Hasenbau weg. Beim Namen würde ich unter Freunden bei „Katerfrei“ bleiben und für eine Veröffentlichung „Klarkater“ nehmen.</p>
+      <dl>
+        <div><dt>Nachteile A</dt><dd>Wieder dunkel, wie HaseBau. Am iPhone sieht man nur heute, frühere Tage erst beim Wischen. Nacht und Dächer erinnern eher ans Ausgehen als an den Morgen.</dd></div>
+        <div><dt>Nachteile B</dt><dd>Viele Muster auf einmal, die unruhigste Fläche der drei. Abends im Bett ist sie hell und bräuchte eine Nachtfassung. Die kleinen Flicken auf der Startseite lassen sich nicht einzeln antippen, das geht im Kalender.</dd></div>
+        <div><dt>Nachteile C</dt><dd>Macht am meisten Spaß, aber der Morgen danach kommt nicht vor. Fische zählt niemand genau, und nach 14 Tagen schwimmen sie weg. Viel Bewegung kostet Akku, und es ist am meisten zu zeichnen.</dd></div>
+      </dl>
+    </div>
+  </section>
+</div>
+<script src="entwurf/daten.js"></script>
+<script src="entwurf/figuren.js"></script>
+<script src="entwurf/app.js"></script>
+<script src="entwurf/a-daecher.js"></script>
+<script src="entwurf/b-decke.js"></script>
+<script src="entwurf/c-aquarium.js"></script>
+<script src="entwurf/seite.js"></script>
+</body>
+</html>

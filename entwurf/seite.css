@@ -1,0 +1,34 @@
+/* Übersicht des Entwurfs. Bewusst still, damit nur die drei Richtungen sprechen */
+body { margin: 0; background: #e9ebf0; color: #17181d; font: 500 18px/1.45 'Jost', sans-serif; }
+#seite { max-width: 1320px; margin: 0 auto; padding: 36px 24px 90px; box-sizing: border-box; }
+#seite h1 { font-size: 30px; line-height: 1.15; margin: 0; } #seite h2 { font-size: 24px; margin: 84px 0 22px; }
+#seite header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 30px; }
+#seite p { max-width: 72ch; } #seite a { color: #2a3fb0; }
+.schalter, .haltungen { display: flex; flex-wrap: wrap; gap: 4px; }
+.schalter button, .haltungen button, .oeffnen { font: inherit; font-size: 17px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #fff; color: #17181d; cursor: pointer; }
+.haltungen button { padding: 0 13px; font-size: 16px; }
+.schalter button[aria-pressed=true], .haltungen button[aria-pressed=true] { background: #17181d; color: #fff; }
+#seite button:focus-visible, #seite a:focus-visible { outline: 3px solid #2a3fb0; outline-offset: 3px; }
+.richtungen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px; }
+.richtung { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 0; }
+.richtung h2 { margin: 0 !important; } .richtung p { margin: 4px 0 0; font-size: 17px; } .richtung .text { width: 100%; min-height: 136px; }
+.rahmen { position: relative; overflow: hidden; border-radius: 48px; box-shadow: 0 0 0 9px #17181d; flex: none; margin: 9px 0; }
+.rahmen > .app { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.macs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.macs a { display: block; position: relative; overflow: hidden; border-radius: 16px; aspect-ratio: 16 / 10; box-shadow: 0 12px 30px #17181d30; }
+.macs .app { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; transform-origin: 0 0; pointer-events: none; }
+.macs .app * { animation-play-state: paused !important; }
+.figuren { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) 170px; align-items: end; gap: 10px; padding: 26px 26px 18px; border-radius: 34px; margin-bottom: 18px; }
+.figuren figure { margin: 0; text-align: center; } .figuren figure svg { display: block; width: 100%; height: 190px; } .figuren figcaption { font-size: 16px; font-weight: 600; margin-top: 8px; }
+.icons { display: flex; align-items: flex-end; gap: 14px; justify-content: flex-end; padding-bottom: 34px; } .icons span { display: block; overflow: hidden; } .icons svg { display: block; }
+.icons .gr { width: 112px; height: 112px; border-radius: 25px; } .icons .kl { width: 40px; height: 40px; border-radius: 9px; }
+.namen { width: 100%; border-collapse: collapse; } .namen th, .namen td { text-align: left; vertical-align: top; padding: 14px 20px 14px 0; border-top: 1px solid #c5c8d2; } .namen thead th { border: 0; font-size: 16px; padding-bottom: 8px; } .namen tbody th { font-size: 20px; } .namen td { width: 42%; }
+.rat dl { margin: 26px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px; } .rat dt { font-weight: 700; } .rat dd { margin: 4px 0 0; }
+#voll { position: fixed; inset: 0; z-index: 20; background: #000; } #voll .app { width: 100%; height: 100%; }
+#voll .zurueck { position: absolute; z-index: 30; top: max(8px, env(safe-area-inset-top)); left: 10px; height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #17181dcc; color: #fff; font: 600 16px 'Jost', sans-serif; cursor: pointer; }
+@media (max-width: 860px) {
+  #seite { padding: 24px 16px 60px; } .richtungen, .macs, .rat dl { grid-template-columns: minmax(0, 1fr); } .richtungen { gap: 64px; }
+  .figuren { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 20px 14px; } .figuren figure svg { height: 120px; } .icons { padding-bottom: 20px; justify-content: center; } .icons .gr { width: 64px; height: 64px; border-radius: 15px; } .icons .kl { width: 30px; height: 30px; border-radius: 7px; }
+  .richtung .text { min-height: 0; }
+  .namen, .namen tbody, .namen tr, .namen td, .namen tbody th { display: block; width: auto; } .namen thead { display: none; } .namen td { border: 0; padding: 0 0 12px; }
+}
