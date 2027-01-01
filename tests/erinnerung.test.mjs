@@ -62,22 +62,29 @@ ok('Vergleich', await gleich('abc', 'abc') && !await gleich('abc', 'abd') && !aw
 const APPLE = 'https://web.push.apple.com/geraet1', ENV = { SUPABASE_URL: 'https://db.test', SUPABASE_SECRET_KEYS: '{"default":"sb_secret_test"}', VAPID_OEFFENTLICH: V.oeffentlich, VAPID_PRIVAT: V.privat, ZEITPLAN_GEHEIMNIS: V.geheimnis };
 const zeile = (o) => ({ id: 'id1', adresse: APPLE, p256dh: R.geraet, auth: R.auth, rest_sekunden: 21600, ...o });
 const JWT = 'Bearer aaa.bbb.ccc';
-async function funktion({ kopf = {}, body = {}, faellig = [], push = () => 201, eigene = [], env = ENV, methode = 'POST', dbStatus = 200, challenge = [], chStatus = 200 }) {
-  const rufe = [], altF = globalThis.fetch, altE = console.error; console.error = () => {};
+let SQL = 'neu';   // alt = umbau-banden.sql ist noch nicht gelaufen, dann kennt die Datenbank die Portionen nicht
+async function funktion({ sql = SQL, warte = 0, kopf = {}, body = {}, faellig = [], push = () => 201, eigene = [], env = ENV, methode = 'POST', dbStatus = 200, challenge = [], chStatus = 200 }) {
+  const rufe = [], altF = globalThis.fetch, altE = console.error, altD = Date.now; let uhr = 0; console.error = () => {}; Date.now = () => altD() + uhr;
   globalThis.fetch = async (u, o = {}) => {
     u = String(u); rufe.push({ u, m: o.method || 'GET', ...o });
-    if (u.endsWith('/rpc/challenge_belegen')) { if (chStatus instanceof Error) throw chStatus; return new Response(JSON.stringify(challenge), { status: chStatus }); }
+    const was = (u.match(/\/rpc\/(\w+)$/) || [])[1], a = was ? JSON.parse(o.body) : {};
+    if (sql === 'alt' && /_portion$/.test(was)) return new Response('{"code":"PGRST202","message":"Could not find the function"}', { status: 404 });
+    if (/^challenge_/.test(was)) { if (chStatus instanceof Error) throw chStatus; const teil = was === 'challenge_portion' ? challenge.splice(0, a.p_menge * 2) : challenge; return new Response(JSON.stringify(teil), { status: chStatus }); }
+    if (was === 'geraete_portion') { if (warte) uhr += warte; const teil = faellig.filter((z) => !a.p_nach || z.id > a.p_nach).slice(0, a.p_menge); return new Response(JSON.stringify(teil), { status: typeof dbStatus === 'function' ? dbStatus(a) : dbStatus }); }
     if (u.startsWith('https://db.test/')) return o.method === 'DELETE' ? new Response(null, { status: 204 }) : new Response(JSON.stringify(u.includes('/rpc/') ? faellig : eigene), { status: dbStatus });
     const s = push(u); if (s instanceof Error) throw s; return new Response(null, { status: s });
   };
   try { const r = await bearbeiten(new Request('https://f.test/', { method: methode, headers: kopf, ...(methode === 'POST' ? { body: JSON.stringify(body) } : {}) }), (n) => env[n]);
     return { status: r.status, o: await r.json().catch(() => null), rufe, push: rufe.filter((x) => !x.u.startsWith('https://db.test/')), weg: rufe.filter((x) => x.m === 'DELETE'), kopf: r.headers }; }
-  finally { globalThis.fetch = altF; console.error = altE; }
+  finally { globalThis.fetch = altF; console.error = altE; Date.now = altD; }
 }
 const plan = { 'x-zeitplan-geheimnis': V.geheimnis };
-let f = await funktion({ kopf: plan, faellig: [zeile()] });
+const cz = (o) => zeile({ art: 'neu', name: 'Lucas', beginn: '2027-01-01', dauer: 14, ab_heute: false, ...o }), OHNE = 'Es gibt eine neue Challenge. Schau in Purrpose, ob du mitmachen willst.';
+let f;
+for (SQL of ['alt', 'neu']) {
+f = await funktion({ kopf: plan, faellig: [zeile()] });
 ok('Zeitplan: gesendet', f.status === 200 && f.o.gesendet === 1 && f.push.length === 1);
-ok('Zeitplan: erst belegt, dann gesendet', f.rufe[0].u === 'https://db.test/rest/v1/rpc/geraete_belegen' && f.rufe.at(-1).u === APPLE);
+ok('Zeitplan: erst belegt, dann gesendet', f.rufe.some((x) => x.u === 'https://db.test/rest/v1/rpc/' + (SQL === 'alt' ? 'geraete_belegen' : 'geraete_portion')) && !f.rufe.some((x) => SQL === 'neu' && /_belegen$/.test(x.u)) && f.rufe.at(-1).u === APPLE);
 ok('Zeitplan: Boris fragt', JSON.stringify(JSON.parse(auf(f.push[0].body))) === '{"titel":"Boris","text":"Na, heute schon eingetragen?"}');
 f = await funktion({ kopf: plan, challenge: [zeile({ art: 'neu', name: 'Lü 🐰', beginn: '2027-01-01', dauer: 7, ab_heute: false })] }); ok('Umlaut und Emoji kommen nach dem Entschlüsseln unverändert an', JSON.parse(auf(f.push[0].body)).titel === 'Lü 🐰');
 ok('Zeitplan: gilt höchstens bis Mitternacht', +f.push[0].headers.TTL <= 21600 && +f.push[0].headers.TTL > 21590 && f.push[0].redirect === 'manual');
@@ -96,7 +103,6 @@ ok('ein Fehler hält die anderen nicht auf', f.o.gesendet === 1 && f.o.fehler ==
 f = await funktion({ kopf: plan, dbStatus: 500 }); ok('Datenbank weg: 502, kein Versand', f.status === 502 && !f.push.length);
 
 // Challenge
-const cz = (o) => zeile({ art: 'neu', name: 'Lucas', beginn: '2027-01-01', dauer: 14, ab_heute: false, ...o }), OHNE = 'Es gibt eine neue Challenge. Schau in Purrpose, ob du mitmachen willst.';
 f = await funktion({ kopf: plan, challenge: [cz({ rest_sekunden: 3600 })] });
 ok('Challenge: Titel, Text und Art', auf(f.push[0].body) === '{"titel":"Lucas","text":"Neue Challenge: 14 Tage ab 1. Januar. Machst du mit?","art":"challenge-neu"}', f.push[0] && auf(f.push[0].body));
 ok('Challenge: gilt nur bis zum Ende der Zeit, eigener Zähler', +f.push[0].headers.TTL <= 3600 && +f.push[0].headers.TTL > 3590 && f.o.faellig === 0 && f.o.challenge.gesendet === 1);
@@ -113,6 +119,19 @@ f = await funktion({ kopf: plan, faellig: [zeile()], challenge: [cz({ beginn: nu
 f = await funktion({ kopf: plan, dbStatus: 500, challenge: [cz()] }); ok('Erinnerung gescheitert: Challenge kommt trotzdem, Fehler bleibt sichtbar', f.status === 502 && f.o.challenge.gesendet === 1);
 f = await funktion({ kopf: plan, challenge: [cz()], push: () => 410 }); ok('Challenge: 410 entfernt das Gerät', f.weg.length === 1 && f.o.challenge.entfernt === 1);
 f = await funktion({ kopf: { 'x-zeitplan-geheimnis': 'x' }, challenge: [cz()] }); ok('Challenge: falsches Geheimnis', f.status === 401 && !f.rufe.length);
+
+}
+// Portionen (umbau-banden.sql): alle bekommen genau eine, ein Lauf hört rechtzeitig auf
+const viele = (n) => Array.from({ length: n }, (_, i) => zeile({ id: 'id' + String(i).padStart(4, '0'), adresse: APPLE + '/' + i })), rufeAn = (x, name) => x.rufe.filter((r) => r.u.endsWith('/rpc/' + name));
+f = await funktion({ kopf: plan, faellig: viele(250) }); ok('Portionen: 250 Geräte, jedes genau einmal', f.o.gesendet === 250 && new Set(f.push.map((x) => x.u)).size === 250 && f.push.length === 250);
+ok('Portionen: 100, 100, 50, dann Schluss', JSON.stringify(rufeAn(f, 'geraete_portion').map((r) => JSON.parse(r.body))) === '[{"p_menge":100},{"p_menge":100,"p_nach":"id0099"},{"p_menge":100,"p_nach":"id0199"}]');
+{ const p2 = f.rufe.findIndex((r) => r.u.endsWith('geraete_portion') && JSON.parse(r.body).p_nach === 'id0099'); ok('Portionen: die nächste wird erst belegt, wenn die vorige gesendet ist', f.rufe.slice(0, p2).filter((r) => r.u.startsWith(APPLE)).length === 100); }
+ok('Ausweis: je Push-Dienst nur einmal gerechnet', new Set(f.push.map((x) => x.headers.Authorization)).size === 1);
+f = await funktion({ kopf: plan, faellig: viele(900) }); ok('Portionen: höchstens 400 je Lauf, der Rest bleibt unbelegt für den nächsten', f.o.gesendet === 400 && rufeAn(f, 'geraete_portion').length === 4);
+f = await funktion({ kopf: plan, faellig: viele(300), warte: 13000 }); ok('Portionen: wird die Zeit knapp, beginnt keine neue', f.o.gesendet === 100 && rufeAn(f, 'geraete_portion').length === 1);
+f = await funktion({ kopf: plan, faellig: viele(300), dbStatus: (a) => (a.p_nach ? 500 : 200) }); ok('Portionen: spätere scheitert, die erste ist gesendet und gezählt', f.status === 200 && f.o.gesendet === 100 && f.o.fehler === 1);
+f = await funktion({ kopf: plan, challenge: viele(14).map((z) => cz({ id: z.id, adresse: z.adresse })) }); ok('Challenge: in Portionen, jede Person einmal', f.o.challenge.gesendet === 14 && new Set(f.push.map((x) => x.u)).size === 14 && rufeAn(f, 'challenge_portion').length === 4);
+f = await funktion({ sql: 'alt', kopf: plan, faellig: viele(250) }); ok('altes SQL: alles auf einmal, nichts doppelt', f.o.gesendet === 250 && f.push.length === 250 && rufeAn(f, 'geraete_belegen').length === 1);
 
 const ich = { authorization: JWT, apikey: 'sb_publishable_x' };
 f = await funktion({ kopf: ich, body: { adresse: APPLE }, eigene: [zeile()] });

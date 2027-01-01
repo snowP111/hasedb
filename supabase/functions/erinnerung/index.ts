@@ -1,7 +1,8 @@
 // Purrpose – Funktion „erinnerung“: verschickt die Erinnerung und die Mitteilungen zur Challenge als Web-Push.
 // Ganze Datei im Supabase-Dashboard einfügen (Edge Functions, Name genau: erinnerung) und die JWT-Prüfung der
 // Plattform ausschalten: Die Funktion prüft selbst.
-//   Zeitplan: Kopfzeile x-zeitplan-geheimnis → alles Fällige (belegt in der Datenbank, dann gesendet)
+//   Zeitplan: Kopfzeile x-zeitplan-geheimnis → alles Fällige, in Portionen: erst in der Datenbank belegt, dann gesendet.
+//             Läuft mit und ohne umbau-banden.sql: Fehlt es, nimmt sie die Funktionen von vorher.
 //   Probe:    Anmeldung der App + { adresse } → nur dieses eine eigene Gerät
 // Secrets: VAPID_OEFFENTLICH, VAPID_PRIVAT, ZEITPLAN_GEHEIMNIS (alle aus werkzeug/schluessel.mjs)
 // Ohne Paket, nur WebCrypto: Verschlüsselung RFC 8291, Ausweis RFC 8292.
@@ -74,12 +75,19 @@ export async function ausweis(adresse: string, oeffentlich: string, privat: stri
   return `vapid t=${kopf}.${b64(sig)}, k=${oeffentlich}`;
 }
 
+/** Der Ausweis gilt je Push-Dienst 12 Stunden. Innerhalb eines Laufs genügt einer, das Signieren ist der teuerste Teil */
+const ausweise = new Map<string, { bis: number; a: Promise<string> }>();
+function ausweisFuer(adresse: string, env: Umgebung): Promise<string> {
+  const k = new URL(adresse).origin + env('VAPID_OEFFENTLICH'), da = ausweise.get(k); if (da && da.bis > Date.now()) return da.a;
+  const a = ausweis(adresse, env('VAPID_OEFFENTLICH')!, env('VAPID_PRIVAT')!); ausweise.set(k, { bis: Date.now() + 3600000, a }); a.catch(() => ausweise.delete(k)); return a;
+}
+
 /** Sendet an ein Gerät. ttl = so viele Sekunden darf der Push-Dienst es noch versuchen (Gerät aus oder ohne Netz). */
 async function senden(g: Geraet, inhalt: Inhalt, ttl: number, env: Umgebung): Promise<number> {
   if (!erlaubt(g.adresse)) return 0;
   const r = await fetch(g.adresse, {
     method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000),
-    headers: { Authorization: await ausweis(g.adresse, env('VAPID_OEFFENTLICH')!, env('VAPID_PRIVAT')!), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(ttl), Urgency: 'high' },
+    headers: { Authorization: await ausweisFuer(g.adresse, env), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(ttl), Urgency: 'high' },
     body: await verschluesseln(JSON.stringify(inhalt), g.p256dh, g.auth),
   });
   const grund = (await r.text().catch(() => '')).slice(0, 200);
@@ -99,26 +107,55 @@ function serverKopf(env: Umgebung): Record<string, string> {
   return { apikey: alt, Authorization: 'Bearer ' + alt };
 }
 
-/** Belegt über eine Datenbankfunktion und sendet an jede Zeile. Wirft, wenn schon das Belegen scheitert. */
-async function belegenUndSenden<Z extends Faellig>(funktion: string, inhalt: (z: Z) => Inhalt, env: Umgebung) {
-  const rest = env('SUPABASE_URL') + '/rest/v1/', kopf = { ...serverKopf(env), 'Content-Type': 'application/json' }, los = Date.now();
-  const r = await fetch(rest + 'rpc/' + funktion, { method: 'POST', headers: kopf, body: '{}', signal: AbortSignal.timeout(20000) });
-  if (!r.ok) throw new Error(r.status + ' ' + (await r.text()).slice(0, 300));
-  const faellig: Z[] = await r.json();
-  let gesendet = 0, entfernt = 0, fehler = 0;
-  await Promise.all(faellig.map(async (g) => {
+/** So viel schafft ein Lauf: Der Zeitplan wartet 30 s auf die Antwort, und Supabase begrenzt die Rechenzeit je Aufruf. Was übrig bleibt, nimmt der nächste Lauf (jede Minute). */
+export const PORTION = 100, HOECHSTENS = 400, BEGINNT_BIS = 12000;
+type Zahlen = { faellig: number; gesendet: number; entfernt: number; fehler: number };
+class Fehlt extends Error {}   // Die Datenbank kennt die Funktion nicht: umbau-banden.sql ist noch nicht gelaufen
+
+/** Ruft eine Datenbankfunktion auf, die fällige Zeilen belegt. */
+async function belegen<Z>(funktion: string, angaben: unknown, env: Umgebung, kopf: Record<string, string>): Promise<Z[]> {
+  const r = await fetch(env('SUPABASE_URL') + '/rest/v1/rpc/' + funktion, { method: 'POST', headers: kopf, body: JSON.stringify(angaben), signal: AbortSignal.timeout(20000) });
+  if (r.ok) return await r.json();
+  const text = (await r.text()).slice(0, 300);
+  throw r.status === 404 && /PGRST202/.test(text) ? new Fehlt(text) : new Error(r.status + ' ' + text);
+}
+
+/** Sendet an jede Zeile, erst nach dem Belegen. Ein Gerät, das es nicht mehr gibt, fällt weg. */
+async function sendeAlle<Z extends Faellig>(zeilen: Z[], inhalt: (z: Z) => Inhalt, los: number, z: Zahlen, env: Umgebung, kopf: Record<string, string>) {
+  z.faellig += zeilen.length;
+  await Promise.all(zeilen.map(async (g) => {
     try {
       const ttl = g.rest_sekunden - Math.ceil((Date.now() - los) / 1000);
       if (ttl <= 0) return;                                  // Zeit vorbei: nichts nachholen
       const s = await senden(g, inhalt(g), ttl, env);
       if (s === 404 || s === 410) {
-        const weg = await fetch(rest + 'geraete?id=eq.' + g.id, { method: 'DELETE', headers: kopf });
-        if (weg.ok) entfernt++; else fehler++;
-      } else if (s >= 200 && s < 300) gesendet++; else fehler++;
-    } catch (e) { fehler++; console.error('Senden fehlgeschlagen', String(e).slice(0, 200)); }
+        const weg = await fetch(env('SUPABASE_URL') + '/rest/v1/geraete?id=eq.' + g.id, { method: 'DELETE', headers: kopf });
+        if (weg.ok) z.entfernt++; else z.fehler++;
+      } else if (s >= 200 && s < 300) z.gesendet++; else z.fehler++;
+    } catch (e) { z.fehler++; console.error('Senden fehlgeschlagen', String(e).slice(0, 200)); }
   }));
-  return { faellig: faellig.length, gesendet, entfernt, fehler };
 }
+
+/**
+ * Belegt und sendet in Portionen: Bricht ein Lauf ab, fehlt höchstens die letzte. Eine neue Portion beginnt nur, solange Zeit ist, sonst wäre sie belegt und nie gesendet.
+ * weiter(letzte Portion) liefert die Angaben für die nächste oder null = fertig. alt = Funktion von vor umbau-banden.sql, sie belegt alles auf einmal.
+ * Wirft nur, wenn schon das erste Belegen scheitert.
+ */
+async function inPortionen<Z extends Faellig>(funktion: string, alt: string, weiter: (p: Z[] | null) => unknown, inhalt: (z: Z) => Inhalt, env: Umgebung): Promise<Zahlen> {
+  const kopf = { ...serverKopf(env), 'Content-Type': 'application/json' }, z = { faellig: 0, gesendet: 0, entfernt: 0, fehler: 0 }, start = Date.now();
+  for (let angaben = weiter(null), erste = true; angaben && (erste || (z.faellig < HOECHSTENS && Date.now() - start < BEGINNT_BIS)); erste = false) {
+    const los = Date.now(); let zeilen: Z[], war = funktion;
+    try { zeilen = await belegen<Z>(funktion, angaben, env, kopf); } catch (e) {
+      if (erste && e instanceof Fehlt) { zeilen = await belegen<Z>(alt, {}, env, kopf); war = alt; } else if (erste) throw e; else { z.fehler++; console.error('Belegen fehlgeschlagen', String(e).slice(0, 300)); break; }
+    }
+    await sendeAlle(zeilen, inhalt, los, z, env, kopf);
+    angaben = war === alt ? null : weiter(zeilen);
+  }
+  return z;
+}
+/** Nächste Geräte: hinter der höchsten id der vorigen Portion. Weniger als eine volle Portion heißt: durch */
+const naechsteGeraete = (p: Faellig[] | null) => (!p ? { p_menge: PORTION } : p.length < PORTION ? null : { p_menge: PORTION, p_nach: p.map((g) => g.id).sort().at(-1) });
+const naechsteChallenges = (p: unknown[] | null) => (!p || p.length ? { p_menge: 3 } : null);
 
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 /** Titel und Text zur Challenge, nur aus der Datenbank. Die Art steht erst in der App auf der Einladung. Der Name kommt von einer Person: eine Zeile, höchstens 40 Zeichen. */
@@ -135,8 +172,8 @@ export function challengeInhalt(z: Pick<ChallengeZeile, 'art' | 'name' | 'beginn
 /** Erinnerung und Challenge laufen nebeneinander: Scheitert ein Teil (oder fehlt sein Umbau), geht der andere trotzdem raus. */
 async function zeitplan(env: Umgebung): Promise<Response> {
   const [e, c] = await Promise.allSettled([
-    belegenUndSenden<Faellig>('geraete_belegen', () => ({ titel: TITEL, text: TEXT }), env),
-    belegenUndSenden<ChallengeZeile>('challenge_belegen', challengeInhalt, env),
+    inPortionen<Faellig>('geraete_portion', 'geraete_belegen', naechsteGeraete, () => ({ titel: TITEL, text: TEXT }), env),
+    inPortionen<ChallengeZeile>('challenge_portion', 'challenge_belegen', naechsteChallenges, challengeInhalt, env),
   ]);
   if (e.status === 'rejected') console.error('Erinnerung: Belegen fehlgeschlagen', String(e.reason));
   if (c.status === 'rejected') console.error('Challenge: Belegen fehlgeschlagen (umbau-challenge-mitteilungen.sql ausgeführt?)', String(c.reason));
