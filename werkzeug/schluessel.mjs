@@ -1,4 +1,4 @@
-// HaseBau – erzeugt die Schlüssel für die Erinnerung.  Aufruf im eigenen Terminal: node werkzeug/schluessel.mjs
+// Purrpose – erzeugt die Schlüssel für die Erinnerung.  Aufruf im eigenen Terminal: node werkzeug/schluessel.mjs
 // Zeigt alles nur an und speichert nichts. Nur einmal nötig: Mit neuen Schlüsseln müssen alle Geräte neu angemeldet werden.
 import { webcrypto as c } from 'node:crypto';
 import { pathToFileURL } from 'node:url';

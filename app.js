@@ -1,21 +1,21 @@
-/* HaseBau (früher Hasenbau, Hasezähler, HaseDB) – Web-App für Mac und iPhone, mehrere Personen in Gruppen.
+/* Purrpose (früher HaseBau, Hasenbau, Hasezähler, HaseDB) – Web-App für Mac und iPhone, mehrere Personen in Gruppen.
  * Sorten je Gruppe (Lucas + patong teilen eine Liste) mit Reviews je Person, Statistik,
- * Smoke-Counter je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
+ * Zählen je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Gezählt werden Gras (rauchtage), Zigaretten, Bier … (zaehltage), siehe arten.js.
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, zaehltage, gewohnheiten, ziele, profile, orte, challenges, challenge_teilnahme). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=33';
-import { kopfbild } from './welt/szene.js?v=33';
-import { Welt } from './welt/welt.js?v=33';
-import { Seiten } from './seiten.js?v=33';
-import { rege } from './symbole.js?v=33';
-import { griff } from './griff.js?v=33';
-import { gefuehl } from './gefuehl.js?v=33';
-import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=33';
-import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=33';
-import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=33';
-import { hintergrund } from './speichern.js?v=33';
-import { warteAuf, snoopWartet, wartet, pause } from './warten.js?v=33';
-import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
+import * as F from './welt/formen.js?v=34';
+import * as W from './welt/haeuser.js?v=34';
+import { katerSvg, einmal, FREMD } from './welt/figur.js?v=34';
+import { Seiten } from './seiten.js?v=34';
+import { rege } from './symbole.js?v=34';
+import { griff } from './griff.js?v=34';
+import { gefuehl } from './gefuehl.js?v=34';
+import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=34';
+import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=34';
+import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=34';
+import { hintergrund } from './speichern.js?v=34';
+import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=34';
+import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
 
 (function () {
   const C = window.HASE_CONFIG, L = window.Logik;
@@ -38,8 +38,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     sort: { k: 'name', um: false }, getrennt: false, ohne: false,   // getrennt = kein Stand da, ohne = nur der gemerkte, das Laden ist gescheitert
     laedt: false, dauert: false, roh: null,   // laedt = der gemerkte steht da, der frische ist unterwegs. dauert = ein Laden braucht über 3 s. roh = Serverstand ohne Ungespeichertes
     filter: { name: '', thcMin: null, thcMax: null, terpene: [], bestrahlt: null, mitReview: null },
-    art: 'gras', nacht: '', mehr: null, mehrFehlt: false, gewohnheiten: {}, ziele: {},   // art = gewählt auf Start und in Smoke. nacht = gestern, solange nachts dafür gezählt wird. mehr = Tage je weiterer Art und Person, null = gibt es nicht
-    monat: null, tag: null, vglTage: 30, vglSort: 'serie', vglMit: null,
+    art: 'gras', nacht: '', alle: true, mehr: null, mehrFehlt: false, gewohnheiten: {}, ziele: {},   // art = gewählt in Kalender und Vergleich, alle = der Kalender zeigt alle Arten. nacht = gestern, solange nachts dafür gezählt wird. mehr = Tage je weiterer Art und Person, null = gibt es nicht
+    monat: null, vglTage: 30, vglSort: 'serie', vglMit: null,
   };
 
   let meldungT = 0;
@@ -55,15 +55,20 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
   // ------------------------------------------------------------------ Symbole, Kopfbilder, Diagramme, Rückfrage
   const ruhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   $$('[data-s]').forEach((e) => { e.innerHTML = F.SYMBOL[e.dataset.s]; });
-  /** Kopfbild einer Seite – nur neu zeichnen, wenn sich etwas geändert hat. */
-  function bild(id, art, o) { const el = $(id), k = JSON.stringify([art, o]); if (el.dataset.k !== k) { el.dataset.k = k; el.innerHTML = kopfbild(art, o); } }
+  /** Zeichnung einsetzen, aber nur, wenn sie sich geändert hat. true = neu gezeichnet */
+  function setz(el, html) { if (el.bild === html) return false; el.bild = html; el.innerHTML = einmal(html); return true; }
+  /** Für jeden freien Tag aller gezählten Arten brennt in der Ferne ein Licht. */
+  const lichter = () => meineArten().flatMap((a) => Object.values(tageVon(ich(), a)).filter((n) => n === 0).map(() => a));
+  const breit = () => $('#app').clientWidth > 820;
+  /** Platz für die Szene oben auf einer Seite: Der Boden darunter schaut immer ein Stück hervor. */
+  const szenenHoehe = () => $('#app').clientHeight - $('#reiter').offsetHeight - ($('#app').clientHeight - $('#reiter').offsetTop - $('#reiter').offsetHeight) - 40;
 
   const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   if (window.Chart) {
     const D = Chart.defaults;
-    D.font.family = css('--schrift'); D.font.size = 12; D.color = css('--text-2'); D.borderColor = css('--rand');
+    D.font.family = css('--schrift'); D.font.size = 13; D.color = css('--text-2'); D.borderColor = css('--rand');
     D.plugins.legend.display = false;
-    Object.assign(D.plugins.tooltip, { backgroundColor: css('--creme'), cornerRadius: 14, titleColor: css('--grund'), bodyColor: css('--grund'), bodyFont: { size: 14, weight: 600 }, padding: 12, displayColors: false, caretSize: 0 });
+    Object.assign(D.plugins.tooltip, { backgroundColor: css('--text'), cornerRadius: 14, titleColor: css('--grund'), bodyColor: css('--grund'), bodyFont: { size: 14, weight: 600 }, padding: 12, displayColors: false, caretSize: 0 });
     D.elements.bar.borderRadius = 7; D.elements.bar.borderSkipped = false;
     D.animation.duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 160;
   }
@@ -74,9 +79,9 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     if (diagramme.has(el.id)) { diagramme.get(el.id).destroy(); diagramme.delete(el.id); }
     if (!window.Chart) { el.innerHTML = '<p class="leise">Diagramm nicht geladen.</p>'; return; }
     el.innerHTML = '<div class="diagramm"><canvas></canvas></div>';
-    const farben = opts.farbe ? [opts.farbe] : [css('--akzent'), css('--daten')];
+    const farben = opts.farbe ? [opts.farbe] : [css('--gelb'), css('--daten')];
     // Eine Reihe: gedeckt, nur der höchste Wert trägt den Akzent. Zwei Reihen: du im Akzent, Vergleich gedeckt.
-    const spitze = (d) => { const i = d.indexOf(Math.max(...d)); return d.map((x, j) => (x > 0 && j === i ? css('--akzent') : css('--daten'))); };
+    const spitze = (d) => { const i = d.indexOf(Math.max(...d)); return d.map((x, j) => (x > 0 && j === i ? css('--gelb') : css('--daten'))); };
     diagramme.set(el.id, new Chart(el.querySelector('canvas'), {
       type: 'bar',
       data: { labels, datasets: reihen.map((r, k) => ({ data: r.daten, backgroundColor: !opts.farbe && reihen.length === 1 ? spitze(r.daten) : farben[k] || css('--daten'), hoverBackgroundColor: css('--text'), barPercentage: reihen.length > 1 ? 0.9 : 0.72, categoryPercentage: 0.8 })) },
@@ -156,23 +161,26 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     if (k >= h) return n === 0 || n === g ? 'im Rahmen' : `noch ${g - (n || 0)} bis zur Grenze`;
     return n === undefined ? 'kein Eintrag' : 'geschafft';
   }
-  /** Umschalter für Art und, von 0 bis 5 Uhr, für den Tag. Bleibt beim Neuzeichnen stehen, damit schnelle Tipps und der Fokus nichts verlieren. */
-  function zeichneWahl(el, tag) {
-    const arten = meineArten(), gestern = L.nochGestern(new Date()), key = arten.join() + gestern;
-    el.hidden = arten.length < 2 && !gestern;
+  /** Umschalter für die Art, als Zeichen. alle = mit „Alle“ davor. Bleibt beim Neuzeichnen stehen, damit schnelle Tipps und der Fokus nichts verlieren. */
+  function zeichneWahl(el, alle) {
+    const arten = meineArten(), key = arten.join();
+    el.hidden = arten.length < 2;
     if (el.dataset.k !== key) {
       el.dataset.k = key;
-      el.innerHTML = (arten.length > 1 ? `<div role="group" aria-label="Was zählen">${arten.map((a) => `<button data-art="${a}">${ARTEN[a].name}</button>`).join('')}</div>` : '')
-        + (gestern ? `<div role="group" aria-label="Für welchen Tag zählen"><button data-nacht="">Heute</button><button data-nacht="${gestern}">Gestern</button></div>` : '');
+      el.innerHTML = `<div role="group" aria-label="Was gezeigt wird">${alle ? '<button data-art="">Alle</button>' : ''}${arten.map((a) => `<button data-art="${a}" aria-label="${ARTEN[a].name}"></button>`).join('')}</div>`;
     }
-    for (const b of el.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.art ? b.dataset.art === aktArt() : tag === (b.dataset.nacht || L.iso(L.heute()))));
+    for (const b of el.querySelectorAll('button')) {
+      const an = b.dataset.art ? !(alle && Z.alle) && b.dataset.art === aktArt() : Z.alle;
+      b.setAttribute('aria-pressed', String(an)); if (b.dataset.art) setz(b, F.zeichenSvg(b.dataset.art, an));
+    }
   }
   document.addEventListener('click', (e) => {
-    const b = e.target.closest('.wahl [data-art], .wahl [data-nacht]'); if (!b) return;
+    const b = e.target.closest('#kal-wahl [data-art], #vgl-wahl [data-art], #bilanz [data-art], .haus-wahl [data-nacht]'); if (!b) return;
     Gefuehl.tipp(8);
-    if (b.dataset.art) Z.art = b.dataset.art;
-    else { const g = L.nochGestern(new Date()), h = L.heute(); Z.nacht = b.dataset.nacht && g; Z.tag = Z.nacht || L.iso(h); const d = L.ausIso(Z.tag); Z.monat = new Date(d.getFullYear(), d.getMonth(), 1); }
-    zeichne();
+    if (b.dataset.nacht !== undefined) Z.nacht = b.dataset.nacht && L.nochGestern(new Date());
+    else if (!b.dataset.art) Z.alle = true;
+    else { Z.art = b.dataset.art; if (!b.closest('#vgl-wahl')) Z.alle = false; }
+    mitFokus(zeichne);
   });
 
   // ------------------------------------------------------------------ Laden
@@ -192,7 +200,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
       H.geladen(hier); uebernimm(d, Date.now()); Z.ohne = Z.laedt = false; ladeMs = performance.now() - t0;
     }
     if (vor !== bildVon()) neuesBild = true;
-    if (lud && !Z.laedt) { if (Z.ansicht === 'smoke') neuesBild = true; else frisch.delete('smoke'); spaeteFeier(); }   // „Tage offen“ und Ergebnisse warten auf den frischen Stand
+    if (lud && !Z.laedt) { neuesBild = true; spaeteFeier(); }   // „Tage offen“ und Ergebnisse warten auf den frischen Stand
     if (d) setTimeout(() => { erinnertNeu(); zumZiel(); });
     return !!d;
   }
@@ -207,7 +215,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
       L.alleZeilen((von, bis) => sb.from('reviews').select('hase_id,user_id,text,geaendert', { count: 'exact' }).order('hase_id').order('user_id').range(von, bis)),
       L.alleZeilen((von, bis) => sb.from('rauchtage').select('user_id,datum,anzahl', { count: 'exact' }).order('user_id').order('datum').range(von, bis)),
       sb.from('profile').select('user_id,name,gruppe'),
-      sb.from('profile').select('user_id,snoop'),           // Snoop-Zubehör – Spalte gibt es erst mit umbau-snoop.sql
+      sb.from('profile').select('user_id,snoop'),           // Zubehör des Katers, die Spalte heißt weiter snoop – gibt es erst mit umbau-snoop.sql
       // Die zwei neuesten genügen: höchstens eine geplante oder laufende und das letzte Ergebnis. Gibt es erst mit umbau-challenge.sql
       sb.from('challenges').select('id,ersteller,beginn,dauer,challenge_teilnahme(user_id)').order('erstellt', { ascending: false }).limit(2),
       // Weitere Arten: Die drei Tabellen gibt es erst mit umbau-gewohnheiten.sql
@@ -245,7 +253,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     Z.roh = d; belege(); Z.mehrFehlt = !!d.mehrFehlt;
     Z.tage = { ...d.tage, [ich()]: A.je('gras').tage() };
     Z.mehr = d.mehr ? { ...d.mehr.tage, ...Object.fromEntries(Object.entries(A.mehrTage()).map(([art, t]) => [art, { ...d.mehr.tage[art], [ich()]: t }])) } : null; Z.geladen = zeit; Z.getrennt = false;
-    if (Z.snoopSpalte && Z.zubehoer[ich()] !== undefined) window.Snoop.merkeZubehoer(Z.zubehoer[ich()]);
+    if (Z.snoopSpalte && Z.zubehoer[ich()] !== undefined) window.Kater.merkeZubehoer(Z.zubehoer[ich()]);
   }
   /** Was noch gespeichert wird, liegt über dem Stand vom Server. */
   function belege() { Object.assign(Z, H.auf({ hases: Z.roh.hases, profile: { ...Z.roh.profile }, zubehoer: { ...Z.roh.zubehoer },
@@ -261,7 +269,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
   addEventListener('scroll', () => { beruehrt = Date.now(); }, { capture: true, passive: true });
   function beschaeftigt() {
     const f = document.activeElement;
-    return finger || Date.now() - beruehrt < 350 || wisch.aktiv || wisch.finger || ausklang || $('wa-drawer[open], wa-dialog[open]') || $('#app [aria-busy="true"]')
+    return finger || Date.now() - beruehrt < 350 || wisch.aktiv || wisch.finger || $('wa-drawer[open], wa-dialog[open]') || $('#app [aria-busy="true"]')
       || (f && f.matches('input, textarea, select') && $('#app').contains(f));
   }
   /** Jetzt oder, solange die Person etwas tut, gleich danach. */
@@ -284,7 +292,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
   function zieheNach() {
     const s = $('#ansicht-' + Z.ansicht), f = document.activeElement, fokus = f && s.contains(f) && f !== s ? merkmal(f) : '';
     // Was oben im Bild steht, bleibt dort stehen, auch wenn darüber etwas dazukommt
-    const o = s.getBoundingClientRect().top, halt = !s.classList.contains('werk') ? [] : [...s.querySelectorAll('.platte [id], .platte [data-hase]')].filter((x) => !x.closest('.stand, #offene, svg'))
+    const o = s.getBoundingClientRect().top, halt = !s.classList.contains('werk') ? [] : [...s.querySelectorAll('.platte [id], .szene [id], .platte [data-hase], .gasse [data-tag]')].filter((x) => !x.closest('.stand, .offene, svg') && !x.matches('.himmel, .szene'))
       .map((x) => [merkmal(x), x.getBoundingClientRect()]).filter(([m, r]) => m && r.height && r.top >= o).slice(0, 40).map(([m, r]) => [m, r.top]);
     s.style.overflowAnchor = 'none'; stumm = true; zeichne(); stumm = false;
     for (const [m, y] of halt) { const x = $(m), r = x && x.getBoundingClientRect(); if (r && r.height) { if (Math.abs(r.top - y) > 0.5) s.scrollTop += r.top - y; break; } }
@@ -344,60 +352,51 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
   })();
 
   // ------------------------------------------------------------------ Ansichten
-  let ausklang = null;   // läuft gerade ein Übergang aus einem Raum, wird er hier sofort beendet
-  /** aus = Rechteck eines Raums: Die neue Ansicht wächst aus ihm heraus. Ohne aus (Tab-Leiste) wechselt sie sofort. */
-  function zeigeAnsicht(a, aus) {
-    if (ausklang) ausklang();
+  /** Die Ansicht wechselt sofort. fokus = auf die neue Seite (Dachboden und „Zurück“), damit Tastatur und VoiceOver dort weitergehen. */
+  function zeigeAnsicht(a, fokus) {
     merkeStelle();
-    if (wisch.aktiv) { const r = wisch.r; wisch.weg(); if (r !== nummer(Z.ansicht)) Z.ansicht = REITER[r]; aufraeumen(); }   // Tipp mitten im Einrasten
+    if (wisch.aktiv) { const r = wisch.r; wisch.weg(); if (r !== nummer(Z.ansicht)) Z.ansicht = reihe()[r]; aufraeumen(); }   // Tipp mitten im Einrasten
     const alt = $('#ansicht-' + Z.ansicht), neu = $('#ansicht-' + a), wechsel = alt !== neu;
     setzeAnsicht(a);
     neu.hidden = false; zeichneAnsicht(a);
-    neu.scrollTop = wechsel ? stelle(a) : 0; rollt();
-    const fertig = () => { ausklang = null; nurDiese(neu); if (a === 'karte') karteAuf(); };
-    if (!aus || !wechsel || ruhig()) { fertig(); if (aus) neu.focus({ preventScroll: true }); return; }
-    const r = neu.getBoundingClientRect();
-    neu.classList.add('kommt');
-    const auf = neu.animate([
-      { clipPath: `inset(${aus.top - r.top}px ${r.right - aus.right}px ${r.bottom - aus.bottom}px ${aus.left - r.left}px round ${Math.min(aus.width, aus.height) * 0.45}px)`, opacity: 0.4 },
-      { opacity: 1, offset: 0.3 }, { clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.23,1,.32,1)' });
-    // Spätestens nach 420 ms ist Schluss, auch wenn der Browser gerade keine Bilder schafft
-    const ende = () => { ausklang(); neu.focus({ preventScroll: true }); }, uhr = setTimeout(ende, 420);
-    ausklang = () => { clearTimeout(uhr); auf.onfinish = null; auf.cancel(); neu.classList.remove('kommt'); fertig(); };
-    auf.onfinish = ende;
+    roll(a, wechsel ? stelle(a) : 0); rollt();
+    nurDiese(neu); if (a === 'karte') karteAuf();
+    if (fokus && wechsel) (typeof fokus === 'string' && $(fokus) || neu).focus({ preventScroll: true });
   }
   $$('#reiter button').forEach((b) => b.addEventListener('click', (e) => {
-    const a = b.dataset.ansicht, vor = nummer(Z.ansicht);
-    if (a === Z.ansicht && !wisch.aktiv && !ausklang) nachOben(); else zeigeAnsicht(a);
-    if (nummer(a) !== vor) Gefuehl.tipp(8);
+    const a = b.dataset.ansicht, vor = Z.ansicht;
+    if (a === Z.ansicht && !wisch.aktiv) nachOben(); else zeigeAnsicht(a);
+    if (a !== vor) Gefuehl.tipp(8);
     if (e.detail) rege(b);                                                     // detail 0 = Tastatur
   }));
-  // Jeder Reiter öffnet dort, wo man war. Nach 10 Minuten oder an einem neuen Tag wieder oben (stelle in logik.js). Statistik beginnt immer oben
+  // Jeder Reiter öffnet dort, wo man war. Nach 10 Minuten oder an einem neuen Tag wieder oben (stelle in logik.js). Statistik beginnt immer oben.
+  // Auf Start ist es der Abstand zu heute, der Reihe nach links
   const stellen = new Map(); let obenBis = 0;
   const jetztStand = (y) => ({ y, zeit: Date.now(), tag: L.iso(L.heute()) });
-  function merkeStelle() { const s = $('#ansicht-' + Z.ansicht); if (s.classList.contains('werk') && !s.hidden) stellen.set(Z.ansicht, jetztStand(Date.now() < obenBis ? 0 : s.scrollTop)); obenBis = 0; }
+  const roll = (a, y) => { if (a === 'start') rolleReihe(y); else $('#ansicht-' + a).scrollTop = y; };
+  function merkeStelle() { const s = $('#ansicht-' + Z.ansicht); if (Z.ansicht === 'start' && !s.hidden) { stellen.set('start', jetztStand(Date.now() < obenBis ? 0 : reihenWeg)); obenBis = 0; return; } if (s.classList.contains('werk') && !s.hidden) stellen.set(Z.ansicht, jetztStand(Date.now() < obenBis ? 0 : s.scrollTop)); obenBis = 0; }
   const stelle = (a) => (a === 'statistik' ? 0 : L.stelle(stellen.get(a), Date.now(), L.iso(L.heute())));
   /** Noch einmal auf den aktiven Reiter: nach oben. */
   function nachOben() {
-    const s = $('#ansicht-' + Z.ansicht); fahne(-1);
+    const s = $('#ansicht-' + Z.ansicht);
     if (frisch.get(Z.ansicht) !== stand()) zeichneAnsicht(Z.ansicht);
     if (Z.ansicht === 'karte') karteAuf();
-    obenBis = Date.now() + 500; s.scrollTo({ top: 0, behavior: ruhig() ? 'auto' : 'smooth' });
+    obenBis = Date.now() + 500; if (Z.ansicht === 'start') rolleReihe(0, true); else s.scrollTo({ top: 0, behavior: ruhig() ? 'auto' : 'smooth' });
   }
   let wegSeit = null;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { wegSeit = jetztStand(1); return; }
     const lang = wegSeit && !L.stelle(wegSeit, Date.now(), L.iso(L.heute())), f = document.activeElement; wegSeit = null; if (!lang) return;
-    stellen.clear(); if (!wisch.aktiv && !$('wa-drawer[open], wa-dialog[open]') && !(f && f.matches('input, textarea, select'))) $('#ansicht-' + Z.ansicht).scrollTop = 0;
+    stellen.clear(); if (!wisch.aktiv && !$('wa-drawer[open], wa-dialog[open]') && !(f && f.matches('input, textarea, select'))) roll(Z.ansicht, 0);
   });
   function setzeAnsicht(a) {
     if (a !== 'karte' && karteEnde) { karteEnde(); karteEnde = null; }
-    Z.ansicht = a; fahne(-1); document.body.dataset.ansicht = a; markiere(nummer(a));
-    $$('#reiter button').forEach((b, i) => { if (i === nummer(a)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    Z.ansicht = a; document.body.dataset.ansicht = a; markiere(REITER.indexOf(wurzel(a)));
+    $$('#reiter button').forEach((b) => { if (b.dataset.ansicht === wurzel(a)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   }
   /** Markierung der Tab-Leiste: lage = Nummer des Reiters, beim Wischen auch dazwischen. */
   function markiere(lage) {
-    $('#marke').style.transform = `translateX(${(Math.max(0, Math.min(REITER.length - 1, lage)) * 100).toFixed(2)}%)`;
+    $('#marke').style.transform = `translateX(${(Math.max(0, Math.min(REITER.length - 1, lage)) * 100 / 2.1).toFixed(2)}%)`;   // die Markierung ist 2,1 Plätze breit
     $$('#reiter button').forEach((b, i) => b.classList.toggle('aktiv', i === Math.round(lage)));
   }
   const nurDiese = (s) => $$('.ansicht').forEach((x) => { x.hidden = x !== s; });
@@ -405,7 +404,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
   function karteAuf() {
     if (!karteDa) {
       if (karteEnde) karteEnde();
-      const ende = karteEnde = snoopWartet('Karte wird geladen …', 'graebt');
+      const ende = karteEnde = katerWartet('Karte wird geladen …');
       window.Karte.start({ sb, user: Z.user, name, gruppeVon, meldung, frage, nurMitNetz, ohneNetz, warteAuf }).then((da) => { karteDa = da; ende(); });
     }
     window.Karte.zeigen();
@@ -415,22 +414,22 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
   $$('.werk').forEach((s) => s.addEventListener('scroll', () => { if (!wisch.aktiv) rollt(); }, { passive: true }));
 
   /** Neue Daten: die offene Ansicht zeichnen, die übrigen gelten als veraltet. Während eines Wischs erst danach. */
-  function zeichne() { if (wisch.aktiv) { nachholen = true; return; } neuesBild = false; frisch.clear(); zeichneAnsicht(Z.ansicht); }
+  function zeichne() { if (wisch.aktiv) { nachholen = true; return; } neuesBild = false; frisch.clear(); zeichneAnsicht(Z.ansicht); zeichneTag(); }
   /** still = im Voraus für den Wisch: ohne Feier, ohne Einblenden der Diagramme. */
   function zeichneAnsicht(a, still) {
     vorab = !!still; frisch.set(a, stand()); zeichneHinweis();
-    const werk = $('#ansicht-' + a).querySelector('.platte'), leer = Z.getrennt && ['sorten', 'statistik', 'smoke'].includes(a);
+    const werk = $('#ansicht-' + a).querySelector('.platte'), leer = Z.getrennt && ['sorten', 'statistik', 'kalender', 'vergleich'].includes(a);
     if (werk) { werk.classList.toggle('getrennt', leer); if (leer && !werk.querySelector('.ruhe')) werk.append(ruheBlock()); }
-    if (leer) bild(`#${a}-bild`, a === 'smoke' ? 'smoke' : 'sorten', { sorten: 0 });
-    else ({ start: zeichneStart, sorten: zeichneSorten, statistik: zeichneStatistik, smoke: zeichneSmoke, einstellungen: zeichneEinstellungen })[a]?.();
+    ({ start: zeichneStart, kalender: zeichneKalender, vergleich: zeichneVergleich, ich: zeichneIch, sorten: zeichneSorten, statistik: zeichneStatistik })[a]?.();
     vorab = false; if (!still) { bereiteVor(); feiereChallenge(); }
   }
 
   // ------------------------------------------------------------------ Wischen zwischen den Reitern (Rechnung: wischen.js, Finger und Trackpad: seiten.js)
   // Seite und Nachbar liegen nebeneinander. Damit der Nachbar beim ersten Bild schon fertig ist, wird er in Ruhe im Voraus gezeichnet.
   const REITER = $$('#reiter button').map((b) => b.dataset.ansicht), KARTE_RAND = 28;
-  const nummer = (a) => REITER.indexOf(a === 'statistik' ? 'sorten' : a);   // Statistik gehört zu den Sorten
-  const seite = (i) => $('#ansicht-' + (i === nummer(Z.ansicht) ? Z.ansicht : REITER[i]));
+  // Seiten hinter „Ich“ mit der Seite, zu der „Zurück“ und Wischen nach rechts führen. reihe = was gerade nebeneinanderliegt
+  const HINTER = { sorten: 'ich', statistik: 'sorten', karte: 'ich' }, wurzel = (a) => (HINTER[a] ? wurzel(HINTER[a]) : a);
+  const reihe = () => (HINTER[Z.ansicht] ? [HINTER[Z.ansicht], Z.ansicht] : REITER), nummer = (a) => reihe().indexOf(a), seite = (i) => $('#ansicht-' + reihe()[i]);
   const frisch = new Map(), stand = () => `${L.iso(L.heute())}${L.nochGestern(new Date())} ${$('#app').clientWidth}x${$('#app').clientHeight}`;
   let vorab = false, stumm = false, nachholen = false, vorT = 0;
   function zeichneVorab(a) {
@@ -443,48 +442,50 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     clearTimeout(vorT);
     vorT = setTimeout(() => {
       if (document.hidden || ruhig()) return;
-      if (wisch.aktiv || wisch.finger || ausklang) { bereiteVor(); return; }
-      const i = nummer(Z.ansicht), a = [REITER[i + 1], REITER[i - 1]].find((n) => n && n !== 'karte' && frisch.get(n) !== stand());
+      if (wisch.aktiv || wisch.finger) { bereiteVor(); return; }
+      const i = nummer(Z.ansicht), a = [reihe()[i + 1], reihe()[i - 1]].find((n) => n && n !== 'karte' && frisch.get(n) !== stand());
       if (a) { zeichneVorab(a); bereiteVor(); }
     }, 250);
   }
-  /** Seiten so hinlegen, dass „lage“ in der Mitte ist (1,3 = Sorten, zu 30 % schon Smoke). */
+  /** Seiten so hinlegen, dass „lage“ in der Mitte ist (1,3 = Kalender, zu 30 % schon Vergleich). */
   function lege(lage) {
-    const b = $('#app').clientWidth, l = Math.max(0, Math.floor(lage)), r = Math.min(REITER.length - 1, Math.ceil(lage)), x = (i) => ((i - lage) * b).toFixed(1);
+    const R = reihe(), b = $('#app').clientWidth, l = Math.max(0, Math.floor(lage)), r = Math.min(R.length - 1, Math.ceil(lage)), x = (i) => ((i - lage) * b).toFixed(1);
     for (const i of [l, r]) {
       const s = seite(i); if (!s.hidden) continue;
-      if (s.id === 'ansicht-karte') window.Karte.vorschau(); else zeichneVorab(REITER[i]);
-      s.hidden = false; s.scrollTop = stelle(REITER[i]);
+      if (s.id === 'ansicht-karte') window.Karte.vorschau(); else zeichneVorab(R[i]);
+      s.hidden = false; roll(R[i], stelle(R[i]));
     }
-    REITER.forEach((_, i) => { const s = seite(i); if (!s.hidden) s.style.transform = `translate3d(${x(i)}px,0,0)`; });
+    R.forEach((_, i) => { const s = seite(i); if (!s.hidden) s.style.transform = `translate3d(${x(i)}px,0,0)`; });
     // Die weichen Kanten oben und unten gehören zur Seite: Sie wandern mit, wenn der Nachbar keine hat
-    const voll = [l, r].filter((i) => REITER[i] !== 'start' && REITER[i] !== 'karte');
+    const voll = [l, r].filter((i) => R[i] !== 'start' && R[i] !== 'karte');
     $('#untergrund').style.transform = `translate3d(${voll.length ? (l !== r && voll.length > 1 ? 0 : x(voll[0])) : b}px,0,0)`;
     $('#oberkante').style.transform = `translate3d(${x(nummer(Z.ansicht))}px,0,0)`;
-    markiere(lage);
+    markiere(R === REITER ? lage : REITER.indexOf('ich'));
   }
   function aufraeumen() {
     document.body.classList.remove('wischt'); for (const s of [...$$('.ansicht'), $('#untergrund'), $('#oberkante')]) s.style.transform = '';
     if (nachholen) { nachholen = false; frisch.clear(); }
   }
   const wisch = new Seiten($('#app'), {
-    letzter: REITER.length - 1, ruhig, lege, reiter: () => nummer(Z.ansicht),
+    get letzter() { return reihe().length - 1; }, ruhig, lege, reiter: () => nummer(Z.ansicht),
     darf(ziel, x) {
       if (!Z.user || $('wa-drawer[open], wa-dialog[open]') || ziel.closest('input, textarea, select, [contenteditable], wa-switch, wa-slider')) return '';
       if (wisch.aktiv) return ziel.closest('#ansicht-karte') ? 'rand' : 'ja';
+      if (ziel.closest('.zeile')) return '';                                   // auf den Häusern geht es nur durch die Tage, auch am Ende der Reihe
+      const t = ziel.closest('.tuerme'); if (t && t.scrollWidth > t.clientWidth + 1) return '';   // mehr Türme, als nebeneinanderpassen
       return Z.ansicht !== 'karte' ? 'ja' : x < KARTE_RAND || x >= $('#app').clientWidth - KARTE_RAND ? 'rand' : '';   // sonst verschiebt der Finger die Karte
     },
-    beginn() { if (ausklang) ausklang(); if (!ruhig()) document.body.classList.add('wischt'); welt.los(); },
+    beginn() { if (!ruhig()) document.body.classList.add('wischt'); },
     fertig(r) {
-      const alt = seite(nummer(Z.ansicht)), neu = seite(r), fokus = alt.contains(document.activeElement), kante = $('#oberkante');
+      const ziel = reihe()[r], alt = seite(nummer(Z.ansicht)), neu = seite(r), fokus = alt.contains(document.activeElement), kante = $('#oberkante');
       if (alt !== neu) merkeStelle();
       aufraeumen();
-      if (alt !== neu) { setzeAnsicht(REITER[r]); if (neu.hidden) { neu.hidden = false; neu.scrollTop = stelle(REITER[r]); } } else markiere(r);
+      if (alt !== neu) { setzeAnsicht(ziel); if (neu.hidden) { neu.hidden = false; roll(ziel, stelle(ziel)); } } else markiere(REITER.indexOf(wurzel(ziel)));
       nurDiese(neu);
       kante.style.transition = 'none'; rollt(); void kante.offsetWidth; kante.style.transition = '';   // nicht über der neuen Seite ausblenden
       if (frisch.get(Z.ansicht) !== stand()) zeichneAnsicht(Z.ansicht); else { bereiteVor(); feiereChallenge(); }
       if (alt === neu) return;
-      Gefuehl.tipp(8); rege($$('#reiter button')[r]);                          // erst jetzt, nach dem Einrasten
+      Gefuehl.tipp(8); rege($(`#reiter [data-ansicht="${wurzel(ziel)}"]`));                          // erst jetzt, nach dem Einrasten
       if (fokus) neu.focus({ preventScroll: true });
       if (Z.ansicht === 'karte') karteAuf();
     },
@@ -501,90 +502,189 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     return '<div class="balken">' + werte.map((x, j) => `<div class="balken-zeile" title="${esc(x.tip || '')}"><span class="bn">${esc(x.name)}</span><span class="bb"><i class="${j === erster ? 'spitze' : ''}" style="width:${(100 * x.wert / max).toFixed(1)}%"></i></span><span class="bw">${esc(fmt ? fmt(x.wert) : x.wert)}</span></div>`).join('') + '</div>';
   }
 
-  // ------------------------------------------------------------------ Start
-  // Snoops Bau füllt den Bildschirm: rauchfreie Tage sind kleine Kammern, Rauchtage Erdhügel auf der Wiese.
-  // Die vier großen Räume führen zu den Reitern (Zuordnung in welt/plan.js).
+  // ------------------------------------------------------------------ Start: die Häuserreihe (Zeichnung: welt/haeuser.js)
   /** Zubehör einer Person (eigenes notfalls aus dem Gerät, falls die Spalte noch fehlt). */
-  const zubehoerVon = (p) => (Z.zubehoer && Z.zubehoer[p] !== undefined ? Z.zubehoer[p] : p === ich() ? window.Snoop.eigenesZubehoer() : '');
-  const welt = new Welt($('#welt'), $('#tasten'));
-  welt.ziehen($('#buehne'));
-  let schnitt = [], offenerTag = -1, freude = false;
-
-  /** 14 Tage mit Lauf (= wievielter rauchfreier Tag in Folge, auch von vor dem Fenster gezählt). */
-  function schnittTage(r) {
-    let lauf = 0;
-    return r.letzteTage(400).map((t) => { lauf = t.anzahl === 0 ? lauf + 1 : 0; return { ...t, lauf }; }).slice(-14);
-  }
+  const zubehoerVon = (p) => (Z.zubehoer && Z.zubehoer[p] !== undefined ? Z.zubehoer[p] : p === ich() ? window.Kater.eigenesZubehoer() : '');
   const tagText = (t, art = 'gras') => `${WT[t.datum.getDay()].slice(0, 2)}, ${t.datum.getDate()}. ${MONATE[t.datum.getMonth()]} · ${t.anzahl === null ? 'kein Eintrag' : t.anzahl === 0 ? freiWort(art) : t.anzahl + '×'}`;
-  /** Fahne über einem Tag zeigen (−1 = schließen, derselbe Tag nochmal = schließen). */
-  function fahne(i) {
-    offenerTag = i === offenerTag ? -1 : i;
-    const el = $('#fahne'), p = welt.punkte[offenerTag];
-    if (p) {
-      el.textContent = tagText(schnitt[offenerTag]);
-      const halb = el.offsetWidth / 2, x = Math.min(welt.el.clientWidth - halb - 12, Math.max(halb + 12, p.x));
-      el.style.setProperty('--x', x + 'px'); el.style.setProperty('--y', p.y - 14 + 'px'); el.style.setProperty('--spitze', Math.max(-halb + 24, Math.min(halb - 24, p.x - x)) + 'px');
-    }
-    el.classList.toggle('auf', !!p);
+  const TAGE_START = 30;
+  let freude = false, feierBis = 0;
+  /** Haltung des Katers, aus allen gezählten Arten (Regel: haltung in logik.js). Ohne jeden Stand schläft er. */
+  function katerHaltung() {
+    if (Z.getrennt) return 'schlaf';
+    const k = zaehltag(), arten = meineArten().map((a) => ({ tage: tageVon(ich(), a), ziele: meineZiele(a) }));
+    return L.haltung(arten, k, new Date(), feierBis > Date.now() || (feierHeute() && arten.every((a) => a.tage[k] === 0)));
   }
+  const zustand = (art, k) => W.zustand(tageVon(ich(), art)[k], L.grenzeAm(meineZiele(art), k));
+  const fensterAm = (k, arten) => arten.map((art) => ({ art, z: zustand(art, k) }));
+  /** Feste Nummer eines Tages: Danach richten sich Dach und Farbe, darum sieht ein Haus immer gleich aus. */
+  const tagNr = (k) => Math.round(Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8)) / 864e5);
+  /** Ein Tag mit allen Arten in Worten, für VoiceOver. */
+  function sageTag(k, arten) {
+    const d = L.ausIso(k), h = L.iso(L.heute());
+    return `${k === h ? 'Heute' : `${WT[d.getDay()]}, ${d.getDate()}. ${MONATE[d.getMonth()]}`}: ${arten.map((a) => `${nurGras() ? '' : ARTEN[a].name + ' '}${sageWert(a, k)}`).join(', ')}`;
+  }
+  const sageWert = (a, k) => { const n = tageVon(ich(), a)[k], z = zielText(tageVon(ich(), a), meineZiele(a), k); return [n === undefined ? 'offen' : n === 0 ? (nurGras() ? 'rauchfrei' : 'frei') : n + '×', n > 0 && z].filter(Boolean).join(', '); };
+  const tagWartet = (k, arten) => arten.some((a) => A.je(a).wartend().includes(k) || A.je(a).konflikte().some((x) => x.tag === k));
+  /** Unter einem Fenster: [groß, Zeile, Zeile]. weit = Platz für ganze Sätze (nur eine Art) */
+  function worte(art, k, weit) {
+    const tage = tageVon(ich(), art), ziele = meineZiele(art), n = tage[k], g = L.grenzeAm(ziele, k), r = L.rauch(tage, L.heute()).serie;
+    if (g) {
+      const s = L.zielSerie(tage, ziele).serie, serie = !s ? '' : weit ? `${tageWort(s)} geschafft` : `Serie ${s}`, rest = zielText(tage, ziele, k);
+      return [n === undefined ? '?' : n > g ? String(n) : `${n} von ${g}`, n === undefined ? 'offen' : n === 0 ? freiWort(art).split(' ')[0].replace('ohne', 'frei') : weit || n >= g ? rest : `noch ${g - n}`, serie];
+    }
+    const tag = r === 1 ? 'Tag' : 'Tage';
+    if (n === undefined) return ['?', 'offen', !r ? '' : weit ? `${r} ${tag} ${nurGras() ? 'rauchfrei' : 'frei'}` : `Serie ${r}`];
+    return n === 0 ? [String(r), `${tag} ${nurGras() && weit ? 'rauchfrei' : 'frei'}`, ''] : [String(n), k === L.iso(L.heute()) ? 'heute' : 'gestern', ''];
+  }
+
+  // Die Reihe: 30 frühere Tage, das große Haus, dahinter dunkle Häuser. Gemessen wird der Abstand zu heute, weil links Tage dazukommen können
+  let reihenWeg = 0, rolltSelbst = 0;
+  const strasse = $('#strasse'), ende = () => strasse.scrollWidth - strasse.clientWidth;
+  function rolleReihe(weg, sanft) { reihenWeg = weg; rolltSelbst = sanft ? Date.now() + 600 : 0; if (strasse.clientWidth) fahre(ende() - weg, sanft); }
+  /** Gleiten. Weite Wege (viele Tage auf einmal) beginnen kurz vor dem Ziel, sonst dauert es zu lange. */
+  function fahre(x, sanft) {
+    const ziel = Math.max(0, Math.min(ende(), x)), d = ziel - strasse.scrollLeft, nah = strasse.clientWidth * 1.5;
+    if (sanft && !ruhig() && Math.abs(d) > nah) strasse.scrollTo({ left: ziel - Math.sign(d) * nah, behavior: 'instant' });
+    strasse.scrollTo({ left: ziel, behavior: sanft && !ruhig() ? 'smooth' : 'instant' });
+  }
+  strasse.addEventListener('scroll', () => { if (strasse.clientWidth && Z.ansicht === 'start' && rolltSelbst < Date.now()) reihenWeg = Math.max(0, ende() - strasse.scrollLeft); }, { passive: true });
+  /** Kinder von el auf den Stand der Liste bringen. Was gleich bleibt, bleibt stehen, mit Fokus und Bewegung. */
+  function gleicheAb(el, liste, vor) {
+    liste.forEach((html, i) => {
+      const alt = el.children[i]; if (alt && alt !== vor && alt.bild === html) return;
+      const t = document.createElement('template'); t.innerHTML = einmal(html); const neu = t.content.firstElementChild; neu.bild = html;
+      if (alt && alt !== vor) alt.replaceWith(neu); else el.insertBefore(neu, vor);
+    });
+    while (el.children[liste.length] !== vor) el.children[liste.length].remove();
+  }
+  // Das große Haus bleibt als Element stehen, nur was sich darin ändert, wird neu gezeichnet
+  const haus = document.createElement('div'), katerStart = window.Kater.erzeuge(), morgen = document.createElement('div');
+  haus.className = 'haus gross'; haus.innerHTML = '<div class="fassade"></div><button class="kater-knopf" id="kater"></button><div class="wahl haus-wahl" hidden></div><div class="reihe" id="fenster" role="group"></div>';
+  haus.querySelector('#kater').append(katerStart); morgen.className = 'morgen'; morgen.setAttribute('aria-hidden', 'true'); $('#zeile').append(haus, morgen);
+  const HALTUNG_WORT = { fit: 'ist fit', muede: 'ist müde', schlaf: 'schläft', feiert: 'feiert', fragt: 'fragt nach heute' };
+  function zeichneKater() {
+    const h = katerHaltung(); window.Kater.haltung(katerStart, h); window.Kater.zubehoer(katerStart, zubehoerVon(ich()));
+    $('#kater').setAttribute('aria-label', `Der Kater ${h === 'fragt' && zaehltag() !== L.iso(L.heute()) ? 'fragt nach gestern' : HALTUNG_WORT[h]}`);
+  }
+  $('#kater').addEventListener('click', () => window.Kater.hopp(katerStart));
 
   function zeichneStart() {
-    const r = L.rauch(Z.tage[ich()] || {}, L.heute()), h = r.heute, offline = Z.getrennt;   // Der Bau zeigt immer Gras. Snoop schläft nur, wenn es gar keinen Stand gibt
-    const art = aktArt(), k = zaehltag(), tage = tageVon(ich(), art), n = tage[k], grenze = L.grenzeAm(meineZiele(art), k), mehrere = meineArten().length > 1;
-    // Zahlen zuerst, die Welt danach
-    $('#kapsel').hidden = Z.getrennt; $('#getrennt').hidden = !Z.getrennt;
-    const serie = grenze ? L.zielSerie(tage, meineZiele(art)).serie : art === 'gras' ? r.serie : L.rauch(tage, L.heute()).serie;
-    $('#serie').textContent = serie; $('#serie-t').textContent = `${serie === 1 ? 'Tag' : 'Tage'} ${grenze ? 'geschafft' : mehrere ? 'frei' : freiWort(art)}`;
-    $('#serie-ziel').textContent = zielText(tage, meineZiele(art), k); zeichneWahl($('#start-wahl'), k);
-    zaehlerSetzen($('#start-heute'), n, art); $('[data-smoke="minus"]').disabled = !(n > 0); $('[data-smoke="plus"]').setAttribute('aria-label', ARTEN[art].mehr);
-    $('#start-zaehler').setAttribute('aria-label', `${k === L.iso(L.heute()) ? 'Heute' : 'Gestern'}: ${ARTEN[art].name}`);
-    schnitt = schnittTage(r);
-    const kapsel = Z.getrennt ? $('#getrennt') : $('#kapsel');
-    const dazu = Math.max(0, kapsel.offsetHeight - 52); $('#ansicht-start').style.setProperty('--dazu', dazu + 'px');   // zweite Zeile der Kapsel: Der Bau rückt entsprechend tiefer
-    const neu = welt.zeige(schnitt, { oben: Math.max(0, kapsel.offsetTop - 6 + dazu), titel: (i) => tagText(schnitt[i]), tageAktiv: !Z.getrennt, zuhause: offline, zeug: zubehoerVon(ich()), sorten: Z.hases.length, haltung: offline ? 'schlaf' : feierHeute() && h === 0 ? 'feiert' : '' });
-    if (neu && offenerTag >= 0) { const i = offenerTag; offenerTag = -1; fahne(i); }
-    // „Heute rauchfrei“ sagt Snoop auf der Wiese. Sitzt er schon im Bau (Gras ist eingetragen), steht der Knopf unter der Kapsel
-    const s = $('#start-frei'); s.hidden = offline || n !== undefined; s.textContent = `${k === L.iso(L.heute()) ? 'Heute' : 'Gestern'} ${freiWort(art)}`; s.classList.toggle('frei-stehend', !welt.kopf);
-    if (!welt.kopf) s.style.left = s.style.top = ''; else { const b = s.offsetWidth, x = Math.min(welt.el.clientWidth - b - 14, welt.kopf.x - b / 2); s.style.left = x + 'px'; s.style.top = welt.kopf.y - 50 + 'px'; s.style.setProperty('--spitze', welt.kopf.x - x - b / 2 + 'px'); }
+    const B = $('#app').clientWidth, H = $('#app').clientHeight; if (!B) return;
+    if (Z.nacht && Z.nacht !== L.nochGestern(new Date())) Z.nacht = '';        // ab 5 Uhr wieder heute
+    const k = zaehltag(), arten = meineArten(), gestern = L.nochGestern(new Date()), dock = H - $('#reiter').offsetTop, M = W.heuteMasse(B, H, arten.length, breit(), !!gestern);
+    $('#getrennt').hidden = !Z.getrennt; strasse.hidden = Z.getrennt && !Z.roh;
+    setz($('#start-himmel'), W.himmel(B, H, Z.getrennt ? [] : lichter(), { mond: [B / 2 - 4, Math.max(120, H - M.h - 84), breit() ? 128 : 112], unten: 330, frei: 60 }));
+    zeichneOffene();
+    // Frühere Tage
+    const tage = Z.getrennt ? [] : Array.from({ length: TAGE_START }, (_, i) => L.plusIso(k, i - TAGE_START));
+    gleicheAb($('#zeile'), tage.map((t) => {
+      const h = W.altesHaus(fensterAm(t, arten), tagNr(t)), d = L.ausIso(t);
+      return `<button class="haus" data-tag="${t}" aria-label="${esc(sageTag(t, arten))}${tagWartet(t, arten) ? ', wartet' : ''}" style="width:${W.ALT}px;height:${h.h}px">${h.svg}<span class="schild${tagWartet(t, arten) ? ' wartet-punkt' : ''}">${WT[d.getDay()].slice(0, 2)} ${d.getDate()}</span></button>`;
+    }), haus);
+    // Heute, nachts auf Wunsch gestern
+    haus.style.width = M.B + 'px'; haus.style.height = M.h + 'px'; setz(haus.querySelector('.fassade'), W.heuteHaus(M));
+    const kn = $('#kater'); kn.hidden = M.kater < 44; kn.style.cssText = `width:${M.kater * 0.86}px;height:${M.kater}px;left:${M.B / 2 - M.kater * 0.5}px;bottom:${M.h - 27}px`; zeichneKater();
+    const nw = haus.querySelector('.haus-wahl'); nw.hidden = !gestern; nw.style.top = M.dh + 4 + 'px';
+    if (gestern) setz(nw, `<div role="group" aria-label="Für welchen Tag zählen"><button data-nacht="${gestern}">Gestern</button><button data-nacht="">Heute</button></div>`);
+    for (const b of nw.querySelectorAll('button')) b.setAttribute('aria-pressed', String((b.dataset.nacht || L.iso(L.heute())) === k));
+    const fe = $('#fenster'); fe.style.gap = M.lu + 'px'; fe.style.top = M.dh + M.oben + 'px'; fe.setAttribute('aria-label', k === L.iso(L.heute()) ? 'Heute' : 'Gestern');
+    if (fe.dataset.k !== arten.join()) { fe.dataset.k = arten.join(); fe.innerHTML = arten.map((a) => `<button class="fenster" data-fenster="${a}"><svg aria-hidden="true"></svg><span class="brett"></span><b></b><small></small><small></small></button>`).join(''); }
+    for (const b of fe.children) {
+      const art = b.dataset.fenster, z = Z.getrennt ? 'offen' : zustand(art, k), n = tageVon(ich(), art)[k], g = L.grenzeAm(meineZiele(art), k), t = worte(art, k, arten.length === 1), [svg, , gross, kl1, kl2] = b.children, vor = b.dataset.z;
+      b.style.width = M.fb + 'px'; svg.setAttribute('width', M.fb); svg.setAttribute('height', M.fh); svg.setAttribute('viewBox', `0 0 ${M.fb} ${M.fh}`);
+      setz(svg, W.grossesFenster(art, z, M.fb, M.fh, n - g)); gross.textContent = t[0]; gross.classList.toggle('lang', t[0].length > 3 && arten.length > 2); kl1.textContent = t[1]; kl2.textContent = t[2];
+      b.setAttribute('aria-label', `${ARTEN[art].name}, ${k === L.iso(L.heute()) ? 'heute' : 'gestern'}: ${sageWert(art, k)}${t[2] ? ', ' + t[2] : n === 0 ? `, ${t[0]} ${t[1]}` : ''}${tagWartet(k, [art]) ? ', wartet auf Netz' : ''}`);
+      b.dataset.z = z; if (z === 'frei' && vor && vor !== 'frei' && b.dataset.tag === k && !vorab) { b.classList.add('neu'); setTimeout(() => b.classList.remove('neu'), 750); } b.dataset.tag = k;
+    }
+    const rest = Math.max(0, (B - M.B) / 2), zahlM = Math.ceil(rest / W.ALT); morgen.style.width = rest + 'px'; setz(morgen, `<div>${Array.from({ length: zahlM }, (_, i) => W.morgenHaus(i)).join('')}</div>`);
+    if (Math.abs(ende() - reihenWeg - strasse.scrollLeft) > 1 && !finger && rolltSelbst < Date.now()) strasse.scrollTo({ left: ende() - reihenWeg, behavior: 'instant' });
+    $('#ansicht-start').style.setProperty('--dock-hoehe', dock + 'px');
     if (vorab) return;
-    if (feierJetzt) { const f = feierJetzt; feierJetzt = null; freude = false; feierMeldung(f); window.Snoop.feiern($('#welt'), $('#buehne')); }
-    if (freude) { freude = false; window.Snoop.hopp($('#welt')); }
+    if (feierJetzt) { const f = feierJetzt; feierJetzt = null; freude = false; feierMeldung(f); window.Kater.feiern(katerStart, $('#ansicht-start')); }
+    if (freude) { freude = false; window.Kater.hopp(katerStart); }
   }
-  /** Zahl im Zähler: „–“ heißt offen, 0 heißt rauchfrei. */
-  function zaehlerSetzen(o, n, art) { const t = n === undefined ? '–' : String(n); if (o.textContent !== t) o.innerHTML = `<i>${t}</i>`; o.setAttribute('aria-label', n === undefined ? 'noch offen' : n === 0 ? freiWort(art) : n + '×'); }
-  new ResizeObserver(() => { if (Z.user && Z.ansicht === 'start' && !wisch.aktiv) zeichneStart(); }).observe($('#welt'));
+  let groesse = '';
+  new ResizeObserver(() => { const g = `${$('#app').clientWidth}x${$('#app').clientHeight}`; if (g === groesse || !Z.user || $('#app').hidden) return; groesse = g; if (!wisch.aktiv) { frisch.clear(); zeichneAnsicht(Z.ansicht); } }).observe($('#app'));
 
-  $('#tasten').addEventListener('click', (e) => {
-    const tag = e.target.closest('.tag'); if (tag) { e.stopPropagation(); fahne(+tag.dataset.tagNr); return; }
-    const raum = e.target.closest('.raum'); if (!raum) return;
-    // Der Raum gibt kurz nach, dann öffnet sich seine Ansicht aus ihm heraus
-    welt.druck(raum.dataset.raum, true);
-    setTimeout(() => { zeigeAnsicht(raum.dataset.ansicht, raum.getBoundingClientRect()); setTimeout(() => welt.druck(raum.dataset.raum, false), 340); }, ruhig() ? 0 : 90);
+  // Pfeiltasten: Haus für Haus. Steht der Fokus auf einem Haus, wandert er mit
+  document.addEventListener('keydown', (e) => {
+    if (Z.ansicht !== 'start' || e.altKey || e.ctrlKey || e.metaKey || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) || e.target.closest?.('input, textarea, select, wa-drawer, wa-dialog, #reiter, .reihe, .wahl') || $('wa-drawer[open], wa-dialog[open]') || $('#app').hidden) return;
+    e.preventDefault();
+    const alle = [...$$('#zeile > button.haus'), haus], fokus = document.activeElement.closest('#zeile > .haus'), mitte = strasse.getBoundingClientRect().left + strasse.clientWidth / 2;
+    const lage = (x) => { const r = x.getBoundingClientRect(); return r.left + r.width / 2 - mitte; }, jetzt = fokus ? alle.indexOf(fokus) : tastenZiel >= 0 && Date.now() - tastenZeit < 700 ? tastenZiel : alle.reduce((b, x, i) => (Math.abs(lage(x)) < Math.abs(lage(alle[b])) ? i : b), 0);
+    const i = e.key === 'Home' ? 0 : e.key === 'End' ? alle.length - 1 : Math.max(0, Math.min(alle.length - 1, jetzt + (e.key === 'ArrowLeft' ? -1 : 1)));
+    tastenZiel = i; tastenZeit = Date.now(); rolltSelbst = 0;
+    fahre(strasse.scrollLeft + lage(alle[i]), true);
+    if (fokus) (alle[i] === haus ? $('#kater') : alle[i]).focus({ preventScroll: true });
   });
-  $('#buehne').addEventListener('click', (e) => {
-    fahne(-1);
-    if (welt.kopf && Math.abs(e.clientX - welt.kopf.x) < 50 && e.clientY > welt.kopf.y) window.Snoop.hopp($('#welt'));   // Snoop auf der Wiese
-  });
+  let tastenZiel = -1, tastenZeit = 0;
+
   document.addEventListener('click', (e) => {
-    const g = e.target.closest('[data-geh]'); if (g) { zeigeAnsicht(g.dataset.geh); return; }
+    const g = e.target.closest('[data-geh]'); if (g) { const von = Z.ansicht; zeigeAnsicht(g.dataset.geh, HINTER[von] === g.dataset.geh ? { karte: '#zu-karte', sorten: '#zu-sorten', statistik: '[data-geh="statistik"]' }[von] : true); return; }
     const h = e.target.closest('[data-hase]'); if (h) { details(Z.hases.find((x) => x.id === +h.dataset.hase)); return; }
-    const sm = e.target.closest('[data-smoke]');
-    if (sm) { Gefuehl.tipp(12); freude = true; speichereTag(aktArt(), zaehltag(), { schritt: sm.dataset.smoke === 'plus' ? 1 : -1 }); }
+    const f = e.target.closest('[data-fenster]'); if (f) { Gefuehl.tipp(8); if (!Z.getrennt) zeigeTag(zaehltag(), f.dataset.fenster); return; }
+    const t = e.target.closest('#zeile [data-tag], #kalender [data-tag]'); if (!t || t.disabled) return;
+    const arten = t.closest('#kalender') ? gezeigt() : meineArten(), k = t.dataset.tag;
+    Gefuehl.tipp(8); zeigeTag(k, arten.find((a) => tageVon(ich(), a)[k] === undefined) || arten[0], arten);
   });
-  $('#start-frei').addEventListener('click', () => { Gefuehl.tipp(12); freude = true; speichereTag(aktArt(), zaehltag(), { wert: 0 }); });
+
+  // ------------------------------------------------------------------ Blatt zum Eintragen: ein Fenster groß, dazu zählen oder „Frei“
+  let imBlatt = null;   // { k, art, rueck, text } solange es offen ist
+  /** arten = Auswahl oben im Blatt (Haus angetippt). Ohne sie geht es nur um eine Art (Fenster angetippt). */
+  function zeigeTag(k, art, arten = []) {
+    const h = L.iso(L.heute()), nachts = L.nochGestern(new Date()), d = L.ausIso(k);
+    imBlatt = { k, art, rueck: null };
+    blatt(nachts && (k === h || k === nachts) ? tagWort(k) : k === h ? 'Heute' : k === L.plusIso(h, -1) ? 'Gestern' : `${WT[d.getDay()]}, ${d.getDate()}. ${MONATE[d.getMonth()]}`, `<div id="tag-editor" data-tag="${k}">
+      ${arten.length > 1 ? `<div class="wahl" role="group" aria-label="Art">${arten.map((a) => `<button data-blatt-art="${a}" aria-label="${ARTEN[a].name}"></button>`).join('')}</div>` : ''}
+      <div class="zaehler" role="group"><button data-ed="minus" aria-label="Eins weniger">−1</button><div class="grosses-fenster"><svg viewBox="-8 -12 156 184" width="172" height="200" aria-hidden="true"></svg><output></output></div><button data-ed="plus">+1</button></div>
+      <p class="tag-stand" role="status"><span></span><small></small></p>
+      <button class="knopf voll" data-ed="frei"></button>
+      <div class="tag-fuss"><button class="textlink" data-ed="zurueck" hidden>Rückgängig</button><button class="textlink" data-ed="weg">Entfernen</button></div></div>`);
+    $('#blatt-inhalt').onclick = (e) => {
+      const a = e.target.closest('[data-blatt-art]'); if (a) { Gefuehl.tipp(8); Object.assign(imBlatt, { art: a.dataset.blattArt, rueck: null }); zeichneTag(); return; }
+      const b = e.target.closest('[data-ed]'); if (!b || b.disabled || !imBlatt) return;
+      const taste = b.dataset.ed, { k: tag, art: dieArt } = imBlatt; if (taste !== 'weg' && taste !== 'zurueck') Gefuehl.tipp(12);
+      if (taste === 'zurueck') { const f = imBlatt.rueck; imBlatt.rueck = null; if (f) f(); mitFokus(zeichneTag); return; }
+      if (taste === 'frei') { const war = tageVon(ich(), dieArt)[tag] === 0; imBlatt = null; if (!war) { freude = tag === zaehltag(); speichereTag(dieArt, tag, { wert: 0 }); } if ($('#tag-editor')) blattZu(); return; }
+      const f = speichereTag(dieArt, tag, { plus: { schritt: 1 }, minus: { schritt: -1 }, weg: { wert: null } }[taste], true);
+      if (!$('#tag-editor')) { imBlatt = null; return; }                          // stattdessen steht dort jetzt die Rückfrage
+      if (f) Object.assign(imBlatt, { rueck: f, zeit: Date.now() }); mitFokus(zeichneTag);
+    };
+    zeichneTag();
+  }
+  /** Das offene Blatt auf den Stand bringen. Nur nach eigenen Tipps, von selbst Geladenes wartet, bis es zu ist (leise). */
+  function zeichneTag() {
+    const ed = $('#tag-editor'); if (!ed || !imBlatt) return;
+    const { k, art } = imBlatt, tage = tageVon(ich(), art), n = tage[k], g = L.grenzeAm(meineZiele(art), k), z = zustand(art, k), fe = ed.querySelector('.grosses-fenster'), q = (x) => ed.querySelector(`[data-ed="${x}"]`);
+    ed.dataset.art = art; fe.dataset.z = z; setz(fe.firstChild, W.grossesFenster(art, z, 140, 160, n - g)); ed.querySelector('output').textContent = n === undefined ? '?' : n; ed.querySelector('output').setAttribute('aria-label', n === undefined ? 'noch offen' : n === 0 ? freiWort(art) : n + '×');
+    ed.querySelector('.zaehler').setAttribute('aria-label', ARTEN[art].name); q('plus').setAttribute('aria-label', ARTEN[art].mehr); q('minus').disabled = !(n > 0); q('weg').hidden = n === undefined; q('zurueck').hidden = !imBlatt.rueck;
+    for (const b of ed.querySelectorAll('[data-blatt-art]')) { const an = b.dataset.blattArt === art; b.setAttribute('aria-pressed', String(an)); setz(b, F.zeichenSvg(b.dataset.blattArt, an)); }
+    const [satz, klein] = ed.querySelector('.tag-stand').children;
+    satz.textContent = n === 0 ? gross(freiWort(art)) : mitArt(art, [n === undefined ? 'noch offen' : g ? `${n} von ${g}` : n + '×', g && zielText(tage, meineZiele(art), k)].filter(Boolean).join(', '));
+    klein.textContent = A.je(art).konflikte().some((x) => x.tag === k) ? 'zu klären' : tagWartet(k, [art]) ? 'wartet auf Netz' : '';
+    q('frei').textContent = n === 0 ? 'Bleibt frei' : gross(`${k === L.iso(L.heute()) ? 'heute ' : k === L.plusIso(L.iso(L.heute()), -1) ? 'gestern ' : ''}${freiWort(art)}`);
+  }
+  // Im offenen Blatt wäre eine Meldung nicht antippbar: Sie kommt, wenn es zu ist, mit „Rückgängig“ für den letzten Tipp
+  $('#blatt').addEventListener('wa-hide', (e) => {
+    if (e.target.id !== 'blatt' || !imBlatt) return;
+    const { k, art, rueck, zeit } = imBlatt; imBlatt = null; if (!rueck || Date.now() - zeit > 30000) return;
+    const n = tageVon(ich(), art)[k]; meldeTag(art, k, n, rueck);
+  });
 
   // ------------------------------------------------------------------ Sorten (Datenbank + Filter & Suche)
   function filterLesen() {
     const f = Z.filter, num = (id) => { const v = parseFloat(String($(id).value).replace(',', '.')); return Number.isFinite(v) ? v : null; };
     f.name = $('#such-name').value; f.thcMin = num('#f-thc-min'); f.thcMax = num('#f-thc-max');
   }
-  const snoopSuche = window.Snoop.erzeuge(); window.Snoop.schnuppern(snoopSuche, true);
+  const katerSuche = window.Kater.erzeuge({ haltung: 'wartet' }), katerSorten = window.Kater.erzeuge(), katerStatistik = window.Kater.erzeuge(); $('#sorten-kater').append(katerSorten); $('#statistik-kater').append(katerStatistik);
+  /** Regal hinter dem Kater: so viele Gläser, wie nebeneinanderpassen. */
+  function zeichneRegal(el, kater) { const b = $('#app').clientWidth; setz(el, W.regalbild(b, el.parentNode.offsetHeight, Z.hases.map((h) => ({ f: h.thc / 35, ton: h.id })))); window.Kater.haltung(kater, katerHaltung()); window.Kater.zubehoer(kater, zubehoerVon(ich())); }
   /** Glas einer Sorte: Füllstand = THC (35 % und mehr = voll). */
-  const glas = (h) => `<svg viewBox="-14 -35 28 37" aria-hidden="true"><rect x="-11" y="-26" width="22" height="26" rx="8" fill="#b98a66"/>${F.glas(Math.max(0.3, Math.min(0.92, h.thc / 35)), h.id)}</svg>`;
+  const glas = (h) => `<svg viewBox="0 0 30 48" aria-hidden="true">${F.glas(h.thc / 35, h.id)}</svg>`;
   function zeichneSorten() {
     filterLesen();
     const f = Z.filter, s = L.statistik(Z.hases);
-    bild('#sorten-bild', 'sorten', { sorten: Z.hases.length, zeug: zubehoerVon(ich()), haltung: 'offen' });
+    zeichneRegal($('#sorten-bild'), katerSorten);
     $('#f-terpene').innerHTML = s.terpene.map((t) => `<button type="button" data-t="${esc(t.name)}" aria-pressed="${f.terpene.includes(t.name)}" class="${f.terpene.includes(t.name) ? 'aktiv' : ''}">${esc(t.name)} <small>${t.wert}</small></button>`).join('') || '<span class="leise">Noch keine Terpene.</span>';
     const aktivFilter = f.thcMin != null || f.thcMax != null || f.terpene.length || f.bestrahlt != null || f.mitReview != null;
     $('#filter-auf').classList.toggle('aktiv', !!aktivFilter); $('#filter-auf').setAttribute('aria-label', aktivFilter ? 'Filter und Sortierung, Filter aktiv' : 'Filter und Sortierung');
@@ -592,8 +692,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     const liste = Z.hases.filter((h) => L.passt(h, f)).sort((a, b) => um * (k === 'thc' ? b.thc - a.thc || nachName(a, b) : k === 'bestrahlt' ? (b.bestrahlt - a.bestrahlt) || nachName(a, b) : nachName(a, b)));
     $('#treffer').textContent = liste.length === Z.hases.length ? '' : `${liste.length} von ${Z.hases.length}`;
     $('#sorten-liste').innerHTML = liste.length ? liste.map((h) => `<li><button data-hase="${h.id}">${glas(h)}<span><b>${esc(h.name)}</b><small>${esc([L.terpenListe(h.terpene).join(', '), h.bestrahlt ? 'bestrahlt' : ''].filter(Boolean).join(' · '))}</small></span><span class="wert">${zahl(h.thc, 2).replace(/0$/, '')} %<small>${reviewKuerzel(h)}</small></span></button></li>`).join('')
-      : `<li class="leer"><div class="leer-snoop"></div>${Z.hases.length ? 'Nichts gefunden' : 'Noch keine Sorten'}${Z.hases.length ? '<button class="knopf" id="filter-weg">Filter zurücksetzen</button>' : '<button class="knopf" id="erste-sorte">Neue Sorte</button>'}</li>`;
-    const leer = $('#sorten-liste .leer-snoop'); if (leer) leer.append(snoopSuche);
+      : `<li class="leer"><div class="leer-kater"></div>${Z.hases.length ? 'Nichts gefunden' : 'Noch keine Sorten'}${Z.hases.length ? '<button class="knopf" id="filter-weg">Filter zurücksetzen</button>' : '<button class="knopf" id="erste-sorte">Neue Sorte</button>'}</li>`;
+    const leer = $('#sorten-liste .leer-kater'); if (leer) leer.append(katerSuche);
   }
   $('#sorten-liste').addEventListener('click', (e) => { if (e.target.id === 'erste-sorte') formular(null); if (e.target.id === 'filter-weg') filterWeg(); });
   $('#such-name').addEventListener('input', zeichneSorten);
@@ -758,7 +858,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
   // ------------------------------------------------------------------ Statistik
   function zeichneStatistik() {
     const s = L.statistik(Z.hases);
-    bild('#statistik-bild', 'sorten', { sorten: Z.hases.length, zeug: zubehoerVon(ich()), haltung: 'frei', dx: 30 });
+    zeichneRegal($('#statistik-bild'), katerStatistik);
     $('#stat-kennzahlen').innerHTML =
       kz('Sorten', s.anzahl) +
       kz('Ø THC', s.leer ? '–' : zahl(s.schnitt) + ' %', true) +
@@ -776,7 +876,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     $('#stat-top').innerHTML = balken(s.top.map((t) => ({ name: t.name, wert: t.wert })), (w) => zahl(w) + ' %');
   }
 
-  // ------------------------------------------------------------------ Smoke-Counter
+  // ------------------------------------------------------------------ Zählen
   // Die Zahl springt sofort um, gespeichert wird dahinter (ablage.js). Ohne Netz wartet der Eintrag auf dem Gerät.
   const vorher = new Map();   // Tag → Serie und Rekord vor dem Tipp, für die Feier
   /** tat: { schritt: ±1 } oder { wert: 0 | null } (null = Eintrag entfernen) */
@@ -788,6 +888,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     freude = false;
     const neu = a.tage()[k];
     if (neu === alt) return;
+    if (neu === 0 && k === zaehltag()) { feierBis = Date.now() + 2600; setTimeout(() => { if (Z.ansicht === 'start') zeichneKater(); }, 2650); zeichneKater(); }   // ein neuer freier Tag, in jeder Art
     const zuruecknehmen = () => {
       letzteRuecknahme = null;
       const gegen = L.gegenTat(tat, alt, neu, a.tage()[k]);
@@ -795,18 +896,20 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
       if (r) vorher.delete(k);
       if (imTipp(() => a.eintragen(k, gegen)) === 'frage') zeigeKlaerung(); else if (!still) meldung(mitArt(art, 'Zurückgenommen'));
     };
-    if (!still) {
-      letzteRuecknahme = { bis: Date.now() + ZURUECK_MS, f: zuruecknehmen };
-      const was = neu === undefined ? 'entfernt' : wertText(neu, art);
-      meldung(`${tagWort(k)}: ${nurGras() || neu === 0 ? was : `${ARTEN[art].name} ${was}`}`, ZURUECK_MS, zuruecknehmen);
-    }
+    if (!still) meldeTag(art, k, neu, zuruecknehmen);
     return zuruecknehmen;
+  }
+  /** Was jetzt für den Tag gilt, mit „Rückgängig“. */
+  function meldeTag(art, k, n, rueck) {
+    letzteRuecknahme = { bis: Date.now() + ZURUECK_MS, f: rueck };
+    const was = n === undefined ? 'entfernt' : wertText(n, art);
+    meldung(`${tagWort(k)}: ${nurGras() || n === 0 ? was : `${ARTEN[art].name} ${was}`}`, ZURUECK_MS, rueck);
   }
   const ZURUECK_MS = 5000;
   let letzteRuecknahme = null;
   /** Eine Feier-Meldung darf „Rückgängig“ nicht verdrängen. */
   const feierMeldung = (f) => meldung(feierText(f), ZURUECK_MS, letzteRuecknahme && letzteRuecknahme.bis > Date.now() ? letzteRuecknahme.f : null);
-  /** Sicher auf dem Server oder auf dem Gerät: Jetzt darf Snoop feiern, je Tipp nur einmal. */
+  /** Sicher auf dem Server oder auf dem Gerät: Jetzt darf der Kater feiern, je Tipp nur einmal. */
   function tagErledigt(k, wert, art) {
     if (art !== 'gras') return;
     const v = vorher.get(k); vorher.delete(k);
@@ -835,7 +938,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
       if (tippt) { zeichne(); klaere(); } else { neuesBild = true; leise(); } } });
     A.sitzung = verbindung(sb, ich()).sitzung;
   }
-  // Meilenstein oder neuer Rekord: Snoop feiert – einmal pro Tag und Person (gemerkt im Browser)
+  // Meilenstein oder neuer Rekord: Der Kater feiert – einmal pro Tag und Person (gemerkt im Browser)
   const FEIER_KEY = () => 'hasezaehler.feier.' + ich();
   function feierHeute() {
     try { const f = JSON.parse(localStorage.getItem(FEIER_KEY()) || 'null'); return f && f.datum === L.iso(L.heute()) ? f : null; } catch (e) { return null; }
@@ -851,8 +954,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     if (Z.ansicht !== 'start') { feierJetzt = null; feierMeldung(f); }
   }
   const feierText = (f) => (f.art === 'rekord' ? `Neuer Rekord: ${f.tage} ${f.tage === 1 ? 'Tag' : 'Tage'} rauchfrei` : `${f.tage} Tage rauchfrei`);
-  $('#kal-zurueck').addEventListener('click', () => { Z.monat = new Date(Z.monat.getFullYear(), Z.monat.getMonth() - 1, 1); zeichneSmoke(); });
-  $('#kal-vor').addEventListener('click', () => { Z.monat = new Date(Z.monat.getFullYear(), Z.monat.getMonth() + 1, 1); zeichneSmoke(); });
+  $('#kal-zurueck').addEventListener('click', () => { Z.monat = new Date(Z.monat.getFullYear(), Z.monat.getMonth() - 1, 1); zeichneKalender(); });
+  $('#kal-vor').addEventListener('click', () => { Z.monat = new Date(Z.monat.getFullYear(), Z.monat.getMonth() + 1, 1); zeichneKalender(); });
 
   // Rückblick: Das Bild entsteht beim Öffnen, damit „Teilen“ direkt auf den Tipp folgt (sonst lehnt iOS das Teilen ab)
   let rueckblickUrl = '';
@@ -870,105 +973,94 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
   }
   $('#kal-rueckblick').addEventListener('click', zeigeRueckblick);
 
-  function zeichneSmoke() {
-    const heute = L.heute(), hIso = L.iso(heute), art = aktArt(), A1 = A.je(art), T = ARTEN[art], tage = tageVon(ich(), art), ziele = meineZiele(art), r = L.rauch(tage, heute), gras = L.rauch(Z.tage[ich()] || {}, heute);
-    if (Z.nacht && Z.nacht !== L.nochGestern(new Date())) { if (Z.tag === Z.nacht) Z.tag = null; Z.nacht = ''; }   // ab 5 Uhr wieder heute
-    if (!Z.monat) Z.monat = new Date(heute.getFullYear(), heute.getMonth(), 1);
-    if (!Z.tag) Z.tag = hIso;
-    if (Z.tagHeute && Z.tagHeute !== hIso && Z.tag === Z.tagHeute) { Z.tag = hIso; Z.monat = new Date(heute.getFullYear(), heute.getMonth(), 1); }   // nach Mitternacht mitgehen
+  // ------------------------------------------------------------------ Kalender
+  /** Arten, die der Kalender gerade zeigt. */
+  const gezeigt = () => (Z.alle ? meineArten() : [aktArt()]);
+  const LEGENDE = [['frei', 'frei'], ['drin', 'in der Grenze'], ['drueber', 'darüber'], ['zu', 'ohne Ziel'], ['offen', 'offen']];
+  function zeichneKalender() {
+    const heute = L.heute(), hIso = L.iso(heute), arten = gezeigt(), B = $('#app').clientWidth, sz = szenenHoehe(); if (!B) return;
+    if (!Z.monat || (Z.tagHeute && Z.tagHeute !== hIso && L.iso(Z.monat).slice(0, 7) === Z.tagHeute.slice(0, 7))) Z.monat = new Date(heute.getFullYear(), heute.getMonth(), 1);   // nach Mitternacht mitgehen
     Z.tagHeute = hIso;
-    const m = r.monat(heute.getFullYear(), heute.getMonth());
-    zeichneWahl($('#smoke-wahl'), Z.tag); zeichneOffene();
-    bild('#smoke-bild', 'smoke', { zeug: zubehoerVon(ich()), haltung: gras.heute === undefined ? 'offen' : gras.heute ? 'geraucht' : feierHeute() ? 'feiert' : 'frei' });
-    $('#smoke-kennzahlen').innerHTML =
-      kz('Serie', `${r.serie} ${r.serie === 1 ? 'Tag' : 'Tage'}`, true) +
-      kz('Rekord', `${r.rekord} ${r.rekord === 1 ? 'Tag' : 'Tage'}`) +
-      kz(`frei im ${MONATE[heute.getMonth()]}`, `${m.rauchfrei} ${m.rauchfrei === 1 ? 'Tag' : 'Tage'}`) +
-      kz(T.je, r.schnittProRauchtag ? zahl(r.schnittProRauchtag) + '×' : '–');
-    const g = L.grenzeAm(ziele, Z.tag), zs = L.zielSerie(tage, ziele, heute), preis = ((Z.gewohnheiten[ich()] || {})[art] || {}).preis, zEl = $('#smoke-ziel');
-    zEl.hidden = g === null;
-    if (g !== null) zEl.innerHTML = `<div><b>${g ? `Höchstens ${g} am Tag` : 'Ganz aufhören'}</b><span>${esc(zielText(tage, ziele, Z.tag))}</span></div><div><b>${tageWort(zs.serie)}</b><span>geschafft, Rekord ${zs.rekord}</span></div>`;
-    $('#smoke-rat').hidden = !(g === 0 && T.hinweis); $('#smoke-rat').textContent = T.hinweis || '';
-    $('#smoke-ausgaben').hidden = preis == null; $('#smoke-ausgaben').textContent = preis == null ? '' : `Ausgaben im ${MONATE[heute.getMonth()]}: ${zahl(m.einheiten * preis, 2)} €`;
-    // Kalender
-    const j = Z.monat.getFullYear(), mo = Z.monat.getMonth();
-    $('#kal-titel').textContent = `${MONATE[mo]} ${j}`;
-    $('#kal-vor').disabled = new Date(j, mo + 1, 1) > heute;
-    const versatz = (new Date(j, mo, 1).getDay() + 6) % 7, tageImMonat = new Date(j, mo + 1, 0).getDate();
-    const warten = new Set([...A1.wartend(), ...A1.konflikte().map((x) => x.tag)]);
-    let k = WT_KURZ.map((w) => `<span>${w}</span>`).join('');
-    let mitGrenze = false;
-    for (let d = 1; d <= tageImMonat; d++) {
-      const dat = new Date(j, mo, d), iso = L.iso(dat), a = tage[iso], zuk = dat > heute, w = warten.has(iso), drin = a > 0 && L.zielTag(tage, ziele, iso, hIso) === 'geschafft';
-      if (L.grenzeAm(ziele, iso) > 0) mitGrenze = true;
-      k += `<button class="${a === undefined ? '' : a === 0 ? 'frei' : drin ? 'rauch drin' : 'rauch'}${iso === hIso ? ' heute' : ''}${w ? ' offen' : ''}" ${d === 1 ? `style="grid-column:${versatz + 1}"` : ''} data-tag="${iso}" aria-pressed="${iso === Z.tag}" aria-label="${tagText({ datum: dat, anzahl: a ?? null }, art)}${drin ? ', geschafft' : ''}${w ? ', wartet' : ''}" ${zuk ? 'disabled' : ''}>${d}${a > 0 ? `<em>${a}</em>` : ''}</button>`;
+    zeichneWahl($('#kal-wahl'), true); zeichneOffene();
+    const j = Z.monat.getFullYear(), mo = Z.monat.getMonth(), versatz = (new Date(j, mo, 1).getDay() + 6) % 7, tageImMonat = new Date(j, mo + 1, 0).getDate(), zeilen = Math.ceil((versatz + tageImMonat) / 7);
+    $('#kal-titel').textContent = j === heute.getFullYear() ? MONATE[mo] : `${MONATE[mo]} ${j}`; $('#kal-vor').disabled = new Date(j, mo + 1, 1) > heute;
+    // Häuser so groß, wie es der Platz bis zum Boden erlaubt. Es zählen immer sechs Wochen, damit beim Blättern nichts springt
+    const szene = $('#kalender-szene'), rest = [...szene.children].filter((x) => !x.matches('#kalender, .meldungen')).reduce((a, x) => a + x.offsetHeight, 0) + parseFloat(getComputedStyle(szene).paddingTop) + 76;   // 52 davon für „Tage offen“: Kommt die Zeile später, bleiben die Häuser gleich groß
+    const zh = Math.round(Math.max(64, Math.min(breit() ? 118 : 108, (sz - rest) / Math.max(5, zeilen)))), zb = Math.min(breit() ? 92 : 60, Math.max(44, (B - 16) / 7));
+    let k = `<div class="wochentage" aria-hidden="true">${WT_KURZ.map((w) => `<span style="width:${zb}px">${w}</span>`).join('')}</div>`, ziele = false, zu = false;
+    for (let z = 0; z < zeilen; z++) {
+      k += '<div class="gasse">';
+      for (let i = 0; i < 7; i++) {
+        const d = z * 7 + i - versatz + 1; if (d < 1 || d > tageImMonat) { k += `<i style="width:${zb}px"></i>`; continue; }
+        const dat = new Date(j, mo, d), iso = L.iso(dat), zuk = dat > heute, fe = fensterAm(iso, arten), w = tagWartet(iso, arten), n = tageVon(ich(), arten[0])[iso];
+        if (arten.some((a) => L.grenzeAm(meineZiele(a), iso) > 0)) ziele = true; if (fe.some((x) => x.z === 'zu')) zu = true;
+        k += `<button class="tag${iso === hIso ? ' heute' : ''}${w ? ' wartet' : ''}" data-tag="${iso}" aria-label="${esc(zuk ? `${WT[dat.getDay()]}, ${d}. ${MONATE[mo]}` : sageTag(iso, arten))}${w ? ', wartet' : ''}" style="width:${zb}px;height:${zh}px" ${zuk ? 'disabled' : ''}>${W.kalenderHaus(fe, tagNr(iso), zb, zh - 22, { zu: zuk, zahl: arten.length === 1 && n > 0 ? n : 0 })}<span>${d}</span></button>`;
+      }
+      k += '</div>';
     }
-    $('#kal-legende').hidden = !mitGrenze; $('#kal-legende').innerHTML = `<i class="frei"></i>${freiWort(art)}<i class="drin"></i>in der Grenze<i class="rauch"></i>darüber`;
-    $('#kal-rueckblick').hidden = art !== 'gras' || L.rueckblick(tage, j, mo, heute).leer;
-    const kal = $('#kalender'), fokus = kal.contains(document.activeElement) ? document.activeElement.dataset.tag : ''; kal.innerHTML = k;
-    if (fokus) kal.querySelector(`[data-tag="${fokus}"]`)?.focus({ preventScroll: true });
-    // Editor: der gewählte Tag, sonst heute
-    const a = tage[Z.tag], istHeute = Z.tag === hIso, ed = $('#tag-editor');
-    if (!ed.firstChild) ed.innerHTML = `<div class="tag-zeile"><div><span></span><small></small></div><button class="textlink" data-ed="weg">Entfernen</button></div>
-      <div class="heute"><div class="zaehler" role="group" aria-label="Anzahl"><button data-ed="minus" aria-label="Eins weniger">−1</button><output></output><button data-ed="plus" aria-label="Einmal geraucht">+1</button></div><button class="knopf voll" data-ed="frei"></button></div>`;
-    const nachts = L.nochGestern(new Date()), gestern = nachts === Z.tag;
-    ed.querySelector('.tag-zeile span').textContent = nachts && (istHeute || gestern) ? tagWort(Z.tag) : istHeute ? 'Heute' : langesDatum(L.ausIso(Z.tag)).replace(/ \d{4}$/, '');
-    ed.querySelector('.tag-zeile small').textContent = A1.konflikte().some((x) => x.tag === Z.tag) ? 'zu klären' : warten.has(Z.tag) ? 'wartet auf Netz' : '';
-    ed.querySelector('[data-ed="weg"]').hidden = a === undefined; ed.querySelector('[data-ed="minus"]').disabled = !(a > 0);
-    zaehlerSetzen(ed.querySelector('output'), a, art); ed.querySelector('[data-ed="plus"]').setAttribute('aria-label', T.mehr);
-    const frei = ed.querySelector('[data-ed="frei"]'); frei.hidden = a === 0; frei.textContent = nurGras() && istHeute ? 'Heute rauchfrei' : gross(freiWort(art));   // der Tag steht darüber, „Heute ohne Zigarette“ wäre zu breit
-    // Diagramme
-    const t30 = r.letzteTage(30), tag = (t) => `${t.datum.getDate()}.${t.datum.getMonth() + 1}.`;
-    saeulen($('#smoke-30'), t30.map(tag), [{ daten: t30.map((t) => (t.anzahl > 0 ? t.anzahl : 0)) }],
+    const kal = $('#kalender'), fokus = kal.contains(document.activeElement) ? document.activeElement.dataset.tag : '';
+    if (setz(kal, k) && fokus) kal.querySelector(`[data-tag="${fokus}"]`)?.focus({ preventScroll: true });
+    szene.style.minHeight = sz + 'px'; const h = Math.max(sz, szene.offsetHeight) + 40;
+    setz($('#kalender-himmel'), W.himmel(B, h, lichter().slice(0, 60), { unten: h - 250, mond: [B * 0.84, 64, 34], frei: 20 }));
+    const a0 = fensterAm(hIso, arten)[0].art; setz($('#kal-legende'), LEGENDE.filter(([z]) => z === 'frei' || z === 'offen' || (z === 'zu' ? zu : ziele)).map(([z, t], i) => `<span><svg width="20" height="26" viewBox="0 0 20 26" aria-hidden="true">${W.fenster(a0, z, 20, 26, { k: i })}</svg>${z === 'frei' && nurGras() ? 'rauchfrei' : z === 'zu' && !ziele ? 'gezählt' : t}</span>`).join(''));
+    $('#kal-rueckblick').hidden = !arten.includes('gras') || L.rueckblick(tageVon(ich(), 'gras'), j, mo, heute).leer;
+    zeichneBilanz(arten, heute);
+  }
+  /** Je Art: Ziel, Serie, Rekord, freie Tage, Schnitt, Ausgaben. Verläufe nur für eine einzelne Art. */
+  function zeichneBilanz(arten, heute) {
+    const hIso = L.iso(heute), monat = MONATE[heute.getMonth()];
+    setz($('#bilanz'), arten.map((art) => {
+      const T = ARTEN[art], tage = tageVon(ich(), art), ziele = meineZiele(art), r = L.rauch(tage, heute), m = r.monat(heute.getFullYear(), heute.getMonth()), g = L.grenzeAm(ziele, hIso), zs = L.zielSerie(tage, ziele, heute), preis = ((Z.gewohnheiten[ich()] || {})[art] || {}).preis;
+      return `<section class="kammer" data-bilanz="${art}">${nurGras() ? '' : `<div class="box-kopf"><h2>${F.zeichenSvg(art, false, 26)}${T.name}</h2>${arten.length > 1 ? `<button class="textlink" data-art="${art}" aria-label="Verlauf für ${T.name}">Verlauf</button>` : ''}</div>`}
+        ${g === null ? '' : `<div class="ziel"><div><b>${g ? `Höchstens ${g} am Tag` : 'Ganz aufhören'}</b><span>${esc(zielText(tage, ziele, hIso))}</span></div><div><b>${tageWort(zs.serie)} im Ziel</b><span>Rekord ${zs.rekord}</span></div></div>`}
+        <div class="zahlen">${kz('Serie', tageWort(r.serie), true) + kz('Rekord', tageWort(r.rekord)) + kz(`frei im ${monat}`, tageWort(m.rauchfrei)) + kz(T.je, r.schnittProRauchtag ? zahl(r.schnittProRauchtag) + '×' : '–')}</div>
+        ${preis == null ? '' : `<p class="hinweis ausgaben">Ausgaben im ${monat}: ${zahl(m.einheiten * preis, 2)} €</p>`}${g === 0 && T.hinweis ? `<p class="hinweis ziel-rat">${esc(T.hinweis)}</p>` : ''}</section>`;
+    }).join(''));
+    $('#verlauf').hidden = arten.length > 1; if (arten.length > 1) return;
+    const art = arten[0], T = ARTEN[art], r = L.rauch(tageVon(ich(), art), heute), t30 = r.letzteTage(30), tag = (t) => `${t.datum.getDate()}.${t.datum.getMonth() + 1}.`;
+    saeulen($('#tage-30'), t30.map(tag), [{ daten: t30.map((t) => (t.anzahl > 0 ? t.anzahl : 0)) }],
       (i) => { const t = t30[i]; return `${WT[t.datum.getDay()].slice(0, 2)} ${tag(t)}: ${t.anzahl === null ? 'nicht eingetragen' : t.anzahl === 0 ? freiWort(art) : `${t.anzahl}× ${T.getan}`}`; }, { labels: 6 });
     const pw = r.proWochentag();
-    saeulen($('#smoke-woche'), WT_KURZ, [{ daten: pw }], (i) => `${WT[(i + 1) % 7]}: ${pw[i]}× ${T.getan}`);
-    zeichneChallenge();
-    zeichneVergleich();
+    saeulen($('#tage-woche'), WT_KURZ, [{ daten: pw }], (i) => `${WT[(i + 1) % 7]}: ${pw[i]}× ${T.getan}`);
   }
-  $('#kalender').addEventListener('click', (e) => { const b = e.target.closest('[data-tag]'); if (!b || b.disabled) return; Z.tag = b.dataset.tag;
-    const g = L.nochGestern(new Date()); if (g && (Z.tag === g || Z.tag === L.iso(L.heute()))) { Z.nacht = Z.tag === g ? g : ''; frisch.delete('start'); }   // nachts zählt auch die Startseite für den gewählten Tag
-    zeichneSmoke(); });
-  $('#tag-editor').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-ed]'); if (!b || b.disabled) return;
-    if (b.dataset.ed !== 'weg') Gefuehl.tipp(12);
-    speichereTag(aktArt(), Z.tag, { plus: { schritt: 1 }, minus: { schritt: -1 }, frei: { wert: 0 }, weg: { wert: null } }[b.dataset.ed]);
-  });
 
   // ------------------------------------------------------------------ Vergessene Tage (Rechnung: logik.js). Trägt nie von selbst etwas ein
-  const AUS_KEY = () => 'hasezaehler.offene.' + ich() + (aktArt() === 'gras' ? '' : '.' + aktArt());
+  const AUS_KEY = (art) => 'hasezaehler.offene.' + ich() + (art === 'gras' ? '' : '.' + art);
   const ausgeblendet = new Map();   // Schlüssel → Tage, im Kopf, falls der Speicher gesperrt ist
-  function ausgeblendeteTage() {
-    if (ausgeblendet.has(AUS_KEY())) return ausgeblendet.get(AUS_KEY());
-    try { return JSON.parse(localStorage.getItem(AUS_KEY())) || []; } catch (e) { return []; }
+  function ausgeblendeteTage(art) {
+    if (ausgeblendet.has(AUS_KEY(art))) return ausgeblendet.get(AUS_KEY(art));
+    try { return JSON.parse(localStorage.getItem(AUS_KEY(art))) || []; } catch (e) { return []; }
   }
   /** Ein Tag mit Widerspruch zwischen zwei Geräten ist nicht offen, sondern zu klären. */
-  function offeneTage(art = aktArt()) {
+  function offeneTage(art) {
     const klaeren = new Set(A.je(art).konflikte().map((x) => x.tag));
     return L.offeneTage(tageVon(ich(), art), L.heute()).filter((k) => !klaeren.has(k));
   }
+  /** Alles Offene dieser Arten, ältester Tag zuerst. */
+  const offeneListe = (arten) => arten.flatMap((art) => offeneTage(art).map((tag) => ({ art, tag }))).sort((a, b) => (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
+  /** Die Zeile steht am Himmel über den Häusern (alle Arten) und im Kalender (was er gerade zeigt). Gezählt werden Tage. */
   function zeichneOffene() {
-    const offen = offeneTage(), aus = new Set(ausgeblendeteTage()), t = `${offen.length} ${offen.length === 1 ? 'Tag' : 'Tage'} offen`;
-    $('#offene').hidden = Z.laedt || offen.every((k) => aus.has(k));
-    $('#offene-los').textContent = t;
+    for (const [id, arten] of [['#offene-start', meineArten()], ['#offene', gezeigt()]]) {
+      const liste = offeneListe(arten), n = new Set(liste.map((x) => x.tag)).size, aus = new Map(arten.map((a) => [a, new Set(ausgeblendeteTage(a))]));
+      $(id).hidden = Z.laedt || Z.getrennt || liste.every((x) => aus.get(x.art).has(x.tag)); $(id + ' .offene-los').textContent = `${n} ${n === 1 ? 'Tag' : 'Tage'} offen`;
+    }
   }
-  $('#offene-aus').addEventListener('click', () => {
-    ausgeblendet.set(AUS_KEY(), offeneTage());
-    try { localStorage.setItem(AUS_KEY(), JSON.stringify(offeneTage())); } catch (e) { /* dann bis zum Schließen der App */ }
+  function blendeAus(arten) {
+    for (const art of arten) { const t = offeneTage(art); ausgeblendet.set(AUS_KEY(art), t); try { localStorage.setItem(AUS_KEY(art), JSON.stringify(t)); } catch (e) { /* dann bis zum Schließen der App */ } }
     zeichneOffene();
-  });
+  }
   const durchWahl = (n, art) => `<div class="durch-wahl"><button class="knopf voll" data-nach="frei">${gross(freiWort(art))}</button>
         <div class="heute"><div class="zaehler" role="group" aria-label="Anzahl"><button data-nach="minus" aria-label="Eins weniger" ${n > 1 ? '' : 'disabled'}>−1</button><output>${n}</output><button data-nach="plus" aria-label="Eins mehr">+1</button></div><button class="knopf" data-nach="zahl">${n}× eintragen</button></div></div>`;
   /** Nacheinander durch die offenen Tage: rauchfrei, eine Zahl oder überspringen. */
-  function nachtragen() {
-    const art = aktArt(), liste = offeneTage(art); if (!liste.length) return;
+  function nachtragen(arten) {
+    const liste = offeneListe(arten), tage = [...new Set(liste.map((x) => x.tag))]; if (!liste.length) return;
     let i = 0, anzahl = 1, letzter = null;
     const tagName = (k) => langesDatum(L.ausIso(k)).replace(/ \d{4}$/, '');
     function zeige() {
-      while (i < liste.length && !offeneTage(art).includes(liste[i])) i++;
-      const k = liste[i];
+      while (i < liste.length && !offeneTage(liste[i].art).includes(liste[i].tag)) i++;
+      const { art = 'gras', tag: k } = liste[i] || {};
       const vor = letzter ? `<div class="entwurf"><span>${esc(letzter.text)}</span><button class="verlinkt" data-nach="zurueck">Rückgängig</button></div>` : '';
-      blatt(k ? mitArt(art, tagName(k)) : 'Fertig', k ? `${vor}<p class="hinweis">Tag ${i + 1} von ${liste.length}</p>
+      blatt(k ? mitArt(art, tagName(k)) : 'Fertig', k ? `${vor}<p class="hinweis">Tag ${tage.indexOf(k) + 1} von ${tage.length}</p>
         ${durchWahl(anzahl, art)}
         <div class="knopfreihe"><button class="knopf" data-nach="weiter">Überspringen</button></div>`
         : `${vor}<div class="knopfreihe"><button class="knopf" data-nach="zu">Schließen</button></div>`);
@@ -991,7 +1083,10 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     }
     zeige();
   }
-  $('#offene-los').addEventListener('click', nachtragen);
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.offene-los, .offene-aus'); if (!b) return;
+    const arten = b.closest('#offene-start') ? meineArten() : gezeigt(); if (b.matches('.offene-los')) nachtragen(arten); else blendeAus(arten);
+  });
 
   // ------------------------------------------------------------------ Erinnerung angetippt: genau diesen Tag beantworten. Trägt nie von selbst etwas ein
   function zeigeErinnert(k) {
@@ -1026,7 +1121,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
   async function datenSichern() {
     if (nurMitNetz()) return;
     blatt('Meine Daten sichern', `<p class="hinweis" id="sichern-text" role="status">Wird zusammengestellt …</p><div class="knopfreihe"><button class="knopf voll" id="sichern-json" disabled>Alles (JSON)</button><button class="knopf" id="sichern-csv" disabled>${Z.mehr ? 'Einträge' : 'Rauchtage'} (CSV)</button></div>`);
-    const text = $('#sichern-text'), ende = snoopWartet('Wird zusammengestellt …', 'graebt');
+    const text = $('#sichern-text'), ende = katerWartet('Wird zusammengestellt …');
     await Promise.all([A.senden(), H.ruhe()]);
     const [da, orte] = await Promise.all([laden(), L.alleZeilen((von, bis) => sb.from('orte').select('*', { count: 'exact' }).eq('user_id', ich()).order('erstellt').order('id').range(von, bis))]);
     ende(); if (!text.isConnected) { leise(); return; }                          // Blatt inzwischen zu
@@ -1044,9 +1139,9 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
       const k = $(id); k.disabled = false;
       k.onclick = () => teile(new Blob([inhalt], { type: typ }), datei, meldung, 'Datei gespeichert');
     };
-    knopf('#sichern-json', JSON.stringify(d, null, 2), `hasebau-${stand}.json`, 'application/json');
-    if (mehr) knopf('#sichern-csv', L.eintraegeCsv([['gras', tage], ...andere].map(([art, t]) => ({ name: artName(art), tage: t }))), `hasebau-eintraege-${stand}.csv`, 'text/csv');
-    else knopf('#sichern-csv', L.rauchtageCsv(tage), `hasebau-rauchtage-${stand}.csv`, 'text/csv');
+    knopf('#sichern-json', JSON.stringify(d, null, 2), `purrpose-${stand}.json`, 'application/json');
+    if (mehr) knopf('#sichern-csv', L.eintraegeCsv([['gras', tage], ...andere].map(([art, t]) => ({ name: artName(art), tage: t }))), `purrpose-eintraege-${stand}.csv`, 'text/csv');
+    else knopf('#sichern-csv', L.rauchtageCsv(tage), `purrpose-rauchtage-${stand}.csv`, 'text/csv');
   }
   $('#daten-sichern').addEventListener('click', datenSichern);
 
@@ -1070,8 +1165,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
   };
   const chTabelle = (s) => (!s.reihe.length ? '' : `<table class="vgl-tabelle rangliste ch-tabelle"><thead><tr><th>Platz</th><th>Rauch&shy;frei</th><th>Fehlt noch</th></tr></thead><tbody>${s.reihe.map((r) =>
     `<tr class="${r.id === ich() ? 'ich' : ''}"><td><span class="platz">${r.platz}</span>${esc(name(r.id))}</td><td>${r.frei}</td><td>${r.fehlt}</td></tr>`).join('')}</tbody></table>`);
-  /** Snoop mit einem Satz: der eigene Stand oder das Ergebnis. */
-  const chStand = (haltung, haupt, text) => `<div class="ch-stand"><div class="snoop-figur" data-h="${haltung}" aria-hidden="true">${F.snoopSvg(haltung, zubehoerVon(ich()))}</div><p>${haupt ? `<b>${esc(haupt)}</b>` : ''}<span class="leise">${esc(text)}</span></p></div>`;
+  /** Der Kater mit einem Satz: der eigene Stand oder das Ergebnis. */
+  const chStand = (haltung, haupt, text) => `<div class="ch-stand"><div class="kater-figur" data-h="${haltung}" aria-hidden="true">${einmal(katerSvg(haltung, { zeug: zubehoerVon(ich()) }))}</div><p>${haupt ? `<b>${esc(haupt)}</b>` : ''}<span class="leise">${esc(text)}</span></p></div>`;
 
   function zeichneChallenge() {
     const el = $('#challenge'); if (el.querySelector('[aria-busy="true"]')) { neuesBild = true; return; }   // ein Knopf darin wartet noch
@@ -1085,10 +1180,10 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     const s = c.stand, ichR = s.reihe.find((r) => r.id === ich()), geplant = s.phase === 'geplant', auswertung = s.phase === 'auswertung';
     const kopf = geplant ? tageWort(s.dauer) : auswertung ? (c.ohneErgebnis ? 'Ergebnis gibt es mit Netz' : 'Auswertung ab 12:00') : `Tag ${s.tagNr} von ${s.dauer}`;
     let stand = '';
-    if (geplant) stand = chStand('offen', `Startet ${wann(c.beginn, s.heute)}`, s.reihe.length ? `Dabei: ${undListe(s.reihe.map((r) => name(r.id)))}` : 'Noch macht niemand mit.');
-    else if (ichR) stand = chStand(ichR.heuteOffen ? 'offen' : 'frei', `Platz ${ichR.platz}${s.reihe.filter((r) => r.platz === ichR.platz).length > 1 ? ', geteilt' : ''}`,
+    if (geplant) stand = chStand('fragt', `Startet ${wann(c.beginn, s.heute)}`, s.reihe.length ? `Dabei: ${undListe(s.reihe.map((r) => name(r.id)))}` : 'Noch macht niemand mit.');
+    else if (ichR) stand = chStand(ichR.heuteOffen ? 'fragt' : 'fit', `Platz ${ichR.platz}${s.reihe.filter((r) => r.platz === ichR.platz).length > 1 ? ', geteilt' : ''}`,
       `${ichR.frei} von ${s.tagNr} ${s.tagNr === 1 ? 'Tag' : 'Tagen'} rauchfrei${ichR.fehlt ? `, ${ichR.fehlt === 1 ? '1 Eintrag fehlt' : ichR.fehlt + ' Einträge fehlen'} noch` : ichR.heuteOffen ? ', heute ist noch offen' : ''}`);
-    else if (!s.reihe.length) stand = chStand('offen', '', 'Gerade macht niemand mit.');
+    else if (!s.reihe.length) stand = chStand('fragt', '', 'Gerade macht niemand mit.');
     const knopf = [!ichR && s.mitmachen && '<button class="knopf" data-ch="mit">Mitmachen</button>', ichR && '<button class="knopf" data-ch="raus">Verlassen</button>',
       c.ersteller === ich() && '<button class="knopf gefahr" data-ch="weg">Löschen</button>'].filter(Boolean).join('');
     return `<div class="box-kopf"><h2>Challenge</h2><span class="leise">${kopf}</span></div>${stand}${geplant ? '' : chTabelle(s)}
@@ -1100,16 +1195,15 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     if (c.kommt) return `<div class="box-kopf${darunter ? ' ch-letzte' : ''}"><h2>${darunter ? 'Letzte Challenge' : 'Challenge'}</h2></div><p class="hinweis">Das Ergebnis kommt gleich.</p>`;
     const s = c.stand, von = L.ausIso(c.beginn), bis = L.ausIso(s.ende), t = (d) => `${d.getDate()}.${d.getMonth() + 1}.`;
     return `<div class="box-kopf${darunter ? ' ch-letzte' : ''}"><h2>${darunter ? 'Letzte Challenge' : 'Challenge'}</h2><span class="leise">${c.dauer === 1 ? t(von) : `${t(von)} bis ${t(bis)}`}</span></div>
-      ${chStand(s.gewinner.some((r) => r.id === ich()) ? 'feiert' : 'frei', siegText(s), s.gewinner.length ? `${s.gewinner[0].frei} von ${s.dauer} ${s.dauer === 1 ? 'Tag' : 'Tagen'} rauchfrei` : 'Die Challenge ist vorbei.')}${chTabelle(s)}`;
+      ${chStand(s.gewinner.some((r) => r.id === ich()) ? 'feiert' : 'fit', siegText(s), s.gewinner.length ? `${s.gewinner[0].frei} von ${s.dauer} ${s.dauer === 1 ? 'Tag' : 'Tagen'} rauchfrei` : 'Die Challenge ist vorbei.')}${chTabelle(s)}`;
   }
   /** Ergebnis einmal je Gerät feiern, nur wer mitgemacht hat und erst mit Einträgen, die nach der Auswertung geladen sind. */
   function feiereChallenge() {
-    if (Z.ansicht !== 'smoke' || Z.getrennt || Z.ohne || Z.laedt || !Z.challenges || A.je('gras').anzahl()) return;   // wartende Einträge könnten das Ergebnis noch ändern
+    if (Z.ansicht !== 'vergleich' || Z.getrennt || Z.ohne || Z.laedt || !Z.challenges || A.je('gras').anzahl()) return;   // wartende Einträge könnten das Ergebnis noch ändern
     const c = challengeStand().letzte, key = 'hasezaehler.challenge.' + ich();
     if (!c || !c.stand.reihe.some((r) => r.id === ich()) || L.challenge(c, [], new Date(Z.geladen)).phase !== 'beendet') return;
     try { if (localStorage.getItem(key) === c.id) return; localStorage.setItem(key, c.id); } catch (e) { return; }   // ohne Merken lieber keine als jedes Mal
-    meldung(siegText(c.stand), 4000); window.Snoop.feiern($('#smoke-bild'), $('#ansicht-smoke'));
-    window.Snoop.hopp($('#challenge .snoop-figur'));
+    meldung(siegText(c.stand), 4000); window.Kater.feiern($('#challenge .kater-figur'), $('#ansicht-vergleich'));
   }
   // Bleibt die App offen, gelten Tageswechsel und 12:00 trotzdem (Berliner Zeit)
   const chZeit = () => { const b = L.berlin(); return b.tag + (b.stunde < 12) + L.iso(L.heute()) + L.nochGestern(new Date()); };   // dazu Mitternacht und 5 Uhr auf diesem Gerät
@@ -1161,12 +1255,25 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     zeichne(); klaere(); meldung(text, error || (data && !data.length) ? 5000 : undefined);
   });
 
-  const renner = new Map();   // Person → Snoop in der Serie (bleibt erhalten, damit er weiterläuft statt neu zu starten)
+  // ------------------------------------------------------------------ Vergleich: je Person ein Turm, je freiem Tag ein Fenster
+  const fellVon = (p) => { const i = [...new Set([...Object.keys(Z.profile), ...Object.keys(Z.tage)])].filter((x) => x !== ich()).sort().indexOf(p); return p === ich() ? undefined : FREMD[Math.max(0, i) % FREMD.length]; };
   function zeichneVergleich() {
-    const art = aktArt(), ps = personen().filter((p) => verfolgt(p, art)), el = $('#vergleich');   // nur wer diese Art auch zählt
-    if (ps.length < 2) {
-      el.hidden = true; return;
-    }
+    const art = aktArt(), ps = personen().filter((p) => verfolgt(p, art)), B = $('#app').clientWidth, n = Z.vglTage, sz = szenenHoehe(); if (!B) return;   // nur wer diese Art auch zählt
+    zeichneWahl($('#vgl-wahl'));
+    for (const b of $$('#vgl-n [data-n]')) b.setAttribute('aria-pressed', String(+b.dataset.n === n));
+    const von = L.plusIso(L.iso(L.heute()), 1 - n), h = L.iso(L.heute()), stand = ps.map((p) => { const t = Object.entries(tageVon(p, art)).filter(([k]) => k >= von && k <= h); return { p, frei: t.filter(([, x]) => x === 0).length, da: t.length }; });
+    const szene = $('#vergleich-szene'), rest = [...szene.children].filter((x) => x.id !== 'tuerme').reduce((a, x) => a + x.offsetHeight, 0) + parseFloat(getComputedStyle(szene).paddingTop);
+    const b = Math.round(Math.max(56, Math.min(breit() ? 130 : 78, (B - 24 - ps.length * 18) / ps.length))), sp = n > 30 ? Math.floor((b - 12) / 11) : breit() ? 5 : 3, kh = b * 0.92 * 1.16, max = Math.max(120, sz - rest - kh - 82), stufe = Math.min(36, (max - 50) / Math.ceil(n / sp));
+    const el = $('#tuerme'); el.setAttribute('aria-label', `${ARTEN[art].name}: freie Tage in ${n} Tagen`);
+    setz(el, stand.map(({ p, frei, da }, i) => `<li data-person="${esc(p)}" style="width:${b + 12}px"><div class="kater-figur" style="width:${Math.round(b * 0.92)}px">${katerSvg(L.vergleichHaltung(frei, n, da), { zeug: zubehoerVon(p), fell: fellVon(p) })}</div>${W.turm(art, frei, i, { b, sp, stufe })}<div class="schrift"><b>${frei}</b><span>${esc(p === ich() ? 'Du' : name(p))}</span></div></li>`).join(''));
+    szene.style.minHeight = sz + 'px'; const hh = Math.max(sz, szene.offsetHeight) + 40;
+    setz($('#vergleich-himmel'), W.himmel(B, hh, lichter().slice(0, 60), { unten: 200, mond: [B * 0.5, 96, 46], frei: 40 }));
+    zeichneChallenge(); zeichneRangliste();
+  }
+  $('#vgl-n').addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (!b) return; Gefuehl.tipp(8); Z.vglTage = +b.dataset.n; zeichneVergleich(); });
+  function zeichneRangliste() {
+    const art = aktArt(), ps = personen().filter((p) => verfolgt(p, art)), el = $('#vergleich'), mehrere = meineArten().length > 1;
+    if (ps.length < 2) { el.hidden = true; return; }
     el.hidden = false;
     const n = Z.vglTage;
     const v = L.vergleich(ps.map((p) => ({ id: p, name: name(p), tage: tageVon(p, art) })), n, L.heute());
@@ -1184,12 +1291,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     const andere = ps.filter((p) => p !== ich());
     if (!andere.includes(Z.vglMit)) Z.vglMit = andere[0];
     const zwei = [ich(), Z.vglMit], idx = zwei.map((p) => ps.indexOf(p));
-    // Serie: jede Person ein Snoop auf ihrer Bahn, Abstand = aktuelle Serie (nur der eigene hat die rote Nase)
-    const maxSerie = Math.max(1, ...v.serien);
-    const rennReihe = ps.map((p, i) => i).sort((a, b) => v.serien[b] - v.serien[a] || name(ps[a]).localeCompare(name(ps[b]), 'de'));
-    const rennen = `<h2>Serie</h2><div class="rennen" role="img" aria-label="${esc(rennReihe.map((i) => `${name(ps[i])} ${v.serien[i]} Tage`).join(', '))}">${rennReihe.map((i) =>
-      `<div class="bahn${ps[i] === ich() ? ' ich' : ''}"><span class="bahn-name">${esc(name(ps[i]))}</span><div class="bahn-spur" data-renner="${esc(ps[i])}" data-anteil="${v.serien[i] / maxSerie}"></div><span class="bahn-wert">${v.serien[i]}</span></div>`).join('')}</div>`;
-    el.innerHTML = rennen + `<div class="box-kopf"><h2>Vergleich</h2><wa-radio-group id="vgl-n" label="Zeitraum" orientation="horizontal" value="${n}">${[7, 30, 90].map((x) => `<wa-radio appearance="button" value="${x}">${x} Tage</wa-radio>`).join('')}</wa-radio-group></div>
+    el.innerHTML = `<div class="box-kopf"><h2>${mehrere ? ARTEN[art].name : 'Vergleich'}</h2><span class="leise">letzte ${n} Tage</span></div>
       <table class="vgl-tabelle rangliste"><thead><tr><th></th>${SP.map((s) => `<th><button data-vs="${s.k}" aria-pressed="${s === sp}" class="${s === sp ? 'aktiv' : ''}">${s.t}</button></th>`).join('')}</tr></thead><tbody>
       ${reihe.map((i, platz) => `<tr class="${ps[i] === ich() ? 'ich' : ''}"><td><span class="platz">${platz + 1}</span>${esc(name(ps[i]))}<small>${v.eingetragen[i]} / ${n} eingetragen</small></td>${SP.map((s, k) => `<td class="${bester[k][i] ? 'besser' : ''}">${s.f(s.w[i])}</td>`).join('')}</tr>`).join('')}
       </tbody></table>
@@ -1204,59 +1306,36 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
       (i) => `${tg(v.tage[i])}: ` + zwei.map((p, k) => `${name(p)} ${wert(v.tage[i].werte[idx[k]])}`).join(', '), { labels: 6 });
     saeulen($('#vgl-woche'), WT_KURZ, idx.map((j) => ({ daten: v.wochentage[j] })),
       (i) => `${WT[(i + 1) % 7]}: ` + zwei.map((p, k) => `${name(p)} ${v.wochentage[idx[k]][i]}×`).join(', '));
-    el.querySelectorAll('[data-renner]').forEach((spur) => {
-      const p = spur.dataset.renner, r = v.serien[ps.indexOf(p)], t = tageVon(p, art), heute = t[L.iso(L.heute())];
-      let w = renner.get(p);
-      if (!w) {
-        w = document.createElement('div'); w.className = 'bahn-snoop'; w.style.left = '0px';
-        const sv = window.Snoop.erzeuge({ fremd: p !== ich() });
-        w.appendChild(sv); renner.set(p, w);
-      }
-      spur.appendChild(w);
-      const sv = w.firstChild;
-      window.Snoop.haltung(sv, heute === undefined ? 'offen' : heute === 0 ? 'frei' : art === 'gras' ? 'geraucht' : 'offen');
-      window.Snoop.zubehoer(sv, zubehoerVon(p));
-      const lauf = () => { w.style.left = `calc((100% - ${w.offsetWidth}px) * ${spur.dataset.anteil})`; };
-      if (vorab) lauf(); else requestAnimationFrame(() => requestAnimationFrame(lauf));
-    });
-    $('#vgl-n').addEventListener('change', (e) => { Z.vglTage = +e.target.closest('wa-radio-group').value; zeichneVergleich(); });
-    el.querySelector('thead').onclick = (e) => { const b = e.target.closest('[data-vs]'); if (!b) return; Z.vglSort = b.dataset.vs; mitFokus(zeichneVergleich); };
-    $('#vgl-mit').onclick = (e) => { const b = e.target.closest('[data-p]'); if (!b) return; Z.vglMit = b.dataset.p; mitFokus(zeichneVergleich); };
+    el.querySelector('thead').onclick = (e) => { const b = e.target.closest('[data-vs]'); if (!b) return; Z.vglSort = b.dataset.vs; mitFokus(zeichneRangliste); };
+    $('#vgl-mit').onclick = (e) => { const b = e.target.closest('[data-p]'); if (!b) return; Z.vglMit = b.dataset.p; mitFokus(zeichneRangliste); };
   }
 
-  // ------------------------------------------------------------------ Einstellungen
-  // Dein Snoop: Zubehör wählen – gilt sofort auf Startseite, Serie, Anmeldung und Ladebildschirm
-  const snoopVorschau = window.Snoop.erzeuge({ haltung: 'frei' });
-  $('#snoop-vorschau').append(snoopVorschau);
-  const snoopTeile = [['', 'Ohne'], ...Object.entries(window.Snoop.ZUBEHOER).map(([k, z]) => [k, z.name])];
-  $('#snoop-teile').innerHTML = snoopTeile.map(([k, n]) => `<button type="button" class="snoop-teil" data-zub="${k}" aria-pressed="false">${F.snoopSvg('frei', k)}${esc(n)}</button>`).join('');
-  function zeigeSnoopWahl() {
-    const k = zubehoerVon(ich());
-    window.Snoop.zubehoer(snoopVorschau, k);
-    $$('#snoop-teile .snoop-teil').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.zub === k)));
-  }
-  $('#snoop-teile').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-zub]'); if (!b || nurMitNetz()) return;
-    const k = b.dataset.zub;
-    const zeige = () => { const z = zubehoerVon(ich()); window.Snoop.merkeZubehoer(z); frisch.clear(); bereiteVor(); zeigeSnoopWahl(); window.Snoop.zubehoer(snoopLogin, z); };
-    (Z.zubehoer = Z.zubehoer || {})[ich()] = k; if (Z.snoopSpalte) H.setz('snoop', k, { lege: (d, w) => { d.zubehoer[ich()] = w; }, gut: () => nachladen(),
-      schicke: (w) => sb.from('profile').upsert({ user_id: ich(), name: name(ich()), snoop: w || null, geaendert: new Date().toISOString() }, { onConflict: 'user_id' }),
-      schlecht: (w, f) => { belege(); zeige(); neuesBild = true; leise(); meldung('Snoop nicht gespeichert: ' + f.message, 5000); } });
-    zeige(); window.Snoop.hopp(snoopVorschau);
-    if (!Z.snoopSpalte) { meldung('Nur auf diesem Gerät gespeichert – für alle sichtbar nach supabase/umbau-snoop.sql.', 5000); return; }
+  // ------------------------------------------------------------------ Ich: der Dachboden
+  // Der Kater antippen = Zubehör. Gilt sofort überall, auch auf Anmeldung und Ladebild
+  const katerIch = window.Kater.erzeuge(); $('#ich-kater').append(katerIch);
+  $('#ich-kater').addEventListener('click', () => {
+    Gefuehl.tipp(8);
+    blatt('Zubehör', `<div class="kater-teile" role="group" aria-label="Zubehör für den Kater">${[['', 'Ohne'], ...Object.entries(window.Kater.ZUBEHOER).map(([k, z]) => [k, z.name])].map(([k, t]) => `<button type="button" class="kater-teil" data-zub="${k}" aria-pressed="${k === zubehoerVon(ich())}">${einmal(katerSvg('fit', { zeug: k }))}${esc(t)}</button>`).join('')}</div><p class="hinweis" style="margin-top:16px">Alle Konten sehen ihn so im Vergleich.</p>`);
+    $('#blatt-inhalt').onclick = (e) => {
+      const b = e.target.closest('[data-zub]'); if (!b || nurMitNetz()) return;
+      const k = b.dataset.zub;
+      const zeige = () => { const z = zubehoerVon(ich()); window.Kater.merkeZubehoer(z); zeichne(); window.Kater.zubehoer(katerLogin, z); for (const x of $$('.kater-teil')) x.setAttribute('aria-pressed', String(x.dataset.zub === z)); };
+      (Z.zubehoer = Z.zubehoer || {})[ich()] = k; if (Z.snoopSpalte) H.setz('snoop', k, { lege: (d, w) => { d.zubehoer[ich()] = w; }, gut: () => nachladen(),
+        schicke: (w) => sb.from('profile').upsert({ user_id: ich(), name: name(ich()), snoop: w || null, geaendert: new Date().toISOString() }, { onConflict: 'user_id' }),
+        schlecht: (w, f) => { belege(); zeige(); neuesBild = true; leise(); meldung('Zubehör nicht gespeichert: ' + f.message, 5000); } });
+      zeige(); window.Kater.hopp(b); window.Kater.hopp(katerIch);
+      if (!Z.snoopSpalte) meldung('Nur auf diesem Gerät gespeichert – für alle sichtbar nach supabase/umbau-snoop.sql.', 5000);
+    };
   });
-  // Was du zählst: einschalten, Ziel und Preis je Art. Gilt sofort, gespeichert wird dahinter
-  $('#gw-liste').innerHTML = ALLE.map((a) => `<div class="gw" data-gw="${a}"><wa-switch>${ARTEN[a].name}</wa-switch><div class="gw-ziel" hidden><span></span><button class="verlinkt" aria-label="Ziel und Preis für ${ARTEN[a].name} ändern">Ändern</button></div><p class="hinweis" hidden></p></div>`).join('');
+  // Was du zählst: auf dem Dachboden einschalten, Ziel und Preis je Art darunter. Gilt sofort, gespeichert wird dahinter
   const zielHeute = (art) => { const g = L.grenzeAm(meineZiele(art), L.iso(L.heute())); return { g, ziel: g === null ? 'keins' : g ? 'hoechstens' : 'aufhoeren', preis: ((Z.gewohnheiten[ich()] || {})[art] || {}).preis ?? null }; };
   function zeichneGewohnheiten() {
-    $('#gw-liste').hidden = !Z.mehr;
-    $('#gw-text').textContent = Z.mehr ? 'Alle Konten sehen, was du hier einschaltest: Einträge, Ziel und Preis. Ausschalten blendet nur aus und löscht nichts.'
+    const el = $('#gw-liste'); el.hidden = !Z.mehr;
+    $('#gw-text').textContent = Z.mehr ? 'Alle Konten sehen, was du oben einschaltest: Einträge, Ziel und Preis. Ausschalten blendet nur aus und löscht nichts.'
       : Z.mehrFehlt ? 'Zigaretten und Bier sind noch nicht eingerichtet. Dafür fehlt supabase/umbau-gewohnheiten.sql.' : 'Gerade nicht geladen.';
-    for (const el of $$('.gw')) {
-      const art = el.dataset.gw, an = meineArten().includes(art), { g, preis } = zielHeute(art), [s, z, rat] = el.children;
-      s.checked = an; z.hidden = !an; rat.hidden = !(an && g === 0 && ARTEN[art].hinweis); rat.textContent = ARTEN[art].hinweis || '';
-      z.firstChild.textContent = [g === null ? 'Kein Ziel' : g ? `Höchstens ${g} am Tag` : 'Ganz aufhören', preis !== null && `${zahl(preis, 2)}\u00a0€`].filter(Boolean).join(' · ');
-    }
+    if (!el.firstChild) el.innerHTML = ALLE.map((a) => `<button data-gw="${a}"><span class="art-bild"></span><span>${ARTEN[a].name}</span></button>`).join('');
+    for (const b of el.children) { const an = meineArten().includes(b.dataset.gw); b.setAttribute('aria-pressed', String(an)); setz(b.firstChild, F.zeichenSvg(b.dataset.gw, an, 34)); }
+    setz($('#gw-ziele'), !Z.mehr ? '' : meineArten().map((art) => { const { g, preis } = zielHeute(art); return `<div class="gw" data-gw="${art}"><div><b>${ARTEN[art].name}</b><span>${[g === null ? 'Kein Ziel' : g ? `Höchstens ${g} am Tag` : 'Ganz aufhören', preis !== null && `${zahl(preis, 2)}\u00a0€`].filter(Boolean).join(' · ')}</span></div><button class="verlinkt" aria-label="Ziel und Preis für ${ARTEN[art].name} ändern">Ändern</button>${g === 0 && ARTEN[art].hinweis ? `<p class="hinweis">${ARTEN[art].hinweis}</p>` : ''}</div>`; }).join(''));
   }
   /** Eine Zeile in gewohnheiten oder ziele. feld = nur was sich ändert, damit zwei Geräte sich nicht das andere Feld überschreiben. */
   function speichereWahl(key, tabelle, zeile, lege) {
@@ -1267,20 +1346,19 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
   }
   const legeWahl = (d, { art, ...w }) => { const m = (d.gewohnheiten[ich()] ||= {}); m[art] = { verfolgt: art === 'gras', preis: null, ...m[art], ...w }; };
   const legeZiel = (d, { art, ...w }) => { const m = (d.ziele[ich()] ||= {}); m[art] = [...(m[art] || []).filter((x) => x.ab !== w.ab), w]; };
-  $('#gw-liste').addEventListener('change', async (e) => {
-    const el = e.target.closest('.gw'); if (!el || !e.target.matches('wa-switch')) return;
-    const art = el.dataset.gw, an = e.target.checked, n = ARTEN[art].name, zurueck = () => zeichneGewohnheiten();
-    if (nurMitNetz()) { zurueck(); return; }
-    if (!an && meineArten().length < 2) { zurueck(); meldung('Eine Art bleibt immer an'); return; }
+  $('#gw-liste').addEventListener('click', async (e) => {
+    const el = e.target.closest('[data-gw]'); if (!el || nurMitNetz()) return;
+    const art = el.dataset.gw, an = !meineArten().includes(art), n = ARTEN[art].name; Gefuehl.tipp(8);
+    if (!an && meineArten().length < 2) { meldung('Eine Art bleibt immer an'); return; }
     if (!an && art === 'gras') {
       const c = Z.challenges && challengeStand().aktuell;
-      if (c && c.stand.reihe.some((x) => x.id === ich()) && !(await frage('Gras ausschalten?', 'Du machst bei der Challenge mit. Tage ohne Eintrag zählen dort als fehlend. Die Challenge bleibt im Reiter Smoke sichtbar.', 'Ausschalten'))) { zurueck(); return; }
+      if (c && c.stand.reihe.some((x) => x.id === ich()) && !(await frage('Gras ausschalten?', 'Du machst bei der Challenge mit. Tage ohne Eintrag zählen dort als fehlend. Die Challenge bleibt im Vergleich sichtbar.', 'Ausschalten'))) return;
     }
     speichereWahl('an.' + art, 'gewohnheiten', { art, verfolgt: an }, legeWahl);
     meldung(an ? `${n} eingeschaltet, alle Konten sehen es` : `${n} ausgeblendet, deine Einträge bleiben`, 4000);
     if (!an && art === 'gras' && Erinnerung.stand.an && (await frage('Erinnerung auch ausschalten?', 'Sie fragt auf diesem Gerät weiter nach Gras.', 'Ausschalten', false, 'Anlassen'))) Erinnerung.schalten(ich(), 'an', false);
   });
-  $('#gw-liste').addEventListener('click', (e) => { const b = e.target.closest('.gw-ziel button'); if (b && !nurMitNetz()) zielFormular(b.closest('.gw').dataset.gw); });
+  $('#gw-ziele').addEventListener('click', (e) => { const b = e.target.closest('.gw button'); if (b && !nurMitNetz()) zielFormular(b.closest('.gw').dataset.gw); });
   function zielFormular(art) {
     const { g, ziel, preis } = zielHeute(art), T = ARTEN[art];
     blatt(T.name, `<form id="ziel-form" novalidate>
@@ -1304,10 +1382,14 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
       blattZu(); meldung(anders ? 'Gilt ab heute' : p !== preis ? 'Preis gespeichert' : 'Nichts geändert');
     };
   }
-  function zeichneEinstellungen() {
+  function zeichneIch() {
+    const B = $('#app').clientWidth, h = szenenHoehe(), unten = $('#gw-liste').hidden ? 60 : 150;
     zeichneGewohnheiten();
-    bild('#profil-bild', 'profil', {});
-    zeigeSnoopWahl();
+    $('#ich-szene').style.minHeight = h + 'px';
+    setz($('#ich-himmel'), W.dachboden(B, Math.max(h, $('#ich-szene').offsetHeight) + 40, { boden: unten + 60, fenster: h > 430 ? [B / 2, Math.round(Math.max(118, (h - unten - 170) / 2 + 26))] : null }));
+    setz($('#ich-regal'), W.regal(Z.hases.length ? Z.hases.slice(0, 3).map((x) => x.thc / 35) : []));
+    setz($('#ich-fernrohr'), W.fernrohr);
+    window.Kater.haltung(katerIch, katerHaltung()); window.Kater.zubehoer(katerIch, zubehoerVon(ich()));
     const feld = $('#profil-name'), E = entwuerfe(window, ich()); let alt = H.laeuft('name') ? null : E.lies('name');
     if (alt === name(ich())) { E.weg('name'); alt = null; }
     if (document.activeElement !== feld && !feld.dataset.getippt) feld.value = alt ?? name(ich());
@@ -1316,7 +1398,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     try { $('#opt-3d').checked = JSON.parse(localStorage.getItem('hasedb.karte.3d') ?? 'true'); } catch (e) { /* Standard */ }
   }
   $('#profil-name').addEventListener('input', (e) => { e.target.dataset.getippt = '1'; });   // angefangen: Nachladen überschreibt es nicht
-  $('#name-verwerfen').addEventListener('click', () => { entwuerfe(window, ich()).weg('name'); delete $('#profil-name').dataset.getippt; zeichneEinstellungen(); });
+  $('#name-verwerfen').addEventListener('click', () => { entwuerfe(window, ich()).weg('name'); delete $('#profil-name').dataset.getippt; zeichneIch(); });
   function nameSpeichern(n) {
     n = String(n || '').trim();
     if (!n) { meldung('Bitte einen Namen eingeben'); return false; }
@@ -1374,11 +1456,13 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
   }
 
   // ------------------------------------------------------------------ Anmeldung & Start
-  // Anmeldung: Snoop sitzt auf dem E-Mail-Feld und hält sich beim Passwort die Augen zu
-  const snoopLogin = window.Snoop.erzeuge({ zeug: window.Snoop.eigenesZubehoer() });
-  $('#login-snoop').append(snoopLogin); bild('#login-bild', 'login', {});
-  $('#login-pw').addEventListener('focus', () => window.Snoop.haltung(snoopLogin, 'augen-zu'));
-  $('#login-pw').addEventListener('blur', () => window.Snoop.haltung(snoopLogin, 'offen'));
+  // Anmeldung: Der Kater sitzt auf dem Dach und macht beim Passwort die Augen zu
+  const katerLogin = window.Kater.erzeuge({ zeug: window.Kater.eigenesZubehoer() });
+  $('#login-kater').append(katerLogin);
+  const zeichneLogin = () => { if (!$('#login').hidden) { const b = innerWidth, k = $('#login .kopf').offsetHeight; setz($('#login-himmel'), W.himmel(b, k, [], { mond: [b / 2, k - 190, Math.min(108, k / 3)], unten: 40, frei: 20 })); } };
+  new ResizeObserver(zeichneLogin).observe($('#login'));
+  $('#login-pw').addEventListener('focus', () => window.Kater.haltung(katerLogin, 'augen-zu'));
+  $('#login-pw').addEventListener('blur', () => window.Kater.haltung(katerLogin, 'fit'));
   $('#login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('#login-fehler').textContent = '';
@@ -1386,26 +1470,26 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
   });
   async function anmelden() {
     const { data, error } = await sb.auth.signInWithPassword({ email: $('#login-mail').value.trim(), password: $('#login-pw').value });
-    if (error) { $('#login-fehler').textContent = !navigator.onLine || netzFehler(error) ? 'Zum Anmelden brauchst du Netz.' : 'Anmeldung fehlgeschlagen: ' + error.message; window.Snoop.haltung(snoopLogin, 'geraucht'); setTimeout(() => window.Snoop.haltung(snoopLogin, 'offen'), 1600); return; }
-    window.Snoop.haltung(snoopLogin, 'frei'); window.Snoop.hopp(snoopLogin);
+    if (error) { $('#login-fehler').textContent = !navigator.onLine || netzFehler(error) ? 'Zum Anmelden brauchst du Netz.' : 'Anmeldung fehlgeschlagen: ' + error.message; window.Kater.haltung(katerLogin, 'fragt'); setTimeout(() => window.Kater.haltung(katerLogin, 'fit'), 1600); return; }
+    window.Kater.haltung(katerLogin, 'feiert'); window.Kater.hopp(katerLogin);
     await starten(data.user);
   }
-  /** Laden fehlgeschlagen (meist offline) und kein gemerkter Stand: Snoop schläft im Bau, ein Knopf versucht es erneut. */
+  /** Laden fehlgeschlagen (meist offline) und kein gemerkter Stand: Der Kater schläft, ein Knopf versucht es erneut. */
   function keineVerbindung() { const n = A.anzahl(); Z.getrennt = true; $('#getrennt-t').textContent = n ? wartetText(n) : navigator.onLine ? 'Laden fehlgeschlagen' : 'Keine Verbindung'; zeigeAnsicht('start'); }
-  async function erneut(b) { const ok = await warteAuf(b, 'Wird geladen …', laden, 'graebt'); if (ok === undefined) return; if (ok) { zeichne(); klaere(); if (Z.ansicht === 'start') window.Snoop.hopp($('#welt')); } else { zeichneHinweis(); meldung('Immer noch keine Verbindung.'); } }
-  function ruheBlock() { const d = document.createElement('div'); d.className = 'ruhe'; d.append(window.Snoop.erzeuge({ haltung: 'schlaf' })); d.insertAdjacentHTML('beforeend', '<p>Keine Verbindung</p><button class="knopf voll">Erneut versuchen</button>'); d.querySelector('button').onclick = (e) => erneut(e.currentTarget); return d; }
+  async function erneut(b) { const ok = await warteAuf(b, 'Wird geladen …', laden); if (ok === undefined) return; if (ok) { zeichne(); klaere(); if (Z.ansicht === 'start') window.Kater.hopp($('#kater')); } else { zeichneHinweis(); meldung('Immer noch keine Verbindung.'); } }
+  function ruheBlock() { const d = document.createElement('div'); d.className = 'ruhe'; d.append(window.Kater.erzeuge({ haltung: 'schlaf' })); d.insertAdjacentHTML('beforeend', '<p>Keine Verbindung</p><button class="knopf voll">Erneut versuchen</button>'); d.querySelector('button').onclick = (e) => erneut(e.currentTarget); return d; }
   $('#erneut').addEventListener('click', (e) => erneut(e.currentTarget));
   /** Wieder Netz, zurück in der App oder von Zeit zu Zeit: erst schicken, was wartet, und neu laden. */
   function nachholenVomNetz() { A.senden(); return nachladen(); }
   window.addEventListener('offline', () => { if (A && !Z.getrennt) { neuesBild = true; leise(); } });
   window.addEventListener('online', () => { if (A) nachholenVomNetz(); });
   window.addEventListener('storage', (e) => { if (A) A.andererTab(e.key); });
-  // Mitteilung angetippt: sw.js schickt der offenen App eine Nachricht oder öffnet sie mit „#smoke“ (Challenge) oder „#tag=JJJJ-MM-TT“ (Erinnerung)
+  // Mitteilung angetippt: sw.js schickt der offenen App eine Nachricht oder öffnet sie mit „#smoke“ (Challenge, steht jetzt im Vergleich) oder „#tag=JJJJ-MM-TT“ (Erinnerung)
   let ziel = '', bereit = false;   // erst nach dem Laden wechseln, bis dahin bleibt das Ziel gemerkt
   const istTag = (t) => typeof t === 'string' && /^\d{4}-\d\d-\d\d$/.test(t) && L.iso(L.ausIso(t)) === t;
   function zumZiel() {
     if (!ziel || !bereit) return;
-    if (ziel === 'smoke') { ziel = ''; Z.art = 'gras'; frisch.delete('smoke'); blattZu(); if (Z.ansicht === 'smoke') zeichne(); stellen.delete('smoke'); if (Z.ansicht !== 'smoke') zeigeAnsicht('smoke'); return; }
+    if (ziel === 'smoke') { ziel = ''; Z.art = 'gras'; frisch.delete('vergleich'); blattZu(); if (Z.ansicht === 'vergleich') zeichne(); stellen.delete('vergleich'); if (Z.ansicht !== 'vergleich') zeigeAnsicht('vergleich'); $('#challenge').scrollIntoView({ block: 'nearest' }); return; }
     // Die Frage nach dem Tag braucht einen Stand und wartet, solange ein anderes Fenster zugeht oder jemand darin schreibt
     if (Z.getrennt || $$('wa-drawer[open], wa-dialog[open]').some((d) => d.id !== 'blatt' || d.querySelector('input, textarea') || d.shadowRoot?.querySelector('.hide'))) return;
     const k = ziel; ziel = ''; customElements.whenDefined('wa-drawer').then(() => zeigeErinnert(k));
@@ -1420,7 +1504,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     // Einträge eines anderen Kontos: nie anzeigen, nie unter diesem speichern. Nur die Anzahl nennen
     const fremd = fremdeEintraege(window, user.id);
     if (fremd) {
-      window.Snoop.ladeEnde(); await customElements.whenDefined('wa-dialog');
+      window.Kater.ladeEnde(); await customElements.whenDefined('wa-dialog');
       if (!(await frage('Anderes Konto', `Auf diesem Gerät ${fremd === 1 ? 'wartet noch 1 Eintrag' : `warten noch ${fremd} Einträge`} eines anderen Kontos. Wenn du weitermachst, ${fremd === 1 ? 'geht er' : 'gehen sie'} verloren.`, 'Verwerfen und weiter', true))) { geht = true; await abmeldenHier(3000); location.reload(); return; }
       verwirfFremde(window, user.id);
     }
@@ -1430,7 +1514,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     if (gemerkt) { Z.laedt = navigator.onLine; Z.ohne = !Z.laedt; uebernimm(gemerkt.daten, gemerkt.zeit); auf(); zeigeAnsicht('start'); }
     const l = laden();
     if (!gemerkt) { const da = await l; auf(); if (da) zeigeAnsicht('start'); else keineVerbindung(); }
-    bereit = true; zumZiel(); window.Snoop.ladeEnde();
+    bereit = true; zumZiel(); window.Kater.ladeEnde();
     A.senden(); Erinnerung.pruefe(user.id);
     l.then((da) => { if (da && !Z.profile[ich()] && !H.laeuft('name')) namenFragen = true; leise(); if (da) karteVoraus(); });
   }
@@ -1462,8 +1546,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=33';
     if (data.session) { starten(data.session.user); return; }
     const noch = error && alteAnmeldung(); if (noch) { starten(noch.user); return; }
     if (!error) vergissStaende(window);                                       // abgemeldet: Der Stand geht, wartende Einträge bleiben bis zur Anmeldung
-    $('#login').hidden = false; window.Snoop.ladeEnde(); if (!error) Erinnerung.ohneKonto();
+    $('#login').hidden = false; window.Kater.ladeEnde(); if (!error) Erinnerung.ohneKonto();
   })();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  window.__hase = { Z, zeigeAnsicht, laden, zeichne, ablage: () => A };
+  window.__hase = { Z, zeigeAnsicht, laden, zeichne, ablage: () => A };   // für die Tests
 })();

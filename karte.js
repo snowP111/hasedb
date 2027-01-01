@@ -1,4 +1,4 @@
-/* HaseBau – Reiter Karte (ehemals mapApp): 3D-Karte München, Orte (für alle oder für die eigene Gruppe), A*-Wegfinder, eigener Standort.
+/* Purrpose – Reiter Karte (ehemals mapApp): 3D-Karte München, Orte (für alle oder für die eigene Gruppe), A*-Wegfinder, eigener Standort.
  * Wird erst beim ersten Öffnen des Reiters gestartet: Karte.start({ sb, user, name(uid), gruppeVon(uid), meldung }). MapLibre kommt erst dann dazu, oder vorher in Ruhe über Karte.voraus() */
 window.Karte = (function () {
   'use strict';

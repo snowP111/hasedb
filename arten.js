@@ -1,4 +1,4 @@
-// HaseBau – was sich zählen lässt. Eine weitere Art braucht nur einen Eintrag hier, in der Datenbank ist nichts zu ändern (supabase/umbau-gewohnheiten.sql).
+// Purrpose – was sich zählen lässt. Eine weitere Art braucht nur einen Eintrag hier, in der Datenbank ist nichts zu ändern (supabase/umbau-gewohnheiten.sql).
 // Der Schlüssel steht so in der Datenbank: 2 bis 20 Kleinbuchstaben, nie umbenennen. Gras steht als einzige Art in rauchtage.
 /** ohne = „ohne Bier“ für freie Tage · mehr = Name des Plus-Knopfs · je = Schnitt an Tagen mit · getan = „3× getrunken“ · stueck = Preis je … */
 export const ARTEN = {

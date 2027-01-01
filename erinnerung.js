@@ -1,4 +1,4 @@
-// HaseBau – Mitteilungen auf diesem Gerät: Push-Abo im Browser und Zeile in der Tabelle „geraete“ gemeinsam verwalten.
+// Purrpose – Mitteilungen auf diesem Gerät: Push-Abo im Browser und Zeile in der Tabelle „geraete“ gemeinsam verwalten.
 // Zwei Schalter teilen sich beides: „an“ (Erinnerung) und „challenges“. Das Gerät bleibt angemeldet, solange einer an ist.
 // Rechnet und spricht nur mit dem, was hineingereicht wird (Tests: tests/erinnerung.test.mjs). Oberfläche in app.js.
 export const VORGABE = { woche: '18:00', ende: '14:00' };
@@ -8,9 +8,9 @@ export const SATZ = {
   schluessel: 'Mitteilungen sind noch nicht eingerichtet.',
   challenges: 'Für Challenges fehlt noch supabase/umbau-challenge-mitteilungen.sql.',
   umbau: 'Datenbank noch nicht umgebaut – bitte supabase/umbau-erinnerung.sql ausführen.',
-  homescreen: 'Tippe in Safari auf „Teilen“, dann auf „Zum Home-Bildschirm“ und öffne HaseBau von dort.',
+  homescreen: 'Tippe in Safari auf „Teilen“, dann auf „Zum Home-Bildschirm“ und öffne Purrpose von dort.',
   browser: 'Dieser Browser kann keine Mitteilungen empfangen.',
-  gesperrtHandy: 'Mitteilungen sind gesperrt: Erlaube sie in den iPhone-Einstellungen unter „Mitteilungen“ → „HaseBau“.',
+  gesperrtHandy: 'Mitteilungen sind gesperrt: Erlaube sie in den iPhone-Einstellungen unter „Mitteilungen“ → „Purrpose“ (ältere Symbole heißen „HaseBau“).',
   gesperrt: 'Mitteilungen sind gesperrt: Erlaube sie in den Einstellungen des Browsers für diese Seite.',
   neu: 'Die Mitteilungen ließen sich nicht erneuern. Bitte schalte sie neu ein.',
   netz: 'Keine Verbindung.',

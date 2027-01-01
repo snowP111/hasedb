@@ -1,4 +1,4 @@
-// HaseBau – Speichern ohne Warten: Der neue Wert gilt sofort, geschickt wird dahinter. Ohne Oberfläche, Tests: tests/speichern.test.mjs
+// Purrpose – Speichern ohne Warten: Der neue Wert gilt sofort, geschickt wird dahinter. Ohne Oberfläche, Tests: tests/speichern.test.mjs
 // Der Stand vom Server bleibt unberührt, Ungespeichertes liegt darüber (auf). Scheitert es, fällt nur diese Schicht weg: Der alte Wert ist wieder da.
 /** @param weg() true = Abmelden läuft, keine Rückmeldung mehr */
 export function hintergrund({ weg = () => false } = {}) {

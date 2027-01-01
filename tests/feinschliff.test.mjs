@@ -28,7 +28,7 @@ const kopf = (G, id = 'blatt') => G.p.evaluate((x) => { const r = document.query
 // ------------------------------------------------------------------ Ohne Browser
 if (!nur) {
   const alle = Object.values(REGUNGEN).flat();
-  pruefe('fünf Symbole', Object.keys(REGUNGEN).join() === 'start,sorten,smoke,karte,einstellungen');
+  pruefe('vier Symbole', Object.keys(REGUNGEN).join() === 'start,kalender,vergleich,ich');
   pruefe('höchstens 0,7 s', alle.every(([, , d, v]) => d + v <= 700));
   pruefe('nur transform und opacity', alle.every(([, b]) => b.every((k) => Object.keys(k).every((x) => ['transform', 'opacity', 'offset'].includes(x)))));
   pruefe('Anfang und Ende gleich', alle.every(([, b]) => { const [p, q] = [b[0], b[b.length - 1]]; return p.transform === q.transform && p.opacity === q.opacity; }));
@@ -44,41 +44,42 @@ if (!nur) {
 // ------------------------------------------------------------------ 1 Symbole
 for (const mac of [false, true]) F[`Symbole: ${mac ? 'Mac' : 'Handy'}`] = async (ok) => {
   const G = await auf({ mac }); await G.los(); await G.da(); await G.frisch(); await pause(G, 400);
-  for (const a of ['sorten', 'smoke', 'einstellungen', 'start']) {
+  for (const a of ['kalender', 'vergleich', 'ich', 'start']) {
     await G.reiter(a); ok(a + ': Seite sofort da', await G.p.evaluate((x) => window.__hase.Z.ansicht === x && !document.querySelector('#ansicht-' + x).hidden, a));
-    ok(a + ' bewegt sich', (await regt(G, a)).length === 2); await pause(G, 900); ok(a + ' ruht danach', !(await regt(G, a)).length);
+    ok(a + ' bewegt sich', (await regt(G, a)).length === (a === 'vergleich' ? 1 : 2)); await pause(G, 900); ok(a + ' ruht danach', !(await regt(G, a)).length);
   }
-  await G.reiter('sorten'); await pause(G, 350); await G.p.evaluate(() => { const b = document.querySelector('#reiter [data-ansicht="sorten"]'); window.__n = []; b.addEventListener('click', () => { window.__n = b.getAnimations({ subtree: true }).filter((x) => !(x instanceof CSSTransition)).map((x) => x.currentTime ?? 0); }); });
-  await G.reiter('sorten'); const neu = await G.p.evaluate(() => window.__n); ok('schnelles Tippen: beginnt neu, nicht doppelt', neu.length === 2 && neu.every((t) => t < 60), neu.join());
-  await pause(G, 900); await G.p.focus('#reiter [data-ansicht="smoke"]'); await G.p.keyboard.press('Enter'); ok('Tastatur: wechselt ohne Bewegung', (await G.p.evaluate(() => window.__hase.Z.ansicht)) === 'smoke' && !(await regt(G, 'smoke')).length);
+  await G.reiter('kalender'); await pause(G, 350); await G.p.evaluate(() => { const b = document.querySelector('#reiter [data-ansicht="kalender"]'); window.__n = []; b.addEventListener('click', () => { window.__n = b.getAnimations({ subtree: true }).filter((x) => !(x instanceof CSSTransition)).map((x) => x.currentTime ?? 0); }); });
+  await G.reiter('kalender'); const neu = await G.p.evaluate(() => window.__n); ok('schnelles Tippen: beginnt neu, nicht doppelt', neu.length === 2 && neu.every((t) => t < 60), neu.join());
+  await pause(G, 900); await G.p.focus('#reiter [data-ansicht="vergleich"]'); await G.p.keyboard.press('Enter'); ok('Tastatur: wechselt ohne Bewegung', (await G.p.evaluate(() => window.__hase.Z.ansicht)) === 'vergleich' && !(await regt(G, 'vergleich')).length);
   return G;
 };
-F['Symbole: Karte, Weniger Bewegung'] = async (ok) => {
-  const G = await auf({ ruhig: true }); await G.los(); await G.da(); for (const a of ['sorten', 'karte', 'start']) { await G.reiter(a); ok(a + ' steht still', !(await regt(G, a)).length); } return G;
+F['Symbole: Weniger Bewegung'] = async (ok) => {
+  const G = await auf({ ruhig: true }); await G.los(); await G.da(); for (const a of ['kalender', 'ich', 'start']) { await G.reiter(a); ok(a + ' steht still', !(await regt(G, a)).length); } return G;
 };
 F['Symbole: beim Wischen erst nach dem Einrasten'] = async (ok) => {
-  const G = await auf(); await G.los(); await G.da(); await G.frisch(); await G.reiter('sorten'); await pause(G, 900);
-  await G.p.evaluate(() => { window.__log = []; const b = document.querySelector('#reiter [data-ansicht="smoke"]'); (function schau() { const w = document.body.classList.contains('wischt'), r = b.getAnimations({ subtree: true }).some((x) => !(x instanceof CSSTransition)); window.__log.push([w, r]); requestAnimationFrame(schau); })(); });
+  const G = await auf(); await G.los(); await G.da(); await G.frisch(); await G.reiter('kalender'); await pause(G, 900);
+  await G.p.evaluate(() => { window.__log = []; const b = document.querySelector('#reiter [data-ansicht="vergleich"]'); (function schau() { const w = document.body.classList.contains('wischt'), r = b.getAnimations({ subtree: true }).some((x) => !(x instanceof CSSTransition)); window.__log.push([w, r]); requestAnimationFrame(schau); })(); });
   await zieh(G, [320, 500], [60, 505]); await pause(G, 1000); const l = await G.p.evaluate(() => window.__log);
-  ok('gewischt', (await G.p.evaluate(() => window.__hase.Z.ansicht)) === 'smoke' && l.some(([w]) => w)); ok('währenddessen ruhig', !l.some(([w, r]) => w && r)); ok('danach bewegt', l.some(([w, r]) => !w && r)); return G;
+  ok('gewischt', (await G.p.evaluate(() => window.__hase.Z.ansicht)) === 'vergleich' && l.some(([w]) => w)); ok('währenddessen ruhig', !l.some(([w, r]) => w && r)); ok('danach bewegt', l.some(([w, r]) => !w && r)); return G;
 };
 
 // ------------------------------------------------------------------ 2 Scrollstand
 for (const mac of [false, true]) F[`Scrollstand: ${mac ? 'Mac' : 'Handy'}`] = async (ok) => {
   const G = await auf({ mac }); await G.los(); await G.da(); await G.frisch();
-  await G.reiter('sorten'); await rolle(G, 'sorten', 300); await G.reiter('smoke'); ok('neuer Reiter oben', (await y(G, 'smoke')) === 0); await rolle(G, 'smoke', 210);
-  await G.reiter('sorten'); ok('Sorten wie verlassen', (await y(G, 'sorten')) === 300, await y(G, 'sorten')); await G.reiter('smoke'); ok('Smoke auch', (await y(G, 'smoke')) === 210, await y(G, 'smoke'));
-  await G.reiter('smoke'); await pause(G, 900); ok('noch einmal tippen: oben', (await y(G, 'smoke')) === 0);
-  await G.reiter('sorten'); await G.p.evaluate(() => document.querySelector('[data-geh="statistik"]').click()); ok('Statistik oben', (await y(G, 'statistik')) === 0); await rolle(G, 'statistik', 150); await G.reiter('sorten'); ok('aus der Statistik zurück zur Liste', (await y(G, 'sorten')) === 300);
-  await G.reiter('smoke'); await rolle(G, 'smoke', 200); await G.reiter('smoke'); await pause(G, 60); await G.reiter('sorten'); await G.reiter('smoke'); ok('unterwegs nach oben verlassen: bleibt oben', (await y(G, 'smoke')) === 0);
-  await rolle(G, 'smoke', 200); await G.reiter('start'); await G.p.evaluate(() => { const o = Date.now; Date.now = () => o() + 11 * 60000; }); await G.reiter('smoke'); ok('nach 11 Minuten oben', (await y(G, 'smoke')) === 0);
-  await rolle(G, 'smoke', 200); const weg = (min) => G.p.evaluate((m) => { const v = (h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }; v(true); const o = Date.now; Date.now = () => o() + m * 60000; v(false); }, min);
-  await weg(2); ok('kurz weg: bleibt', (await y(G, 'smoke')) === 200); await weg(12); ok('lange weg: oben', (await y(G, 'smoke')) === 0); return G;
+  await G.reiter('kalender'); await rolle(G, 'kalender', 300); await G.reiter('vergleich'); ok('neuer Reiter oben', (await y(G, 'vergleich')) === 0); await rolle(G, 'vergleich', 210);
+  await G.reiter('kalender'); ok('Kalender wie verlassen', (await y(G, 'kalender')) === 300, await y(G, 'kalender')); await G.reiter('vergleich'); ok('Vergleich auch', (await y(G, 'vergleich')) === 210, await y(G, 'vergleich'));
+  await G.reiter('vergleich'); await pause(G, 900); ok('noch einmal tippen: oben', (await y(G, 'vergleich')) === 0);
+  await G.reiter('sorten'); await rolle(G, 'sorten', 300); await G.p.evaluate(() => document.querySelector('#ansicht-sorten [data-geh="statistik"]').click()); ok('Statistik oben', (await y(G, 'statistik')) === 0); await rolle(G, 'statistik', 150); await G.p.evaluate(() => document.querySelector('#ansicht-statistik .zurueck').click()); ok('aus der Statistik zurück zur Liste', (await y(G, 'sorten')) === 300);
+  await G.reiter('kalender'); await G.reiter('sorten'); ok('Sorten über den Dachboden wie verlassen', (await y(G, 'sorten')) === 300);
+  await G.reiter('vergleich'); await rolle(G, 'vergleich', 200); await G.reiter('vergleich'); await pause(G, 60); await G.reiter('kalender'); await G.reiter('vergleich'); ok('unterwegs nach oben verlassen: bleibt oben', (await y(G, 'vergleich')) === 0);
+  await rolle(G, 'vergleich', 200); await G.reiter('start'); await G.p.evaluate(() => { const o = Date.now; Date.now = () => o() + 11 * 60000; }); await G.reiter('vergleich'); ok('nach 11 Minuten oben', (await y(G, 'vergleich')) === 0);
+  await rolle(G, 'vergleich', 200); const weg = (min) => G.p.evaluate((m) => { const v = (h) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); }; v(true); const o = Date.now; Date.now = () => o() + m * 60000; v(false); }, min);
+  await weg(2); ok('kurz weg: bleibt', (await y(G, 'vergleich')) === 200); await weg(12); ok('lange weg: oben', (await y(G, 'vergleich')) === 0); return G;
 };
 F['Scrollstand: Wischen, neuer Tag'] = async (ok) => {
-  const G = await auf(); await G.los(); await G.da(); await G.frisch(); await G.reiter('smoke'); await rolle(G, 'smoke', 210); await G.reiter('sorten'); await rolle(G, 'sorten', 300); await pause(G, 900);
-  await zieh(G, [320, 500], [60, 505]); await pause(G, 600); ok('hin', (await y(G, 'smoke')) === 210, await y(G, 'smoke')); await zieh(G, [60, 500], [320, 505]); await pause(G, 600); ok('und zurück', (await y(G, 'sorten')) === 300, await y(G, 'sorten'));
-  await G.p.evaluate(() => { const D = Date; window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + 86400000); } }; }); await G.reiter('smoke'); ok('neuer Tag: oben', (await y(G, 'smoke')) === 0); return G;
+  const G = await auf(); await G.los(); await G.da(); await G.frisch(); await G.reiter('vergleich'); await rolle(G, 'vergleich', 210); await G.reiter('kalender'); await rolle(G, 'kalender', 300); await pause(G, 900);
+  await zieh(G, [320, 500], [60, 505]); await pause(G, 600); ok('hin', (await y(G, 'vergleich')) === 210, await y(G, 'vergleich')); await zieh(G, [60, 500], [320, 505]); await pause(G, 600); ok('und zurück', (await y(G, 'kalender')) === 300, await y(G, 'kalender'));
+  await G.p.evaluate(() => { const D = Date; window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + 86400000); } }; }); await G.reiter('vergleich'); ok('neuer Tag: oben', (await y(G, 'vergleich')) === 0); return G;
 };
 
 // ------------------------------------------------------------------ 3 Erinnerung
@@ -107,7 +108,7 @@ F['Erinnerung: offenes Formular, kaputte Adressen'] = async (ok) => {
   await tippe(G, iso(-3)); await pause(G, 500); ok('Zukunft wird heute', (await G.p.evaluate(() => document.querySelector('#blatt').label)).startsWith('Heute, ')); return G;
 };
 F['Erinnerung: ohne Netz'] = async (ok) => {
-  const G = await auf(); await G.los(); await G.da(); await G.frisch(); await G.offline(true); await tippe(G, iso(0)); await pause(G, 500); await G.p.click('[data-nach="frei"]'); await pause(G, 600); ok('wartet auf dem Gerät', (await text(G, '#start-heute')) === '0' && G.DB.wert(LUCAS, iso(0)) === null);
+  const G = await auf(); await G.los(); await G.da(); await G.frisch(); await G.offline(true); await tippe(G, iso(0)); await pause(G, 500); await G.p.click('[data-nach="frei"]'); await pause(G, 600); ok('wartet auf dem Gerät', (await G.wert()) === '0' && G.DB.wert(LUCAS, iso(0)) === null);
   await G.offline(false); await pause(G, 1500); ok('kommt an', G.DB.wert(LUCAS, iso(0)) === 0); return G;
 };
 
@@ -129,18 +130,18 @@ F['Griff: Scrollen und Textauswahl bleiben'] = async (ok) => {
 // ------------------------------------------------------------------ 5 Vibration
 F['Vibration: Android'] = async (ok) => {
   const G = await auf({ kontext: { userAgent: 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 Chrome/161 Mobile Safari/537.36' } }); await G.p.addInitScript(() => { window.__v = []; navigator.vibrate = (n) => window.__v.push(n); }); await G.los(); await G.da(); await G.frisch(); const v = () => G.p.evaluate(() => window.__v.splice(0).join());
-  await G.p.click('#kapsel [data-smoke="plus"]'); ok('+1', (await v()) === '12'); await G.p.click('#kapsel [data-smoke="minus"]'); ok('−1', (await v()) === '12'); await G.reiter('smoke'); ok('Reiter', (await v()) === '8'); await G.reiter('smoke'); ok('derselbe Reiter: nichts', (await v()) === '');
-  await pause(G, 900); await zieh(G, [60, 300], [320, 305]); await pause(G, 600); ok('Wisch', (await v()) === '8'); await G.reiter('einstellungen'); await v(); await G.p.click('#opt-vibration'); await G.reiter('start'); await G.p.click('#kapsel [data-smoke="plus"]'); ok('abgeschaltet', (await v()) === '');
-  await G.los(); await G.da(); await G.reiter('smoke'); ok('bleibt aus', (await v()) === ''); return G;
+  await G.auf(); ok('Fenster', (await v()) === '8'); await G.p.click('[data-ed="plus"]'); ok('+1', (await v()) === '12'); await G.p.click('[data-ed="minus"]'); ok('−1', (await v()) === '12'); await G.blattZu(); await G.reiter('kalender'); ok('Reiter', (await v()) === '8'); await G.reiter('kalender'); ok('derselbe Reiter: nichts', (await v()) === '');
+  await pause(G, 900); await zieh(G, [60, 300], [320, 305]); await pause(G, 600); ok('Wisch', (await v()) === '8'); await G.reiter('ich'); await v(); await G.p.click('#opt-vibration'); await G.reiter('start'); await G.plus(); ok('abgeschaltet', (await v()) === '');
+  await G.los(); await G.da(); await G.reiter('kalender'); ok('bleibt aus', (await v()) === ''); return G;
 };
-F['Vibration: Schalter fehlt ohne Motor'] = async (ok) => { const G = await auf(); await G.los(); await G.da(); await G.reiter('einstellungen'); ok('kein Schalter', !(await G.p.isVisible('#gefuehl'))); return G; };
+F['Vibration: Schalter fehlt ohne Motor'] = async (ok) => { const G = await auf(); await G.los(); await G.da(); await G.reiter('ich'); ok('kein Schalter', !(await G.p.isVisible('#gefuehl'))); return G; };
 
 // ------------------------------------------------------------------ 6 Durchgang
 F['Durchgang: Tastatur und VoiceOver'] = async (ok) => {
   const G = await auf({ mac: true, karte: true }); await G.los(); await G.da(); await G.frisch(); await G.reiter('sorten'); await G.p.click('#sorte-neu'); await pause(G, 450);
   ok('Formular: jedes Feld hat einen Namen', await G.p.evaluate(() => [...document.querySelectorAll('#hase-form :is(input, textarea)')].every((e) => e.labels.length === 1))); await G.p.keyboard.press('Escape'); await pause(G, 500);
-  await G.reiter('smoke'); await G.p.focus('[data-vs="frei"]'); await G.p.keyboard.press('Enter'); ok('Sortieren: Fokus bleibt, Zustand gesagt', await G.p.evaluate(() => document.activeElement.dataset.vs === 'frei' && document.activeElement.getAttribute('aria-pressed') === 'true'));
-  await G.p.click('#offene-los'); await pause(G, 450); await G.p.focus('[data-nach="plus"]'); await G.p.keyboard.press('Enter'); await G.p.keyboard.press('Enter'); ok('Nachtragen: +1 zweimal mit der Tastatur', (await text(G, '[data-nach="zahl"]')) === '3× eintragen'); await G.p.keyboard.press('Escape'); await pause(G, 500);
+  await G.reiter('vergleich'); await G.p.focus('[data-vs="frei"]'); await G.p.keyboard.press('Enter'); ok('Sortieren: Fokus bleibt, Zustand gesagt', await G.p.evaluate(() => document.activeElement.dataset.vs === 'frei' && document.activeElement.getAttribute('aria-pressed') === 'true'));
+  await G.reiter('kalender'); await G.p.click('#offene-los'); await pause(G, 450); await G.p.focus('[data-nach="plus"]'); await G.p.keyboard.press('Enter'); await G.p.keyboard.press('Enter'); ok('Nachtragen: +1 zweimal mit der Tastatur', (await text(G, '[data-nach="zahl"]')) === '3× eintragen'); await G.p.keyboard.press('Escape'); await pause(G, 500);
   await G.reiter('karte'); await G.p.waitForFunction(() => window.__karte?.map, null, { timeout: 15000 }); await pause(G, 1500); await G.p.focus('#filter [data-k="essen"]'); await G.p.keyboard.press('Enter'); ok('Kartenfilter: Eingabetaste wählt, Fokus bleibt', await G.p.evaluate(() => document.activeElement.dataset.k === 'essen' && document.activeElement.getAttribute('aria-pressed') === 'true'), await G.p.evaluate(() => document.activeElement.outerHTML.slice(0, 120)));
   await G.p.click('[data-reiter="orte"]'); await G.p.focus('#orte-liste [data-id]'); await G.p.keyboard.press(' '); await pause(G, 300); ok('Ort: Leertaste öffnet', await G.p.isVisible('#feld-ort')); return G;
 };

@@ -1,4 +1,4 @@
-/* HaseBau – Ablage: gemerkter Stand und wartende Einträge je Konto und Art auf diesem Gerät. Ohne Oberfläche, Tests: tests/ablage.test.mjs, tests/arten.test.mjs
+/* Purrpose – Ablage: gemerkter Stand und wartende Einträge je Konto und Art auf diesem Gerät. Ohne Oberfläche, Tests: tests/ablage.test.mjs, tests/arten.test.mjs
  *
  * hasebau.stand.<Konto>                 letzter Stand vom Server, mit den Rauchtagen (Gras). Darf jederzeit wegfallen.
  * hasebau.artstand.<Konto>.<Art>        dasselbe für die Tage einer weiteren Art

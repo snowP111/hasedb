@@ -1,61 +1,94 @@
-# Gestaltung: HaseBau
+# Gestaltung: Purrpose
 
-Grundlage ist das App-Icon `icons/icon.svg`. Alles soll aussehen, als käme es von derselben Hand: wenige, große, weiche, runde Formen. Prüffrage für jede neue Fläche: neben das Icon legen.
+Eine Stadt bei Nacht, von den Dächern aus gesehen. Jeder Tag ist ein Haus, jede gezählte Art ein Fenster darin, jeder freie Tag ein Licht. Auf dem Dach sitzt ein Kater. Vorlage ist Entwurf A „Über den Dächern“ (Branch `feature/katerfrei-entwurf`, `entwurf/a-daecher.js`). Prüffrage für jede neue Fläche: neben `docs/screenshots/vergleich-*.png` legen.
 
 ## Stil
-- Keine Umrisslinien, keine Fototexturen, kein Rauschen, keine harten Schatten.
-- Tiefe entsteht durch sanfte Verläufe, überlappende Ebenen und wenige große, weiche Schatten.
-- Unter der Erde bleibt es ruhig: höchstens 3 Steine und 2 Möhren oder Rüben am iPhone (Mac 4 und 3). Freie Erde darf leer sein, nichts als Ersatz hinzufügen.
+- Flache, große, weiche Formen mit runden Ecken. Keine Umrisslinien, keine Texturen, keine harten Schatten. Tiefe entsteht durch Ebenen: Himmel, ferne Stadt, Häuser, Fenster.
+- Das Bild trägt die Aussage, Worte ergänzen nur. Ein großer Wert, darunter höchstens zwei kurze Zeilen.
+- Es ist immer Nacht. Das einzige Warme sind Licht, Mond und was sich bedienen lässt.
+- Zeichnungen sind SVG aus `welt/`. Keine Bilddateien, keine Bibliothek.
 
 ## Farben (`:root` in `style.css`, Zeichnungen in `welt/formen.js`)
 | Rolle | Wert |
 |---|---|
-| Grund, Erde (Flächen), zwei Stufen darüber | `#2c1e17`, `#38281f`, `#48342a`, `#5d4434` |
-| Creme (Text, Gewähltes) und zweiter Text | `#fdf6ea`, `#d3bda8` |
-| Rosé, warme Brauntöne (Zeichnung, Diagramme) | `#dbb199`, `#b98a66`, `#70503b` |
-| Akzent zum Bedienen, nur dafür | `#a9cde0` |
-| Rot: nur Snoops Nase, Fehler, Löschen | `#e5483a`, als Text `#ff9385` |
+| Himmel von oben nach unten | `#16164a`, `#3a2f80`, `#8a4f98` |
+| Grund, Boden der Seiten, Fläche, Feld darauf | `#1b1a50`, `#2a2468`, `#37308a`, `#4c44a6` |
+| Text, zweiter Text | `#fff4dc`, `#cfc8f2` |
+| Gelb: Mond, Gewähltes, Hauptaktion, Links | `#ffdf8a`, Text darauf `#1b1950` |
+| Licht je Art (hell, tief) | Zigaretten `#ffc1a0` `#ff8f6b`, Bier `#ffe9a0` `#ffc541`, Gras `#d3f5c0` `#86d98f` |
+| Wände | `#37307c` `#2f3a8a` `#4a3486` `#3b3f95` `#2b2f78`, heute `#423a96` |
+| Dächer | `#e0685f` `#b8518a` `#8a5cc4` `#d98256` `#5f6fd0`, heute `#e0685f` |
+| Fehler als Text, Löschen | `#ffab9c`, `#c0353f` |
 
-Text mindestens 4,5:1. Text steht nie auf einer Zeichnung, sondern auf einer Fläche.
+Text mindestens 4,5:1, Symbole und Zustände mindestens 3:1. Text steht auf einer ruhigen Fläche oder einer Hauswand, nie auf Fenstern oder auf der fernen Stadt.
 
-## Snoop
-Eine Figur für alles (`F.snoopSvg` / `F.snoopIn`): Kopf, Ohren, Augen und Nase genau wie im Icon, dazu ein runder Körper. Haltungen: offen, frei, geraucht, feiert, schlaf (keine Verbindung und kein gemerkter Stand), augen-zu (Passwort), graebt (etwas wird geholt) und uhr (eine Antwort steht aus). Andere Personen haben keine rote Nase (`.fremd`). `snoop.js` hält ihn lebendig.
+## Schrift
+Jost (`schriften/jost.woff2`, 400 bis 800), für alles. Große Werte 700, Knöpfe 600 bis 700, Text 400 bis 500. Nie unter 13 px. Ziffern stehen gleich breit, wo sie untereinander stehen.
 
-## Der Bau (Startseite)
-- `welt/plan.js` ordnet zu, `welt/szene.js` zeichnet, `welt/hohl.js` verschmilzt Räume und Gänge zu einer Kontur, `welt/welt.js` setzt Trefferflächen und bewegt die Ebenen.
-- Rauchtag = weicher Erdhügel auf der Wiese, rauchfrei = kleine Kammer, kein Eintrag = nichts. Ein Tipp zeigt Tag und Anzahl. Kein Vorwurf: Der Bau ist auch nach vielen Rauchtagen warm und eingerichtet.
-- Vier große Räume führen zu den Reitern: Vorratskammer → Sorten, Wohnzimmer (Kalender) → Smoke, Kartenzimmer → Karte, Schlafzimmer (Garderobe) → Profil. Keine Beschriftung, keine Pfeile, aber ein Name für VoiceOver.
-- Trefferflächen: mindestens 44 px, nichts überlappt. `tests/welt.test.mjs` prüft das auf acht Bildschirmgrößen.
-- Darüber liegen nur Kapsel, Tab-Leiste und, solange heute offen ist, „Heute rauchfrei“ als Sprechblase. Ohne Netz kommt unter die Kapsel eine kleinere mit dem Stand und der Zahl wartender Einträge.
+## Kater
+Eine Figur für alles (`welt/figur.js`): ein Guss wie eine Glocke, ein Knickohr, ein dunkler Fleck am linken Ohr. Der Schwanz sagt, was los ist. `kater.js` hält ihn lebendig.
 
-## Mehrere Arten (Gras, Zigaretten, Bier)
-- Wer nur Gras zählt, sieht alles wie vorher. Ab zwei Arten steht ein Umschalter in der Kapsel und oben in Smoke (`.wahl`), die gewählte Art ist Creme. Von 0 bis 5 Uhr steht „Heute / Gestern“ daneben.
-- Der Bau und Snoop erzählen nur von Gras. Sitzt Snoop schon drin, steht „Heute ohne Bier“ unter der Kapsel statt als Sprechblase.
-- Kalender: Creme = frei, Rosé = in der Grenze, Braun = darüber oder ohne Ziel. Mit Grenze steht eine Legende darunter.
-- Ziele ohne Vorwurf: „noch 2 bis zur Grenze“, „im Rahmen“, „1 über der Grenze“. Nie Rot, nie Ausrufezeichen. Nichts wird über Arten zusammengezählt.
+| Haltung | Wann |
+|---|---|
+| fragend | heute ist bei mindestens einer gezählten Art noch offen |
+| fit | alles frei oder in der Grenze |
+| müde | sonst |
+| feiernd | kurz nach einem neuen freien Tag, an einem Tag mit Meilenstein den ganzen Tag |
+| schlafend | nur nachts (22 bis 5 Uhr), wenn alles eingetragen ist, oder wenn es keine Daten gibt |
 
-## Seiten zum Arbeiten
-- Oben ein Kopfbild aus derselben Welt (`kopfbild`), darunter eine ruhige Platte ohne Textur. Keine sichtbaren Seitentitel, die Ansicht heißt nur für VoiceOver.
-- Unten schwebt nur die Tab-Leiste (am Mac oben). Höchstens ein blauer Hauptknopf je Ansicht. Ziele mindestens 44 px.
-- Ohne Netz steht der Stand als leise Zeile oben auf der Platte, blau nur, wenn etwas zu klären ist. Wartende Tage tragen im Kalender einen kleinen Punkt.
-- Jeder Reiter öffnet dort, wo man war, nach 10 Minuten oder an einem neuen Tag wieder oben. Noch ein Tipp auf den aktiven Reiter scrollt nach oben.
-- Was gewählt ist, steht nicht nur als Farbe da, sondern auch als `aria-pressed` oder `aria-current`. Jedes Feld hat einen Namen, alles Antippbare geht mit der Tastatur, und der Fokus bleibt beim Neuzeichnen.
-- Felder und Knöpfe sind rahmenlose, runde Flächen. Gewählt = Creme, Hauptaktion = Blau.
+- Im Vergleich: mehr als die Hälfte der Tage frei = fit, sonst müde, gar keine Einträge = schlafend.
+- Er schimpft nie. Kein trauriges Gesicht, kein Ausrufezeichen, kein Rot. Müde heißt müde.
+- Zubehör (Zylinder, Mütze, Krone, Brille, Schal, Fliege) passt zu jeder Haltung. Die Schlüssel in der Datenbank bleiben. Andere Personen haben ein anderes Fell (`FREMD`).
+- Beim Passwort macht er die Augen zu, beim Warten wedelt er.
+
+## Häuser
+- Heute ist das große Haus mit dem roten Dach, der Kater sitzt darauf. Frühere Tage stehen links davon, rechts warten dunkle Häuser ohne Fenster. 30 Tage, ältere im Kalender.
+- Vier Dachformen und fünf Farben wechseln sich fest ab, damit derselbe Tag immer gleich aussieht.
+- In der fernen Stadt brennt je freiem Tag ein Licht in der Farbe der Art.
+- Kalender = Gassen mit sieben Häusern. Vergleich = Türme, je freiem Tag ein Fenster. Ich = Dachboden mit Regal (Sorten), Fernrohr (Karte) und den gezählten Arten.
+
+## Fenster
+Ein Fenster je Art, immer in der Reihenfolge Gras, Zigaretten, Bier. Die Zustände unterscheiden sich in der Form, nicht nur in der Farbe:
+
+| Zustand | Bild | Darunter |
+|---|---|---|
+| frei | Licht an, Fensterkreuz, kein Vorhang | „8 Tage frei“ |
+| in der Grenze | Licht an, Vorhang von beiden Seiten halb zu | „2 von 3“, „noch 1“ |
+| über der Grenze | Vorhang ganz zu, heller Querbalken mit „+1“ | „4“, „1 über der Grenze“ |
+| ohne Ziel | Vorhang ganz zu, sonst nichts | nur die Zahl |
+| offen | Läden zu | „?“, „offen“ |
+
+Der Querbalken ist die Grenze. Er bleibt auch in den kleinen Fenstern zu sehen. Ohne Ziel gibt es keine Grenze, also auch keinen Balken und kein Urteil. „Ganz aufhören“ mit einer Zahl über 0 sieht genauso aus. Nichts wird über Arten zusammengezählt.
+
+## Seiten
+- Vier Reiter: Start, Kalender, Vergleich, Ich. Nur der aktive trägt seinen Namen, die anderen nur ihr Symbol (mit `aria-label`).
+- Oben eine Szene, darunter auf dem Boden alles zum Arbeiten. Der Boden schaut beim Öffnen immer ein Stück hervor, damit klar ist, dass es weitergeht.
+- Sorten, Statistik und Karte sind volle Seiten hinter „Ich“ mit „Zurück“ oben links. Der Reiter „Ich“ bleibt dabei aktiv.
+- Eingetragen wird immer im selben Blatt: Fenster oder Haus antippen, zählen oder „Frei“.
+- Hinweise (Tage offen, Stand ohne Netz, Wartendes) stehen als leise Zeile am Himmel, gelb nur, wenn etwas zu klären ist. Wartende Tage tragen im Kalender einen Punkt neben der Zahl.
+- Was gewählt ist, steht nicht nur als Farbe da, sondern auch als `aria-pressed` oder `aria-current`. Der Fokus bleibt beim Neuzeichnen. Ziele mindestens 44 px.
+- Mac (ab 821 px): dieselbe Stadt, breiter. Die Häuserreihe läuft über die ganze Breite, Häuser, Türme und Kater sind größer, Auswahl und Monat stehen nebeneinander, Blätter kommen von rechts, der Inhalt darunter steht zweispaltig.
+
+## Wischen
+- Auf den Häusern blättert Wischen nur durch die Tage, auch am Ende der Reihe. Am Himmel darüber und auf allen anderen Seiten wechselt es den Reiter. Die Reihe fängt darum nur an, wo ein Haus steht (`pointer-events`).
+- Am Mac geht dasselbe mit zwei Fingern auf dem Trackpad und mit den Pfeiltasten (Pos1 = ältester Tag, Ende = heute).
+- Auf den Seiten hinter „Ich“ führt Wischen nach rechts zurück. Auf der Karte nur von den Rändern aus (je 28 px).
+- Seite, Nachbar und Markierung der Tab-Leiste gleiten gemeinsam unter dem Finger, nur mit `transform`. Eine Feder ohne Nachschwingen rastet ein, am Anfang und Ende gibt die Seite zäh nach (15 %). Unter dem Finger wird nichts neu gezeichnet oder geladen.
 
 ## Warten
 - Was auf dem Gerät liegt, steht sofort da. Neue Werte kommen leise nach: nichts springt, verliert den Fokus oder ändert sich unter dem Finger, beim Tippen oder in einem offenen Blatt. Einzige Ausnahme: Das Blatt zur Erinnerung zeigt nur noch den Stand, sobald ein anderes Gerät den Tag eingetragen hat.
-- Ein Knopf, der auf den Server wartet, sagt nach 0,3 s, was passiert („Wird gelöscht …“). Größe und Fokus bleiben, er wird nicht blass.
-- Dauert es über 1 s, erscheint Snoop in einer Kapsel oben: Er gräbt oder schaut auf die Uhr. Mit „Weniger Bewegung“ ein stilles Bild. Bei einer Rückfrage ruht er.
+- Ein Knopf, der auf den Server wartet, sagt nach 0,3 s, was passiert. Größe und Fokus bleiben, er wird nicht blass. Dauert es über 1 s, erscheint der Kater in einer Kapsel oben. Bei einer Rückfrage ruht er.
 - Keine künstlichen Pausen, keine erfundenen Fortschrittsbalken.
 
 ## Bewegung
-- Rückmeldung 140 ms, kleine Übergänge 160 bis 220 ms, aus einem Raum heraus 340 ms, Kurve `cubic-bezier(.23,1,.32,1)`. Die Seite wechselt über die Tab-Leiste sofort.
-- Symbole der Tab-Leiste bewegen sich beim Antippen einmal so, wie sie heißen (Lucas, 01.01.2027): Start = Licht geht an, Sorten = Deckel hüpft und der Inhalt schwappt, Smoke = zwei Wölkchen, Karte = Nadel springt, Profil = Ohren wackeln. Höchstens 0,7 s, nur `transform` und `opacity`, Anfang und Ende in Ruhelage, bei schnellem Tippen von vorn. Nach einem Wisch erst nach dem Einrasten, nie bei Bedienung per Tastatur.
-- Ein Blatt von unten trägt einen kleinen Griff und folgt am Kopf dem Finger nach unten. Zu geht es ab 30 % der Höhe (höchstens 160 px) oder mit Schwung, sonst federt es in 220 ms zurück.
-- Wischen zwischen den Reitern: Finger nach links = Reiter rechts daneben. Seite, Nachbar und Markierung der Tab-Leiste gleiten gemeinsam unter dem Finger, nur mit `transform`. Beim Loslassen rastet eine Feder ohne Nachschwingen mit dem Schwung des Fingers ein, vor Start und nach Profil gibt die Seite zäh nach (15 %). Auf der Karte nur von den Rändern aus (je 28 px).
-- Unter dem Finger wird nichts neu gezeichnet oder geladen, sondern erst nach dem Einrasten.
-- Von selbst bewegt sich wenig: alle 2 bis 5 Sekunden ein Blinzeln, ein Ohr oder etwas Gras, dazu glimmen die vier Raumlampen. Im Hintergrund ruht alles.
-- „Weniger Bewegung“: keine Bewegung, nur Farbe und Deckkraft. Nach einem Wisch wechselt der Reiter sofort, Blätter stehen ohne Gleiten da und folgen dem Finger nicht.
+- Rückmeldung 140 ms, kleine Übergänge 160 bis 220 ms, Kurve `cubic-bezier(.23,1,.32,1)`. Die Seite wechselt über die Tab-Leiste sofort.
+- Wird ein Tag frei, geht im Fenster flackernd das Licht an (0,7 s), der Kater hüpft.
+- Symbole der Tab-Leiste bewegen sich beim Antippen einmal so, wie sie heißen: Start = Licht in der Tür, Kalender = die Häuser hüpfen nacheinander, Vergleich = der mittlere Turm wächst, Ich = der Kater legt den Kopf schief und blinzelt. Höchstens 0,7 s, nur `transform` und `opacity`, nie bei Bedienung per Tastatur.
+- Ein Blatt von unten folgt am Kopf dem Finger. Zu geht es ab 30 % der Höhe (höchstens 160 px) oder mit Schwung.
+- Von selbst bewegt sich wenig: alle 2 bis 5 Sekunden ein Blinzeln oder ein Schwanz. Im Hintergrund ruht alles.
+- „Weniger Bewegung“: keine Bewegung, nur Farbe und Deckkraft.
 
 ## Maße
-Handy-Grenze 820 px. `--hoch` ist die Höhe der App (Homescreen-App am iPhone: Bildschirmhöhe), darum kein `position: fixed` und kein `height: 100%` für feste Leisten.
+Handy-Grenze 820 px. `--hoch` ist die Höhe der App (Homescreen-App am iPhone: Bildschirmhöhe), darum kein `position: fixed` und kein `height: 100%` für feste Leisten. Kleinste geprüfte Größe: 320 × 568.
+
+Icons und Ladebild entstehen aus `welt/figur.js` mit `node werkzeug/bilder.mjs`. Entwurf und App nebeneinander: `docs/screenshots/vergleich-iphone.png` und `vergleich-mac.png`.
