@@ -76,15 +76,23 @@ export async function geraet(DB, o = {}) {
     window.__spur = []; new MutationObserver(() => { const w = document.querySelector('.warte-kater:not([hidden])'); if (w && !window.__kater) window.__kater = w.textContent; }).observe(document, { subtree: true, childList: true, attributes: true });
   });
   const p = G.p = await c.newPage(); G.c = c; p.setDefaultTimeout(8000);
-  p.on('pageerror', (e) => { G.fehler.push(e.message); SEITENFEHLER.push(e.message); });
+  p.on('pageerror', (e) => { G.fehler.push(process.env.STAPEL ? e.stack : e.message); SEITENFEHLER.push(e.message); });
   G.anmelden = async (uid = LUCAS, sek = 86400) => { await p.route('https://app.test/leer', (r) => r.fulfill({ body: '<p>', contentType: 'text/html' })); await p.goto('https://app.test/leer'); await p.evaluate(([k, v]) => localStorage.setItem(k, v), [G.sitzungKey, JSON.stringify(DB.sitzung(uid, sek))]); };
   G.los = () => p.goto('https://app.test/', { waitUntil: 'commit' });
-  G.da = () => p.waitForFunction(() => { const l = document.querySelector('#lade'), a = document.querySelector('#app'), k = document.querySelector('#fenster b'); return a && !a.hidden && k && k.textContent !== '' && (!l || l.classList.contains('weg')); }, null, { polling: 'raf', timeout: 60000 });
+  G.da = () => p.waitForFunction(() => { const l = document.querySelector('#lade'), a = document.querySelector('#app'), k = document.querySelector('#fenster b, #serie'); return a && !a.hidden && k && k.textContent !== '' && (!l || l.classList.contains('weg')); }, null, { polling: 'raf', timeout: 60000 });
   G.frisch = () => p.waitForFunction(() => window.__hase && window.__hase.Z.user && window.__hase.Z.geladen && !window.__hase.Z.laedt && !window.__hase.Z.ohne, null, { timeout: 60000 });
   /** Einmal mit schnellem Netz geöffnet: Der Stand ist gemerkt. */
   G.vorher = async (uid) => { const n = G.netz; G.netz = { ms: 0, kbs: 1e6 }; await G.anmelden(uid); await G.los(); await G.da(); await G.frisch(); G.netz = n; return G; };
   /** Reiter antippen, Sorten und Karte über den Dachboden */
   G.reiter = async (a) => { const t = { sorten: '#zu-sorten', karte: '#zu-karte' }[a]; await p.click(`#reiter button[data-ansicht="${t ? 'ich' : a}"]`); if (t) await p.click(t); };
+  /** Was am großen Haus für eine Art steht: '–' offen, '0' frei, sonst die Zahl */
+  G.wert = (art = 'gras') => p.evaluate((a) => { const t = document.querySelector(`#fenster [data-fenster="${a}"]`)?.getAttribute('aria-label') || '', w = t.split(': ')[1] || ''; return w.startsWith('offen') ? '–' : /^(rauch)?frei/.test(w) ? '0' : (w.match(/^\d+/) || [t])[0]; }, art);
+  G.auf = async (art = 'gras') => { await p.click(`#fenster [data-fenster="${art}"]`); await p.waitForSelector('#tag-editor'); };
+  G.blattZu = async () => { if (!(await p.evaluate(() => document.querySelector('#blatt').open))) return; await p.keyboard.press('Escape'); await p.waitForFunction(() => !document.querySelector('#blatt').open && !document.querySelector('#blatt').hasAttribute('open')); await p.waitForTimeout(350); };
+  /** Fenster antippen, im Blatt einmal (n-mal) +1 oder −1, Blatt zu */
+  G.plus = async (art, n = 1, taste = 'plus') => { await G.auf(art); for (let i = 0; i < n; i++) await p.click(`[data-ed="${taste}"]`); await G.blattZu(); };
+  G.minus = (art) => G.plus(art, 1, 'minus');
+  G.frei = async (art) => { await G.auf(art); await p.click('[data-ed="frei"]'); };
   G.offline = async (an) => { G.aus = an; await c.setOffline(an); };
   G.zu = () => b.close();
   return G;

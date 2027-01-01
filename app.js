@@ -524,7 +524,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
     return `${k === h ? 'Heute' : `${WT[d.getDay()]}, ${d.getDate()}. ${MONATE[d.getMonth()]}`}: ${arten.map((a) => `${nurGras() ? '' : ARTEN[a].name + ' '}${sageWert(a, k)}`).join(', ')}`;
   }
   const sageWert = (a, k) => { const n = tageVon(ich(), a)[k], z = zielText(tageVon(ich(), a), meineZiele(a), k); return [n === undefined ? 'offen' : n === 0 ? (nurGras() ? 'rauchfrei' : 'frei') : n + '×', n > 0 && z].filter(Boolean).join(', '); };
-  const wartet = (k, arten) => arten.some((a) => A.je(a).wartend().includes(k) || A.je(a).konflikte().some((x) => x.tag === k));
+  const tagWartet = (k, arten) => arten.some((a) => A.je(a).wartend().includes(k) || A.je(a).konflikte().some((x) => x.tag === k));
   /** Unter einem Fenster: [groß, Zeile, Zeile]. weit = Platz für ganze Sätze (nur eine Art) */
   function worte(art, k, weit) {
     const tage = tageVon(ich(), art), ziele = meineZiele(art), n = tage[k], g = L.grenzeAm(ziele, k), r = L.rauch(tage, L.heute()).serie;
@@ -540,7 +540,13 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
   // Die Reihe: 30 frühere Tage, das große Haus, dahinter dunkle Häuser. Gemessen wird der Abstand zu heute, weil links Tage dazukommen können
   let reihenWeg = 0, rolltSelbst = 0;
   const strasse = $('#strasse'), ende = () => strasse.scrollWidth - strasse.clientWidth;
-  function rolleReihe(weg, sanft) { reihenWeg = weg; rolltSelbst = sanft ? Date.now() + 600 : 0; if (strasse.clientWidth) strasse.scrollTo({ left: ende() - weg, behavior: sanft && !ruhig() ? 'smooth' : 'instant' }); }
+  function rolleReihe(weg, sanft) { reihenWeg = weg; rolltSelbst = sanft ? Date.now() + 600 : 0; if (strasse.clientWidth) fahre(ende() - weg, sanft); }
+  /** Gleiten. Weite Wege (viele Tage auf einmal) beginnen kurz vor dem Ziel, sonst dauert es zu lange. */
+  function fahre(x, sanft) {
+    const ziel = Math.max(0, Math.min(ende(), x)), d = ziel - strasse.scrollLeft, nah = strasse.clientWidth * 1.5;
+    if (sanft && !ruhig() && Math.abs(d) > nah) strasse.scrollTo({ left: ziel - Math.sign(d) * nah, behavior: 'instant' });
+    strasse.scrollTo({ left: ziel, behavior: sanft && !ruhig() ? 'smooth' : 'instant' });
+  }
   strasse.addEventListener('scroll', () => { if (strasse.clientWidth && Z.ansicht === 'start' && rolltSelbst < Date.now()) reihenWeg = Math.max(0, ende() - strasse.scrollLeft); }, { passive: true });
   /** Kinder von el auf den Stand der Liste bringen. Was gleich bleibt, bleibt stehen, mit Fokus und Bewegung. */
   function gleicheAb(el, liste, vor) {
@@ -573,7 +579,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
     const tage = Z.getrennt ? [] : Array.from({ length: TAGE_START }, (_, i) => L.plusIso(k, i - TAGE_START));
     gleicheAb($('#zeile'), tage.map((t) => {
       const h = W.altesHaus(fensterAm(t, arten), tagNr(t)), d = L.ausIso(t);
-      return `<button class="haus" data-tag="${t}" aria-label="${esc(sageTag(t, arten))}${wartet(t, arten) ? ', wartet' : ''}" style="width:${W.ALT}px;height:${h.h}px">${h.svg}<span class="schild${wartet(t, arten) ? ' wartet-punkt' : ''}">${WT[d.getDay()].slice(0, 2)} ${d.getDate()}</span></button>`;
+      return `<button class="haus" data-tag="${t}" aria-label="${esc(sageTag(t, arten))}${tagWartet(t, arten) ? ', wartet' : ''}" style="width:${W.ALT}px;height:${h.h}px">${h.svg}<span class="schild${tagWartet(t, arten) ? ' wartet-punkt' : ''}">${WT[d.getDay()].slice(0, 2)} ${d.getDate()}</span></button>`;
     }), haus);
     // Heute, nachts auf Wunsch gestern
     haus.style.width = M.B + 'px'; haus.style.height = M.h + 'px'; setz(haus.querySelector('.fassade'), W.heuteHaus(M));
@@ -587,7 +593,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
       const art = b.dataset.fenster, z = Z.getrennt ? 'offen' : zustand(art, k), n = tageVon(ich(), art)[k], g = L.grenzeAm(meineZiele(art), k), t = worte(art, k, arten.length === 1), [svg, , gross, kl1, kl2] = b.children, vor = b.dataset.z;
       b.style.width = M.fb + 'px'; svg.setAttribute('width', M.fb); svg.setAttribute('height', M.fh); svg.setAttribute('viewBox', `0 0 ${M.fb} ${M.fh}`);
       setz(svg, W.grossesFenster(art, z, M.fb, M.fh, n - g)); gross.textContent = t[0]; gross.classList.toggle('lang', t[0].length > 3 && arten.length > 2); kl1.textContent = t[1]; kl2.textContent = t[2];
-      b.setAttribute('aria-label', `${ARTEN[art].name}, ${k === L.iso(L.heute()) ? 'heute' : 'gestern'}: ${sageWert(art, k)}${t[2] ? ', ' + t[2] : n === 0 ? `, ${t[0]} ${t[1]}` : ''}${wartet(k, [art]) ? ', wartet auf Netz' : ''}`);
+      b.setAttribute('aria-label', `${ARTEN[art].name}, ${k === L.iso(L.heute()) ? 'heute' : 'gestern'}: ${sageWert(art, k)}${t[2] ? ', ' + t[2] : n === 0 ? `, ${t[0]} ${t[1]}` : ''}${tagWartet(k, [art]) ? ', wartet auf Netz' : ''}`);
       b.dataset.z = z; if (z === 'frei' && vor && vor !== 'frei' && b.dataset.tag === k && !vorab) { b.classList.add('neu'); setTimeout(() => b.classList.remove('neu'), 750); } b.dataset.tag = k;
     }
     const rest = Math.max(0, (B - M.B) / 2), zahlM = Math.ceil(rest / W.ALT); morgen.style.width = rest + 'px'; setz(morgen, `<div>${Array.from({ length: zahlM }, (_, i) => W.morgenHaus(i)).join('')}</div>`);
@@ -608,7 +614,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
     const lage = (x) => { const r = x.getBoundingClientRect(); return r.left + r.width / 2 - mitte; }, jetzt = fokus ? alle.indexOf(fokus) : tastenZiel >= 0 && Date.now() - tastenZeit < 700 ? tastenZiel : alle.reduce((b, x, i) => (Math.abs(lage(x)) < Math.abs(lage(alle[b])) ? i : b), 0);
     const i = e.key === 'Home' ? 0 : e.key === 'End' ? alle.length - 1 : Math.max(0, Math.min(alle.length - 1, jetzt + (e.key === 'ArrowLeft' ? -1 : 1)));
     tastenZiel = i; tastenZeit = Date.now(); rolltSelbst = 0;
-    strasse.scrollTo({ left: Math.max(0, Math.min(ende(), strasse.scrollLeft + lage(alle[i]))), behavior: ruhig() ? 'instant' : 'smooth' });
+    fahre(strasse.scrollLeft + lage(alle[i]), true);
     if (fokus) (alle[i] === haus ? $('#kater') : alle[i]).focus({ preventScroll: true });
   });
   let tastenZiel = -1, tastenZeit = 0;
@@ -655,8 +661,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
     for (const b of ed.querySelectorAll('[data-blatt-art]')) { const an = b.dataset.blattArt === art; b.setAttribute('aria-pressed', String(an)); setz(b, F.zeichenSvg(b.dataset.blattArt, an)); }
     const [satz, klein] = ed.querySelector('.tag-stand').children;
     satz.textContent = n === 0 ? gross(freiWort(art)) : mitArt(art, [n === undefined ? 'noch offen' : g ? `${n} von ${g}` : n + '×', g && zielText(tage, meineZiele(art), k)].filter(Boolean).join(', '));
-    klein.textContent = A.je(art).konflikte().some((x) => x.tag === k) ? 'zu klären' : wartet(k, [art]) ? 'wartet auf Netz' : '';
-    q('frei').textContent = n === 0 ? 'Bleibt frei' : k === L.iso(L.heute()) ? `Heute ${freiWort(art)}` : gross(freiWort(art));
+    klein.textContent = A.je(art).konflikte().some((x) => x.tag === k) ? 'zu klären' : tagWartet(k, [art]) ? 'wartet auf Netz' : '';
+    q('frei').textContent = n === 0 ? 'Bleibt frei' : gross(`${k === L.iso(L.heute()) ? 'heute ' : k === L.plusIso(L.iso(L.heute()), -1) ? 'gestern ' : ''}${freiWort(art)}`);
   }
   // Im offenen Blatt wäre eine Meldung nicht antippbar: Sie kommt, wenn es zu ist, mit „Rückgängig“ für den letzten Tipp
   $('#blatt').addEventListener('wa-hide', (e) => {
@@ -980,13 +986,13 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
     $('#kal-titel').textContent = j === heute.getFullYear() ? MONATE[mo] : `${MONATE[mo]} ${j}`; $('#kal-vor').disabled = new Date(j, mo + 1, 1) > heute;
     // Häuser so groß, wie es der Platz bis zum Boden erlaubt. Es zählen immer sechs Wochen, damit beim Blättern nichts springt
     const szene = $('#kalender-szene'), rest = [...szene.children].filter((x) => x.id !== 'kalender').reduce((a, x) => a + x.offsetHeight, 0) + parseFloat(getComputedStyle(szene).paddingTop) + 24;
-    const zh = Math.round(Math.max(64, Math.min(breit() ? 118 : 108, (sz - rest) / Math.max(5, zeilen)))), zb = Math.min(breit() ? 92 : 60, (B - 16) / 7);
+    const zh = Math.round(Math.max(64, Math.min(breit() ? 118 : 108, (sz - rest) / Math.max(5, zeilen)))), zb = Math.min(breit() ? 92 : 60, Math.max(44, (B - 16) / 7));
     let k = `<div class="wochentage" aria-hidden="true">${WT_KURZ.map((w) => `<span style="width:${zb}px">${w}</span>`).join('')}</div>`, ziele = false, zu = false;
     for (let z = 0; z < zeilen; z++) {
       k += '<div class="gasse">';
       for (let i = 0; i < 7; i++) {
         const d = z * 7 + i - versatz + 1; if (d < 1 || d > tageImMonat) { k += `<i style="width:${zb}px"></i>`; continue; }
-        const dat = new Date(j, mo, d), iso = L.iso(dat), zuk = dat > heute, fe = fensterAm(iso, arten), w = wartet(iso, arten), n = tageVon(ich(), arten[0])[iso];
+        const dat = new Date(j, mo, d), iso = L.iso(dat), zuk = dat > heute, fe = fensterAm(iso, arten), w = tagWartet(iso, arten), n = tageVon(ich(), arten[0])[iso];
         if (arten.some((a) => L.grenzeAm(meineZiele(a), iso) > 0)) ziele = true; if (fe.some((x) => x.z === 'zu')) zu = true;
         k += `<button class="tag${iso === hIso ? ' heute' : ''}${w ? ' wartet' : ''}" data-tag="${iso}" aria-label="${esc(zuk ? `${WT[dat.getDay()]}, ${d}. ${MONATE[mo]}` : sageTag(iso, arten))}${w ? ', wartet' : ''}" style="width:${zb}px;height:${zh}px" ${zuk ? 'disabled' : ''}>${W.kalenderHaus(fe, tagNr(iso), zb, zh - 22, { zu: zuk, zahl: arten.length === 1 && n > 0 ? n : 0 })}<span>${d}</span></button>`;
       }

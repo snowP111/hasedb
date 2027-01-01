@@ -2,7 +2,7 @@
 // Haltungen: fit · muede · schlaf · feiert · fragt, dazu augen-zu (Passwort) und wartet (es dauert, siehe warten.js). Wann welche gilt: haltung in logik.js und DESIGN.md.
 // Kennungen in den Zeichnungen heißen §…, erst einmal() macht sie eindeutig. So lässt sich vergleichen, ob sich ein Bild geändert hat.
 let nr = 0;
-export const einmal = (s) => { const k = 'p' + ++nr; return s.replaceAll('§', k); };
+export const einmal = (s) => { const k = 'p' + ++nr; return s.replace(/>\s+</g, '><').replaceAll('§', k); };
 
 export const HALTUNGEN = { fit: 'fit', muede: 'müde', schlaf: 'schläft', feiert: 'feiert', fragt: 'fragt' };
 const FELL = { fell: '#e4def0', schatten: '#c5bce0', fleck: '#998bd0', dunkel: '#1a1845', rosa: '#f0909a' };

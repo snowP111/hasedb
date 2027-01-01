@@ -1,4 +1,4 @@
-// Tests gegen das Warten: sofort starten, Speichern dahinter, Karte vorausladen, Knöpfe, Snoop, Abmelden. Im echten Browser, Aufruf im Kopf von tests/browser.mjs
+// Tests gegen das Warten: sofort starten, Speichern dahinter, Karte vorausladen, Knöpfe, Kater, Abmelden. Im echten Browser, Aufruf im Kopf von tests/browser.mjs
 // Einzelne Fälle: … node tests/schneller.test.mjs <Teil des Namens>
 import { geraet, datenbank, iso, LUCAS, PATONG } from './browser.mjs';
 let gut = 0, schlecht = 0;
@@ -24,23 +24,23 @@ F['Start: gemerkter Stand sofort, Hinweis erst wenn es dauert'] = async (ok) => 
   G.netz.ms = 0; await G.los(); await G.da(); G.netz.ms = 4500;                       // Dateien aus dem Speicher, ab jetzt ist die Datenbank langsam
   await G.p.evaluate(() => { window.__hase.Z.geladen -= 3600e3; }); await G.frisch(); await G.los();
   await G.da(); ok('Stand ist da, während geladen wird', await G.p.evaluate(() => window.__hase.Z.laedt)); ok('noch kein Hinweis', !(await sichtbar(G, '#ansicht-start .stand')));
-  await G.reiter('smoke'); ok('„Tage offen“ wartet', !(await sichtbar(G, '#offene')));
-  await pause(G, 3600); ok('dauert es, kommt der Hinweis', /^Stand: /.test(await text(G, '#ansicht-smoke .stand')) && await sichtbar(G, '#ansicht-smoke .stand'));
-  await G.frisch(); await pause(G, 900); ok('danach ist er weg', !(await sichtbar(G, '#ansicht-smoke .stand'))); ok('und „Tage offen“ da', await sichtbar(G, '#offene'));
+  await G.reiter('kalender'); ok('„Tage offen“ wartet', !(await sichtbar(G, '#offene')));
+  await pause(G, 3600); ok('dauert es, kommt der Hinweis', /^Stand: /.test(await text(G, '#ansicht-kalender .stand')) && await sichtbar(G, '#ansicht-kalender .stand'));
+  await G.frisch(); await pause(G, 900); ok('danach ist er weg', !(await sichtbar(G, '#ansicht-kalender .stand'))); ok('und „Tage offen“ da', await sichtbar(G, '#offene'));
   return G;
 };
 F['Start: Antwort kommt nach dem Reiterwechsel'] = async (ok) => {
   const G = await auf(); G.DB.setz(LUCAS, iso(0), 4); G.DB.tabellen.hases[0].name = 'Aaa neu'; G.netz = LAHM; await G.los(); await G.da();
-  ok('erst der gemerkte Wert', (await text(G, '#start-heute')) === '–'); await G.reiter('sorten'); ok('alte Liste', /A-Sorte/.test(await text(G, '#sorten-liste')));
+  ok('erst der gemerkte Wert', (await G.wert()) === '–'); await G.reiter('sorten'); ok('alte Liste', /A-Sorte/.test(await text(G, '#sorten-liste')));
   await G.frisch(); await pause(G, 800); ok('offener Reiter zeigt das Neue', /Aaa neu/.test(await text(G, '#sorten-liste'))); ok('niemand springt zurück', await G.p.evaluate(() => window.__hase.Z.ansicht === 'sorten'));
-  await G.reiter('start'); ok('der andere auch', (await text(G, '#start-heute')) === '4'); return G;
+  await G.reiter('start'); ok('der andere auch', (await G.wert()) === '4'); return G;
 };
 F['Start: Tippen während des Nachladens'] = async (ok) => {
   const G = await auf(); G.DB.tabellen.hases[0].name = 'Aaa neu'; G.DB.tabellen.profile[0].name = 'Vom Server'; G.netz = LAHM; await G.los(); await G.da();
   await G.reiter('sorten'); await G.p.click('#such-name'); await G.p.keyboard.type('a'); await G.frisch(); await pause(G, 900);
   ok('Fokus und Text bleiben, Liste ruht', await G.p.evaluate(() => document.activeElement.id === 'such-name' && document.activeElement.value === 'a' && !/Aaa neu/.test(document.querySelector('#sorten-liste').textContent)));
   await G.p.keyboard.type('a'); ok('beim Weitertippen gilt das Neue', /Aaa neu/.test(await text(G, '#sorten-liste')));
-  await G.los(); await G.da(); await G.reiter('einstellungen'); await G.p.fill('#profil-name', 'Halb getip'); await G.p.evaluate(() => document.activeElement.blur()); G.DB.tabellen.profile[0].name = 'Noch neuer';
+  await G.los(); await G.da(); await G.reiter('ich'); await G.p.fill('#profil-name', 'Halb getip'); await G.p.evaluate(() => document.activeElement.blur()); G.DB.tabellen.profile[0].name = 'Noch neuer';
   await G.frisch(); await G.p.evaluate(() => { dispatchEvent(new Event('online')); }); await pause(G, 3600);
   ok('angefangener Name bleibt', (await G.p.inputValue('#profil-name')) === 'Halb getip'); return G;
 };
@@ -48,13 +48,13 @@ F['Start: offenes Blatt und Finger'] = async (ok) => {
   const G = await auf(); G.DB.tabellen.hases[0].name = 'Aaa neu'; zeile(G.DB, 1).text = 'vom anderen Gerät'; G.netz = LAHM; await G.los(); await G.da(); await blatt(G, 1);
   const vor = await text(G, '#blatt-inhalt'); await G.frisch(); await pause(G, 900); ok('im offenen Blatt ändert sich nichts', (await text(G, '#blatt-inhalt')) === vor && /altes Review/.test(vor)); ok('dahinter auch nicht', !/Aaa neu/.test(await text(G, '#sorten-liste')));
   await blattZu(G); await pause(G, 500); ok('danach steht das Neue da', /Aaa neu/.test(await text(G, '#sorten-liste')));
-  G.DB.setz(LUCAS, iso(0), 7); await G.reiter('start'); await G.p.evaluate(() => { const e = new Event('touchstart', { bubbles: true }); e.touches = e.changedTouches = [{ identifier: 1, clientX: 200, clientY: 400 }]; document.querySelector('#buehne').parentNode.parentNode.dispatchEvent(e); dispatchEvent(new Event('online')); });
-  await pause(G, 3800); ok('unter dem Finger ändert sich nichts', (await text(G, '#start-heute')) === '–');
-  await G.p.evaluate(() => { const e = new Event('touchend', { bubbles: true }); e.touches = []; e.changedTouches = [{ identifier: 1, clientX: 200, clientY: 400 }]; document.querySelector('#buehne').dispatchEvent(e); }); await pause(G, 900); ok('nach dem Loslassen schon', (await text(G, '#start-heute')) === '7'); return G;
+  G.DB.setz(LUCAS, iso(0), 7); await G.reiter('start'); await G.p.evaluate(() => { const e = new Event('touchstart', { bubbles: true }); e.touches = e.changedTouches = [{ identifier: 1, clientX: 200, clientY: 400 }]; document.querySelector('#kater').dispatchEvent(e); dispatchEvent(new Event('online')); });
+  await pause(G, 3800); ok('unter dem Finger ändert sich nichts', (await G.wert()) === '–');
+  await G.p.evaluate(() => { const e = new Event('touchend', { bubbles: true }); e.touches = []; e.changedTouches = [{ identifier: 1, clientX: 200, clientY: 400 }]; document.querySelector('#kater').dispatchEvent(e); }); await pause(G, 900); ok('nach dem Loslassen schon', (await G.wert()) === '7'); return G;
 };
 F['Start: nichts springt, Fokus bleibt'] = async (ok) => {
-  const G = await auf(); G.DB.setz(LUCAS, iso(0), 2); G.netz = LAHM; await G.los(); await G.da(); await G.reiter('smoke');
-  await G.p.evaluate(() => { document.querySelector('#ansicht-smoke').scrollTop = 120; document.querySelector(`#kalender [data-tag]`).focus({ preventScroll: true }); });
+  const G = await auf(); G.DB.setz(LUCAS, iso(0), 2); G.netz = LAHM; await G.los(); await G.da(); await G.reiter('kalender');
+  await G.p.evaluate(() => { document.querySelector('#ansicht-kalender').scrollTop = 120; document.querySelector(`#kalender [data-tag]`).focus({ preventScroll: true }); });
   const lage = () => G.p.evaluate(() => [Math.round(document.querySelector('#kalender').getBoundingClientRect().top), document.activeElement.dataset.tag, document.querySelector('#offene').hidden]);
   const [y, tag, zu] = await lage(); await G.frisch(); await pause(G, 900); const [y2, tag2, zu2] = await lage();
   ok('Zeile „Tage offen“ kam dazu', zu && !zu2); ok('der Kalender steht am selben Platz', Math.abs(y - y2) <= 1, `${y} → ${y2}`); ok('Fokus auf demselben Tag', tag && tag === tag2, `${tag} → ${tag2}`); return G;
@@ -75,29 +75,29 @@ F['Start: anderes Konto'] = async (ok) => {
 };
 F['Start: ohne Netz wie bisher'] = async (ok) => {
   const G = await auf(); await G.offline(true); await G.los(); await G.da(); await pause(G, 300);
-  ok('Hinweis sofort', /^Stand: /.test(await text(G, '#ansicht-start .stand'))); await G.p.click('#kapsel [data-smoke="plus"]'); await pause(G, 600); ok('Eintrag wartet', /1 Eintrag wartet/.test(await text(G, '#ansicht-start .stand')));
+  ok('Hinweis sofort', /^Stand: /.test(await text(G, '#ansicht-start .stand'))); await G.plus(); await pause(G, 600); ok('Eintrag wartet', /1 Eintrag wartet/.test(await text(G, '#ansicht-start .stand')));
   await blatt(G, 1); await G.p.click('[data-aktion="review"]'); ok('Reviews nur mit Netz', (await text(G, '#meldung-text')) === 'Geht nur mit Netz'); await blattZu(G);
   await G.offline(false); await pause(G, 1500); ok('mit Netz kommt er an', G.DB.wert(LUCAS, iso(0)) === 1); ok('Hinweis weg', !(await sichtbar(G, '#ansicht-sorten .stand'))); return G;
 };
 F['Start: zwei Geräte, eines ohne Netz'] = async (ok) => {
-  const G = await auf(); await G.los(); await G.da(); await G.frisch(); await G.offline(true); await pause(G, 200); await G.p.click('#kapsel [data-smoke="plus"]'); await pause(G, 300); G.DB.setz(LUCAS, iso(0), 5); G.aus = false; await G.c.setOffline(false); G.netz = LAHM; await G.los(); await G.da();
+  const G = await auf(); await G.los(); await G.da(); await G.frisch(); await G.offline(true); await pause(G, 200); await G.plus(); await pause(G, 300); G.DB.setz(LUCAS, iso(0), 5); G.aus = false; await G.c.setOffline(false); G.netz = LAHM; await G.los(); await G.da();
   ok('nicht vor dem frischen Stand gefragt', !(await G.p.evaluate(() => document.querySelector('#blatt').open))); await G.p.waitForSelector('.klaerung', { timeout: 9000 }); ok('nichts überschrieben', G.DB.wert(LUCAS, iso(0)) === 5);
   await G.p.click('[data-wahl="hier"]'); await pause(G, 3500); ok('„hier“ gilt', G.DB.wert(LUCAS, iso(0)) === 1); return G;
 };
 F['Start: Challenge-Ergebnis und Feier erst mit frischem Stand'] = async (ok) => {
   const DB = datenbank(); DB.tabellen.challenges = [{ id: 'c1', ersteller: LUCAS, beginn: iso(9), dauer: 3, challenge_teilnahme: [{ user_id: LUCAS }, { user_id: PATONG }] }];
-  const G = await auf({ DB }); G.netz = LAHM; await G.los(); await G.da(); await G.reiter('smoke'); const t = await text(G, '#challenge');
+  const G = await auf({ DB }); G.netz = LAHM; await G.los(); await G.da(); await G.reiter('vergleich'); const t = await text(G, '#challenge');
   ok('kein Ergebnis, kein neuer Start', /kommt gleich/.test(t) && !/gewonnen|Challenge starten/.test(t), t); ok('keine Feier', !(await sichtbar(G, '#meldung')));
   await G.frisch(); await pause(G, 800); ok('dann das Ergebnis', /gewonnen/.test(await text(G, '#challenge'))); ok('und die Feier', /gewonnen/.test(await text(G, '#meldung-text'))); return G;
 };
 F['Start: Feier eines Rekords wartet auf den frischen Stand'] = async (ok) => {
-  const DB = datenbank(); for (let n = 1; n < 7; n++) DB.setz(LUCAS, iso(n), 0); const G = await auf({ DB }); G.netz = LAHM; await G.los(); await G.da(); await G.p.click('#start-frei'); await pause(G, 300);
-  ok('Zahl sofort', (await text(G, '#start-heute')) === '0'); ok('noch keine Feier', !/Rekord|Tage rauchfrei/.test(await text(G, '#meldung-text'))); await G.frisch(); await pause(G, 3800);
+  const DB = datenbank(); for (let n = 1; n < 7; n++) DB.setz(LUCAS, iso(n), 0); const G = await auf({ DB }); G.netz = LAHM; await G.los(); await G.da(); await G.frei(); await pause(G, 300);
+  ok('Zahl sofort', (await G.wert()) === '0'); ok('noch keine Feier', !/Rekord|Tage rauchfrei/.test(await text(G, '#meldung-text'))); await G.frisch(); await pause(G, 3800);
   ok('danach gefeiert', /7 Tage rauchfrei/.test(await text(G, '#meldung-text')), await text(G, '#meldung-text')); return G;
 };
-F['Start: ohne gemerkten Stand gräbt Snoop'] = async (ok) => {
+F['Start: ohne gemerkten Stand wartet der Kater'] = async (ok) => {
   const G = await geraet(datenbank(), { netz: { ms: 0, kbs: 1e6 } }); await G.anmelden(); G.netz = { ms: 3000, kbs: 1e6 }; await G.los(); await G.p.waitForSelector('#lade'); await pause(G, 1500);
-  ok('kein erfundener Balken', !(await G.p.$('.lade-weg'))); ok('er gräbt', await G.p.evaluate(() => +getComputedStyle(document.querySelector('.lade-grube')).opacity > 0.9 && document.querySelector('#lade').getAnimations({ subtree: true }).length > 0));
+  ok('kein erfundener Balken', !(await G.p.$('.lade-weg'))); ok('der Kater sitzt da und wedelt', await G.p.evaluate(() => document.querySelector('#lade-kater').getBoundingClientRect().height > 100 && document.querySelector('#lade').getAnimations({ subtree: true }).length > 0));
   await G.p.screenshot({ path: process.env.BILDER ? process.env.BILDER + '/lade.png' : undefined }); await G.da(); ok('dann ist die App da', true); return G;
 };
 
@@ -126,9 +126,9 @@ F['Speichern: Sorte ändern'] = async (ok) => {
   await G.p.click('#form-verwerfen'); ok('verwerfen geht', (await G.p.inputValue('#hase-form [name="name"]')) === 'Umbenannt'); return G;
 };
 F['Speichern: Name'] = async (ok) => {
-  const G = await auf(); await G.los(); await G.da(); await G.frisch(); await G.reiter('einstellungen'); G.netz = { ms: 500, kbs: 1e5 }; await G.p.fill('#profil-name', 'Lola'); await G.p.click('#profil-speichern'); ok('sofort', await G.p.evaluate((l) => window.__hase.Z.profile[l] === 'Lola', LUCAS)); await pause(G, 1500); ok('gespeichert', G.DB.tabellen.profile[0].name === 'Lola');
+  const G = await auf(); await G.los(); await G.da(); await G.frisch(); await G.reiter('ich'); G.netz = { ms: 500, kbs: 1e5 }; await G.p.fill('#profil-name', 'Lola'); await G.p.click('#profil-speichern'); ok('sofort', await G.p.evaluate((l) => window.__hase.Z.profile[l] === 'Lola', LUCAS)); await pause(G, 1500); ok('gespeichert', G.DB.tabellen.profile[0].name === 'Lola');
   G.stoerung = async (n) => (n === 'POST profile' ? { status: 500, text: '{"message":"kaputt"}' } : null); await G.p.fill('#profil-name', 'Fehlt'); await G.p.click('#profil-speichern'); await pause(G, 1500); ok('scheitert: alter Name gilt', await G.p.evaluate((l) => window.__hase.Z.profile[l] === 'Lola', LUCAS));
-  await G.los(); await G.da(); await G.frisch(); await G.reiter('einstellungen'); ok('Entwurf auch nach dem Neustart', (await G.p.inputValue('#profil-name')) === 'Fehlt' && await sichtbar(G, '#name-entwurf')); await G.p.click('#name-verwerfen'); ok('verworfen', (await G.p.inputValue('#profil-name')) === 'Lola' && !(await sichtbar(G, '#name-entwurf'))); return G;
+  await G.los(); await G.da(); await G.frisch(); await G.reiter('ich'); ok('Entwurf auch nach dem Neustart', (await G.p.inputValue('#profil-name')) === 'Fehlt' && await sichtbar(G, '#name-entwurf')); await G.p.click('#name-verwerfen'); ok('verworfen', (await G.p.inputValue('#profil-name')) === 'Lola' && !(await sichtbar(G, '#name-entwurf'))); return G;
 };
 
 // ------------------------------------------------------------------ 3 Karte vorausladen
@@ -142,25 +142,25 @@ F['Karte: nicht beim Datensparen oder langsamem Netz'] = async (ok) => {
   const H = await auf(); await H.p.addInitScript(() => { Object.defineProperty(navigator, 'connection', { value: undefined }); }); H.netz = { ms: 1700, kbs: 1e5 }; H.rufe.length = 0; await H.los(); await H.da(); await H.frisch(); await pause(H, 3800); ok('langsames Netz ohne Auskunft des Browsers', !kartenRufe(H).length, kartenRufe(H).join()); return H;
 };
 
-// ------------------------------------------------------------------ 4 Knöpfe, 5 Snoop
-F['Knopf und Snoop: neue Sorte'] = async (ok) => {
+// ------------------------------------------------------------------ 4 Knöpfe, 5 Kater
+F['Knopf und Kater: neue Sorte'] = async (ok) => {
   const G = await auf(); await G.los(); await G.da(); await G.frisch(); await G.reiter('sorten'); await G.p.click('#sorte-neu'); await pause(G, 450); for (const [n, w] of [['name', 'Neu'], ['thc', '20'], ['terpene', 'Myrcen']]) await G.p.fill(`#hase-form [name="${n}"]`, w);
-  const K = '#hase-form [type="submit"]', wie = () => G.p.evaluate((k) => { const b = document.querySelector(k), r = b.getBoundingClientRect(); return { t: b.textContent, w: Math.round(r.width), h: Math.round(r.height), busy: b.getAttribute('aria-busy'), aus: b.getAttribute('aria-disabled'), fokus: document.activeElement === b, sagt: b.nextElementSibling?.textContent, snoop: !!document.querySelector('.warte-snoop:not([hidden])') }; }, K);
+  const K = '#hase-form [type="submit"]', wie = () => G.p.evaluate((k) => { const b = document.querySelector(k), r = b.getBoundingClientRect(); return { t: b.textContent, w: Math.round(r.width), h: Math.round(r.height), busy: b.getAttribute('aria-busy'), aus: b.getAttribute('aria-disabled'), fokus: document.activeElement === b, sagt: b.nextElementSibling?.textContent, kater: !!document.querySelector('.warte-kater:not([hidden])') }; }, K);
   G.netz = { ms: 2200, kbs: 1e5 }; const vor = await wie(); G.rufe.length = 0; await G.p.focus(K); await G.p.evaluate((k) => { const b = document.querySelector(k); b.click(); b.click(); }, K);
-  const a = await wie(); ok('erst kein neuer Text', a.t === 'Hinzufügen' && a.busy === 'true' && a.aus === 'true', JSON.stringify(a)); await pause(G, 450); const b = await wie(); ok('nach 0,3 s spricht er', b.t === 'Wird hinzugefügt …' && b.sagt === b.t, JSON.stringify(b)); ok('gleiche Größe, Fokus bleibt', b.w === vor.w && b.h === vor.h && b.fokus, JSON.stringify([vor, b])); ok('Snoop noch nicht', !b.snoop);
-  await G.p.keyboard.press('Enter'); await pause(G, 800); ok('nach 1 s Snoop', (await wie()).snoop); await G.p.screenshot({ path: process.env.BILDER ? process.env.BILDER + '/knopf.png' : undefined }); await pause(G, 1500);
-  ok('nur einmal geschickt', G.rufe.filter((r) => r === 'POST hases').length === 1, G.rufe.join()); ok('Snoop weg', !(await G.p.evaluate(() => !!document.querySelector('.warte-snoop:not([hidden])')))); ok('Meldung', /hinzugefügt/.test(await text(G, '#meldung-text'))); return G;
+  const a = await wie(); ok('erst kein neuer Text', a.t === 'Hinzufügen' && a.busy === 'true' && a.aus === 'true', JSON.stringify(a)); await pause(G, 450); const b = await wie(); ok('nach 0,3 s spricht er', b.t === 'Wird hinzugefügt …' && b.sagt === b.t, JSON.stringify(b)); ok('gleiche Größe, Fokus bleibt', b.w === vor.w && b.h === vor.h && b.fokus, JSON.stringify([vor, b])); ok('der Kater noch nicht', !b.kater);
+  await G.p.keyboard.press('Enter'); await pause(G, 800); ok('nach 1 s der Kater', (await wie()).kater); await G.p.screenshot({ path: process.env.BILDER ? process.env.BILDER + '/knopf.png' : undefined }); await pause(G, 1500);
+  ok('nur einmal geschickt', G.rufe.filter((r) => r === 'POST hases').length === 1, G.rufe.join()); ok('der Kater weg', !(await G.p.evaluate(() => !!document.querySelector('.warte-kater:not([hidden])')))); ok('Meldung', /hinzugefügt/.test(await text(G, '#meldung-text'))); return G;
 };
 F['Knopf: schnelle Antwort bleibt stumm'] = async (ok) => {
-  const G = await auf(); await G.los(); await G.da(); await G.frisch(); await G.p.evaluate(async () => { const { warteAuf } = await import('./warten.js?v=33'); const b = document.createElement('button'); b.className = 'knopf'; b.textContent = 'Los'; document.body.append(b); window.__t = []; new MutationObserver(() => window.__t.push(b.textContent)).observe(b, { childList: true }); window.__r = await warteAuf(b, 'Dauert …', async () => 7); window.__b = b.outerHTML; });
+  const G = await auf(); await G.los(); await G.da(); await G.frisch(); await G.p.evaluate(async () => { const { warteAuf } = await import('./warten.js?v=34'); const b = document.createElement('button'); b.className = 'knopf'; b.textContent = 'Los'; document.body.append(b); window.__t = []; new MutationObserver(() => window.__t.push(b.textContent)).observe(b, { childList: true }); window.__r = await warteAuf(b, 'Dauert …', async () => 7); window.__b = b.outerHTML; });
   ok('kein Flackern', await G.p.evaluate(() => window.__t.length === 0 && window.__r === 7 && !/aria|style="[^"]/.test(window.__b)), await G.p.evaluate(() => window.__b)); return G;
 };
-F['Snoop: Weniger Bewegung'] = async (ok) => {
-  const G = await auf({ ruhig: true }); await G.los(); await G.da(); await G.frisch(); await G.p.evaluate(async () => { const { snoopWartet } = await import('./warten.js?v=33'); window.__ende = snoopWartet('Probe', 'graebt'); }); await pause(G, 1200);
-  ok('zu sehen und still', await G.p.evaluate(() => { const s = document.querySelector('.warte-snoop'); return s.checkVisibility() && s.getAnimations({ subtree: true }).length === 0; })); await G.p.evaluate(() => window.__ende()); return G;
+F['Kater: Weniger Bewegung'] = async (ok) => {
+  const G = await auf({ ruhig: true }); await G.los(); await G.da(); await G.frisch(); await G.p.evaluate(async () => { const { katerWartet } = await import('./warten.js?v=34'); window.__ende = katerWartet('Probe'); }); await pause(G, 1200);
+  ok('zu sehen und still', await G.p.evaluate(() => { const s = document.querySelector('.warte-kater'); return s.checkVisibility() && s.getAnimations({ subtree: true }).length === 0; })); await G.p.evaluate(() => window.__ende()); return G;
 };
 F['Knopf: Challenge verlassen, Nachladen dazwischen'] = async (ok) => {
-  const DB = datenbank(); DB.tabellen.challenges = [{ id: 'c1', ersteller: PATONG, beginn: iso(-2), dauer: 7, challenge_teilnahme: [{ user_id: LUCAS }] }]; const G = await auf({ DB }); await G.los(); await G.da(); await G.frisch(); await G.reiter('smoke'); G.netz = { ms: 900, kbs: 1e5 }; G.rufe.length = 0;
+  const DB = datenbank(); DB.tabellen.challenges = [{ id: 'c1', ersteller: PATONG, beginn: iso(-2), dauer: 7, challenge_teilnahme: [{ user_id: LUCAS }] }]; const G = await auf({ DB }); await G.los(); await G.da(); await G.frisch(); await G.reiter('vergleich'); G.netz = { ms: 900, kbs: 1e5 }; G.rufe.length = 0;
   await G.p.click('[data-ch="raus"]'); await pause(G, 400); await G.p.click('#bestaetigen-ja'); await pause(G, 900); await G.p.evaluate(() => { dispatchEvent(new Event('online')); }); await pause(G, 300); ok('Knopf wartet weiter', (await text(G, '[data-ch="raus"]')) === 'Wird verlassen …', await text(G, '#challenge'));
   await pause(G, 2600); ok('einmal geschickt, Knopf frei', G.rufe.filter((r) => r === 'DELETE challenge_teilnahme').length === 1 && (await text(G, '[data-ch="raus"]')) === 'Verlassen', G.rufe.join()); return G;
 };
@@ -170,7 +170,7 @@ F['Knopf: Anmelden'] = async (ok) => {
 };
 
 // ------------------------------------------------------------------ 6 Abmelden
-const abmelden = async (G) => { await G.reiter('einstellungen'); const weg = G.p.waitForEvent('request', { predicate: (r) => r.isNavigationRequest(), timeout: 20000 }), t = Date.now(); await G.p.click('#abmelden'); await weg; const ms = Date.now() - t; await G.p.waitForSelector('#login:not([hidden])'); return ms; };
+const abmelden = async (G) => { await G.reiter('ich'); const weg = G.p.waitForEvent('request', { predicate: (r) => r.isNavigationRequest(), timeout: 20000 }), t = Date.now(); await G.p.click('#abmelden'); await weg; const ms = Date.now() - t; await G.p.waitForSelector('#login:not([hidden])'); return ms; };
 const spurlos = (G) => G.p.evaluate(() => !Object.keys(localStorage).some((k) => /auth-token|^hasebau\.(stand|entwurf|wartet)/.test(k)));
 F['Abmelden: ohne Service Worker, Server tot'] = async (ok) => {
   const G = await auf(); await G.los(); await G.da(); await G.frisch(); const s = await abmelden(G); ok('schnell', s < 1000, s + ' ms'); ok('nichts bleibt', await spurlos(G));
@@ -188,13 +188,13 @@ F['Abmelden: Abo endet, auch mitten in einer Prüfung'] = async (ok) => {
   ok('höchstens etwa 3 s', t < 3400, t + ' ms'); ok('Abo beendet', await G.p.evaluate(() => localStorage.getItem('abo') === 'beendet')); ok('nichts gemerkt', await G.p.evaluate(() => !localStorage.getItem('hasedb.erinnerung'))); return G;
 };
 F['Abmelden: Ungespeichertes wird genannt'] = async (ok) => {
-  const G = await auf(); await G.los(); await G.da(); await G.frisch(); G.stoerung = async (n) => (n === 'POST profile' ? 'tot' : null); await G.reiter('einstellungen'); await G.p.fill('#profil-name', 'Neu'); await G.p.click('#profil-speichern'); await G.p.click('#abmelden'); await pause(G, 1700);
-  ok('fragt nach', /noch nicht gespeichert/.test(await text(G, '#bestaetigen-text')) && await G.p.evaluate(() => document.querySelector('#bestaetigen').open)); ok('Snoop ruht dabei', await G.p.evaluate(() => !document.querySelector('.warte-snoop:not([hidden])'))); await G.p.click('#bestaetigen-nein'); await pause(G, 500); ok('Knopf wieder frei', (await text(G, '#abmelden')) === 'Abmelden'); return G;
+  const G = await auf(); await G.los(); await G.da(); await G.frisch(); G.stoerung = async (n) => (n === 'POST profile' ? 'tot' : null); await G.reiter('ich'); await G.p.fill('#profil-name', 'Neu'); await G.p.click('#profil-speichern'); await G.p.click('#abmelden'); await pause(G, 1700);
+  ok('fragt nach', /noch nicht gespeichert/.test(await text(G, '#bestaetigen-text')) && await G.p.evaluate(() => document.querySelector('#bestaetigen').open)); ok('der Kater ruht dabei', await G.p.evaluate(() => !document.querySelector('.warte-kater:not([hidden])'))); await G.p.click('#bestaetigen-nein'); await pause(G, 500); ok('Knopf wieder frei', (await text(G, '#abmelden')) === 'Abmelden'); return G;
 };
 
-F['Karte: öffnen, Snoop gräbt nur dort'] = async (ok) => {
-  const G = await auf({ karte: true }); G.netz = { ms: 900, kbs: 1e5 }; await G.los(); await G.da(); await G.reiter('karte'); await pause(G, 1500); ok('Snoop gräbt', (await text(G, '.warte-snoop')) === 'Karte wird geladen …'); await G.p.screenshot({ path: process.env.BILDER ? process.env.BILDER + '/karte.png' : undefined });
-  await G.reiter('sorten'); ok('beim Weggehen weg', !(await sichtbar(G, '.warte-snoop'))); await G.reiter('karte'); await G.p.waitForFunction(() => window.__karte?.map.getSource('openmaptiles'), null, { timeout: 20000 }); await pause(G, 4500); ok('fertig: weg', !(await sichtbar(G, '.warte-snoop')));
+F['Karte: öffnen, der Kater wartet nur dort'] = async (ok) => {
+  const G = await auf({ karte: true }); G.netz = { ms: 900, kbs: 1e5 }; await G.los(); await G.da(); await G.reiter('karte'); await pause(G, 1500); ok('der Kater wartet', (await text(G, '.warte-kater')) === 'Karte wird geladen …', await text(G, '.warte-kater')); await G.p.screenshot({ path: process.env.BILDER ? process.env.BILDER + '/karte.png' : undefined });
+  await G.reiter('sorten'); ok('beim Weggehen weg', !(await sichtbar(G, '.warte-kater'))); await G.reiter('karte'); await G.p.waitForFunction(() => window.__karte?.map.getSource('openmaptiles'), null, { timeout: 20000 }); await pause(G, 4500); ok('fertig: weg', !(await sichtbar(G, '.warte-kater')));
   ok('füllt die Seite', await G.p.evaluate(() => { const c = document.querySelector('#karte-map canvas'), e = document.querySelector('#karte-map'); return c.clientWidth === e.clientWidth && c.clientHeight === e.clientHeight; })); ok('Standort nie gefragt', await G.p.evaluate(() => window.__standort === 0));
   await G.p.evaluate(() => document.querySelector('.mk').click()); await pause(G, 400); G.rufe.length = 0; await G.p.click('#ort-loeschen'); await pause(G, 400); await G.p.click('#bestaetigen-ja'); await pause(G, 750); ok('Ort löschen spricht', (await text(G, '#ort-loeschen')) === 'Wird gelöscht …'); await pause(G, 1800); ok('gelöscht', !(await G.p.$('.mk'))); return G;
 };

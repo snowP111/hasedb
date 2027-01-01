@@ -59,7 +59,7 @@ export const morgenHaus = (i) => { const h = 300 + i * 30 % 50; return `<svg wid
 
 /** Maße des heutigen Hauses. nachts = Platz für „Heute / Gestern“ unter dem Dach */
 export function heuteMasse(W, H, k, breit, nachts) {
-  const b = Math.min(breit ? 380 : 306, Math.max(240, W - 112)), flach = H < 620, lu = k > 3 ? 8 : 12, oben = nachts ? 62 : 24, fb = k === 1 ? b * 0.68 : (b - 36 - lu * (k - 1)) / k, fh = (k === 1 ? 126 : 112) - (flach ? 24 : 0), dh = 96, wh = (flach ? 290 : 330) + (nachts ? 48 : 0);
+  const b = Math.min(breit ? 380 : 306, Math.max(240, W - 112)), flach = H < 620, lu = k > 3 ? 8 : 12, oben = nachts ? 62 : 24, fb = k === 1 ? b * 0.68 : (b - 36 - lu * (k - 1)) / k, fh = (k === 1 ? 126 : 112) - (flach ? 24 : 0), dh = 96, wh = (flach ? 308 : 330) + (nachts ? 48 : 0);
   return { b, B: b + 20, fb, fh, lu, dh, wh, h: wh + dh, oben, kater: Math.max(0, Math.min(196, H - wh - dh - 58)) };
 }
 export function heuteHaus({ b, B, dh, wh, h }) {
