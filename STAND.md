@@ -1,8 +1,16 @@
 # HaseBau
 
-Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau“ (v21) und „Hasezähler“, Repo und Adresse heißen weiter `hasedb`.
+Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß vorher „Hasenbau“ (v21) und „Hasezähler“, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
+- v33 (2027-01-01): Neben Gras zählen Zigaretten und Bier. **SQL nötig: `supabase/umbau-gewohnheiten.sql`**, vor oder nach dem Übernehmen, ohne läuft alles wie in v32. Keine neue Bibliothek.
+  - `arten.js`: Liste der Arten mit ihren Worten. Eine weitere Art braucht nur dort einen Eintrag, kein SQL.
+  - Gras bleibt in `rauchtage`, alles andere steht in `zaehltage` (Person, Tag, Art). `gewohnheiten` = verfolgt und Preis, `ziele` = eine Zeile je „gilt ab“. Ohne Zeile zählt jeder nur Gras.
+  - `ablage.js`: `ablage` je Art, `ablagen` fasst sie zusammen (`A.je('bier')`). Gras behält seine Schlüssel, andere liegen unter `hasebau.artwartet.<Konto>.<Art>.<Tag>`, weil ein offener Tab mit v32 sie sonst für Rauchtage hielte.
+  - Eintragen immer über `speichereTag(art, tag, tat)`. `aktArt()` = gewählte Art, `zaehltag()` = heute oder nachts auf Wunsch gestern (`nochGestern`, 0 bis 5 Uhr).
+  - Ziel: `grenzeAm`, `zielTag`, `zielSerie` in `logik.js`. Auswahl und Ziel speichern über `speichereWahl` (Schicht aus `speichern.js`), nur mit Netz.
+  - `art` heißt in `app.js` immer die Gewohnheit, gedrückte Knöpfe im Blatt heißen `taste`. Ein Fehler in der Seite macht jeden Browser-Test rot (`tests/browser.mjs`).
+  - Nur für Gras: Challenge, Erinnerung, Rückblick, Feier, Bau und Figur.
 - v32 (2027-01-01): Feinschliff. Kein SQL, keine neue Bibliothek, die Funktion in Supabase bleibt unverändert.
   - `symbole.js`: Bewegung der fünf Symbole (`REGUNGEN`, `rege`), die Teile heißen `sy-…` in `welt/formen.js`, Drehpunkte in `style.css`.
   - Scrollstand je Reiter: `stellen` in `app.js`, Regel `stelle` in `logik.js`. Nur im Arbeitsspeicher, nach einem Neustart oben.
@@ -50,10 +58,13 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 - Startseite: Snoops Bau füllt den Bildschirm. Hügel = Rauchtag, kleine Kammer = rauchfrei, vier große Räume führen zu Sorten, Smoke, Karte und Profil. Reines SVG ohne Bibliothek, Code in `welt/`.
 - Statistik ist über den Knopf oben in Sorten erreichbar. Sortieren steht im Filterblatt.
 - Schriften und Bibliotheken liegen lokal. Von außen kommen nur Datenbank, Kartenkacheln und Straßendaten.
-- Tests: `node tests/logik.test.js`, `node tests/graph.test.js`, `node tests/welt.test.mjs` (Tage → Welt, Trefferflächen, Versionsnummern), `node tests/wischen.test.mjs` (Wischen, Caches), `node tests/ablage.test.mjs` (ohne Netz, zwei Geräte, Konten, Speicher; Datenbank nachgebaut in `tests/nachbau.mjs`), `node tests/speichern.test.mjs` (Speichern dahinter), `node tests/schneller.test.mjs` (echter Browser: Start, Speichern, Knöpfe, Karte, Abmelden, mit `MAC=1` in Mac-Breite; Aufruf im Kopf von `tests/browser.mjs`), `node tests/feinschliff.test.mjs` (echter Browser: Symbole, Scrollstand, Erinnerung, Griff, Vibration, Tastatur), `node tests/tempo.mjs` (misst Wartezeiten), `node tests/erinnerung.test.mjs` (Verschlüsselung, Funktion, Service Worker, Gerät), `node tests/erinnerung-sql.test.mjs`, `node tests/challenge-sql.test.mjs` und `node tests/challenge-mitteilungen-sql.test.mjs` (SQL mit PGlite, Aufruf im Kopf der Datei).
+- Tests: `node tests/logik.test.js`, `node tests/graph.test.js`, `node tests/welt.test.mjs` (Tage → Welt, Trefferflächen, Versionsnummern), `node tests/wischen.test.mjs` (Wischen, Caches), `node tests/ablage.test.mjs` (ohne Netz, zwei Geräte, Konten, Speicher; Datenbank nachgebaut in `tests/nachbau.mjs`), `node tests/arten.test.mjs` (mehrere Arten, Ziel, v32 neben v33), `node tests/arten-oberflaeche.test.mjs` (dasselbe im echten Browser, dazu „Tage offen“ und Gras aus mit Erinnerung), `node tests/speichern.test.mjs` (Speichern dahinter), `node tests/schneller.test.mjs` (echter Browser: Start, Speichern, Knöpfe, Karte, Abmelden, mit `MAC=1` in Mac-Breite; Aufruf im Kopf von `tests/browser.mjs`), `node tests/feinschliff.test.mjs` (echter Browser: Symbole, Scrollstand, Erinnerung, Griff, Vibration, Tastatur), `node tests/tempo.mjs` (misst Wartezeiten), `node tests/erinnerung.test.mjs` (Verschlüsselung, Funktion, Service Worker, Gerät), `node tests/erinnerung-sql.test.mjs`, `node tests/gewohnheiten-sql.test.mjs`, `node tests/challenge-sql.test.mjs` und `node tests/challenge-mitteilungen-sql.test.mjs` (SQL mit PGlite, Aufruf im Kopf der Datei).
 - Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `snoop.js`, `rueckblick.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen.
 
 ## Aufgaben
+- [ ] `supabase/umbau-gewohnheiten.sql` im SQL Editor ausführen, dann die App einmal neu öffnen (Lucas) ➕ 2027-01-01
+- [ ] Auf dem echten iPhone: Zigaretten schnell hintereinander tippen, nachts „Gestern“ wählen, „Tage offen“ durchgehen ➕ 2027-01-01
+- [ ] Später für alle Arten: Challenge, Erinnerung, Rückblick, Bau und Figur ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: „Probe schicken“, Mitteilung antippen, einmal mit offener und einmal mit geschlossener App. Kommt das Blatt mit dem richtigen Tag? Dazu Blatt am Kopf herunterziehen und die Symbole ansehen ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: App öffnen (sofort da?), Review speichern, abmelden, erste Karte. Zählt Safari beim Vorausladen und „Weniger Bewegung“ wie erwartet? ➕ 2026-12-31
 - [ ] Auf dem echten iPhone (Homescreen-App): „Meine Daten sichern“, beide Knöpfe. Kommt das Teilen-Menü und landet die Datei in „Dateien“? ➕ 2026-12-31
@@ -65,6 +76,11 @@ Web-App für Sorten, Reviews, Smoke-Counter und Karte. Hieß vorher „Hasenbau�
 - [ ] Am Mac mit dem echten Trackpad wischen: Schwung und Nachrollen, getestet ist bisher nur mit nachgestellten Ereignissen ➕ 2026-12-29
 
 ## Entscheidungen
+- 2027-01-01: Der Reiter heißt weiter „Smoke“, nur die Art heißt „Gras“. Alle Konten sehen alles. Nichts zählt über Arten zusammen (Lucas).
+- 2027-01-01: Bei „höchstens X“ kommt heute erst in die Zielserie, wenn der Tag vorbei ist. Darüber beendet sie sofort. Bei „ganz aufhören“ zählt ein freier Tag gleich, wie die freie Serie.
+- 2027-01-01: Nachts bleibt der Kalendertag die Vorgabe, „Gestern“ gilt für alle Arten, bis 5 Uhr oder bis zum Neuöffnen (Lucas).
+- 2027-01-01: Ausschalten blendet aus. Wer eine Art nicht zählt, fehlt dort auch im Vergleich. Eine Art bleibt immer an. Ist Gras aus, bleibt eine laufende Challenge sichtbar (Lucas).
+- 2027-01-01: Ausgaben stehen nur in der eigenen Ansicht und rechnen den Monat mit dem aktuellen Preis.
 - 2027-01-01: Die Symbole der Tab-Leiste bewegen sich beim Antippen (Lucas), vorher galt „wechselt ohne Animation“.
 - 2027-01-01: Keine Vibration am iPhone. Safari kennt `navigator.vibrate` nicht, der Umweg über einen versteckten Schalter ist laut mehreren Bibliotheken seit iOS 26.5 gesperrt, und die Homescreen-App verrät ihre iOS-Version nicht verlässlich.
 - 2027-01-01: Eine Mitteilung gehört zu dem Tag, an dem sie eintrifft. Das genügt, weil sie beim Versand nur bis Mitternacht gültig ist.

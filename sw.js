@@ -1,8 +1,8 @@
 // HaseBau – Service Worker: App-Dateien offline verfügbar. Die Startseite kommt aus dem Netz (nach 1 s aus dem Speicher), alles andere gleich aus dem Speicher:
 // Eigene Dateien tragen ihre Version in der Adresse, und jede Version hat ihren eigenen Speicher. Wer etwas in vendor/ oder schriften/ tauscht, muss die Version hochzählen
-const V = '32', CACHE = 'hasebau-v' + V, EIGENE = ['hasedb-', 'hasenbau-', 'hasebau-'];   // andere Apps auf derselben Domain behalten ihre Caches
+const V = '33', CACHE = 'hasebau-v' + V, EIGENE = ['hasedb-', 'hasenbau-', 'hasebau-'];   // andere Apps auf derselben Domain behalten ihre Caches
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest?v=4', 'icons/icon.svg?v=4', 'icons/icon-192.png?v=4', 'icons/icon-512.png?v=4', 'icons/apple-touch-icon.png?v=4',
-  ...['style.css', 'app.js', 'seiten.js', 'wischen.js', 'symbole.js', 'griff.js', 'gefuehl.js', 'erinnerung.js', 'ablage.js', 'speichern.js', 'warten.js', 'rueckblick.js', 'snoop.js', 'logik.js', 'karte.js', 'graph.js', 'config.js', 'welt/plan.js', 'welt/hohl.js', 'welt/formen.js', 'welt/szene.js', 'welt/welt.js'].map((d) => d + '?v=' + V),
+  ...['style.css', 'app.js', 'seiten.js', 'wischen.js', 'symbole.js', 'griff.js', 'gefuehl.js', 'erinnerung.js', 'ablage.js', 'arten.js', 'speichern.js', 'warten.js', 'rueckblick.js', 'snoop.js', 'logik.js', 'karte.js', 'graph.js', 'config.js', 'welt/plan.js', 'welt/hohl.js', 'welt/formen.js', 'welt/szene.js', 'welt/welt.js'].map((d) => d + '?v=' + V),
   'schriften/figtree.woff2', 'schriften/figtree-ext.woff2', 'schriften/bricolage-grotesque.woff2',
   'vendor/supabase/supabase.js', 'vendor/maplibre/maplibre-gl.js', 'vendor/maplibre/maplibre-gl.css', 'vendor/webawesome/webawesome.loader.js', 'vendor/webawesome/styles/themes/default.css', 'vendor/chartjs/chart.umd.min.js',
   // Das Theme holt diese über @import nach. Sie halten den ganzen Aufbau der Seite auf

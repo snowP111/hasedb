@@ -16,24 +16,25 @@
 <!-- Web Awesome (Dialog, Drawer, Schalter, Auswahl): nur Theme + Loader, lokal in vendor/ -->
 <link rel="stylesheet" href="vendor/webawesome/styles/themes/default.css">
 <script type="module" src="vendor/webawesome/webawesome.loader.js" data-webawesome="vendor/webawesome/"></script>
-<link rel="stylesheet" href="style.css?v=32">
+<link rel="stylesheet" href="style.css?v=33">
 <!-- Ohne diese Liste fände der Browser die Module erst eins nach dem anderen -->
-<link rel="modulepreload" href="snoop.js?v=32">
-<link rel="modulepreload" href="seiten.js?v=32">
-<link rel="modulepreload" href="wischen.js?v=32">
-<link rel="modulepreload" href="symbole.js?v=32">
-<link rel="modulepreload" href="griff.js?v=32">
-<link rel="modulepreload" href="gefuehl.js?v=32">
-<link rel="modulepreload" href="erinnerung.js?v=32">
-<link rel="modulepreload" href="ablage.js?v=32">
-<link rel="modulepreload" href="speichern.js?v=32">
-<link rel="modulepreload" href="warten.js?v=32">
-<link rel="modulepreload" href="rueckblick.js?v=32">
-<link rel="modulepreload" href="welt/formen.js?v=32">
-<link rel="modulepreload" href="welt/szene.js?v=32">
-<link rel="modulepreload" href="welt/welt.js?v=32">
-<link rel="modulepreload" href="welt/plan.js?v=32">
-<link rel="modulepreload" href="welt/hohl.js?v=32">
+<link rel="modulepreload" href="snoop.js?v=33">
+<link rel="modulepreload" href="seiten.js?v=33">
+<link rel="modulepreload" href="wischen.js?v=33">
+<link rel="modulepreload" href="symbole.js?v=33">
+<link rel="modulepreload" href="griff.js?v=33">
+<link rel="modulepreload" href="gefuehl.js?v=33">
+<link rel="modulepreload" href="erinnerung.js?v=33">
+<link rel="modulepreload" href="ablage.js?v=33">
+<link rel="modulepreload" href="arten.js?v=33">
+<link rel="modulepreload" href="speichern.js?v=33">
+<link rel="modulepreload" href="warten.js?v=33">
+<link rel="modulepreload" href="rueckblick.js?v=33">
+<link rel="modulepreload" href="welt/formen.js?v=33">
+<link rel="modulepreload" href="welt/szene.js?v=33">
+<link rel="modulepreload" href="welt/welt.js?v=33">
+<link rel="modulepreload" href="welt/plan.js?v=33">
+<link rel="modulepreload" href="welt/hohl.js?v=33">
 <!-- Homescreen-App am iPhone: WebKit meldet die Höhe dort um die Statusleiste zu klein, darunter blieb ein leerer Streifen.
      Darum die Bildschirmhöhe direkt nehmen (--hoch), noch vor dem ersten Bild. -->
 <script>if (navigator.standalone) { const setz = () => { const q = innerWidth > innerHeight, s = q ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); document.documentElement.style.setProperty('--hoch', s + 'px'); }; setz(); addEventListener('resize', setz); }</script>
@@ -66,8 +67,8 @@
     <div class="buehne" id="buehne"><div id="welt" role="img" aria-label="Snoops Bau und Wiese"></div><div id="tasten"></div></div>
     <div class="fahne" id="fahne" role="status"></div>
     <button class="sagt" id="start-frei" hidden>Heute rauchfrei</button>
-    <div class="kapsel" id="kapsel"><span class="serie"><b id="serie"></b><span id="serie-t"></span></span>
-      <div class="zaehler" role="group" aria-label="Heute geraucht"><button data-smoke="minus" aria-label="Eins weniger">−1</button><output id="start-heute"></output><button data-smoke="plus" aria-label="Einmal geraucht">+1</button></div></div>
+    <div class="kapsel" id="kapsel"><div class="kapsel-zeile"><span class="serie"><b id="serie"></b><span id="serie-t"></span><small id="serie-ziel"></small></span>
+      <div class="zaehler" id="start-zaehler" role="group" aria-label="Heute geraucht"><button data-smoke="minus" aria-label="Eins weniger">−1</button><output id="start-heute"></output><button data-smoke="plus" aria-label="Einmal geraucht">+1</button></div></div><div class="wahl" id="start-wahl" hidden></div></div>
     <button class="stand" hidden></button>
     <div class="kapsel" id="getrennt" hidden><span id="getrennt-t">Keine Verbindung</span><button class="knopf voll" id="erneut" data-wartet="Wird geladen …">Erneut versuchen</button></div>
   </section>
@@ -105,12 +106,15 @@
     <div class="kopf"><div class="kopf-bild" id="smoke-bild"></div></div>
     <div class="platte">
       <button class="stand" hidden></button>
+      <div class="wahl" id="smoke-wahl" hidden></div>
       <div class="offene" id="offene" hidden><button class="knopf" id="offene-los"></button><button class="klein" id="offene-aus" aria-label="Ausblenden" data-s="zu"></button></div>
       <div class="raster oben">
-        <div><div id="tag-editor"></div><div class="zahlen" id="smoke-kennzahlen"></div></div>
+        <div><div id="tag-editor"></div><div class="ziel" id="smoke-ziel" hidden></div><p class="hinweis ziel-rat" id="smoke-rat" hidden></p>
+          <div class="zahlen" id="smoke-kennzahlen"></div><p class="hinweis ausgaben" id="smoke-ausgaben" hidden></p></div>
         <div>
           <div class="monat"><button class="rund" id="kal-zurueck" aria-label="Voriger Monat" data-s="links"></button><span id="kal-titel" aria-live="polite"></span><button class="rund" id="kal-vor" aria-label="Nächster Monat" data-s="rechts"></button></div>
           <div class="kalender" id="kalender"></div>
+          <p class="legende" id="kal-legende" hidden></p>
           <div class="knopfreihe rueckblick-reihe"><button class="knopf" id="kal-rueckblick" hidden>Rückblick</button></div>
         </div>
       </div>
@@ -202,6 +206,11 @@
           <p class="leise" id="profil-mail"></p>
           <button class="knopf" id="abmelden" data-wartet="Wird abgemeldet …">Abmelden</button>
         </div>
+        <div class="kammer" id="gewohnheiten">
+          <h2>Was du zählst</h2>
+          <p class="hinweis" id="gw-text"></p>
+          <div id="gw-liste" hidden></div>
+        </div>
         <div class="kammer">
           <h2>Deine Daten</h2>
           <p class="hinweis">Deine Einträge und deine Sortenliste als Datei.</p>
@@ -283,11 +292,11 @@
 
 <script src="vendor/supabase/supabase.js"></script>
 <script src="vendor/chartjs/chart.umd.min.js"></script>
-<script src="config.js?v=32"></script>
-<script src="logik.js?v=32"></script>
-<script src="graph.js?v=32"></script>
-<script src="karte.js?v=32"></script>
-<script type="module" src="snoop.js?v=32"></script>
-<script type="module" src="app.js?v=32"></script>
+<script src="config.js?v=33"></script>
+<script src="logik.js?v=33"></script>
+<script src="graph.js?v=33"></script>
+<script src="karte.js?v=33"></script>
+<script type="module" src="snoop.js?v=33"></script>
+<script type="module" src="app.js?v=33"></script>
 </body>
 </html>

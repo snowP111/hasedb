@@ -28,6 +28,12 @@ Eine Figur für alles (`F.snoopSvg` / `F.snoopIn`): Kopf, Ohren, Augen und Nase 
 - Trefferflächen: mindestens 44 px, nichts überlappt. `tests/welt.test.mjs` prüft das auf acht Bildschirmgrößen.
 - Darüber liegen nur Kapsel, Tab-Leiste und, solange heute offen ist, „Heute rauchfrei“ als Sprechblase. Ohne Netz kommt unter die Kapsel eine kleinere mit dem Stand und der Zahl wartender Einträge.
 
+## Mehrere Arten (Gras, Zigaretten, Bier)
+- Wer nur Gras zählt, sieht alles wie vorher. Ab zwei Arten steht ein Umschalter in der Kapsel und oben in Smoke (`.wahl`), die gewählte Art ist Creme. Von 0 bis 5 Uhr steht „Heute / Gestern“ daneben.
+- Der Bau und Snoop erzählen nur von Gras. Sitzt Snoop schon drin, steht „Heute ohne Bier“ unter der Kapsel statt als Sprechblase.
+- Kalender: Creme = frei, Rosé = in der Grenze, Braun = darüber oder ohne Ziel. Mit Grenze steht eine Legende darunter.
+- Ziele ohne Vorwurf: „noch 2 bis zur Grenze“, „im Rahmen“, „1 über der Grenze“. Nie Rot, nie Ausrufezeichen. Nichts wird über Arten zusammengezählt.
+
 ## Seiten zum Arbeiten
 - Oben ein Kopfbild aus derselben Welt (`kopfbild`), darunter eine ruhige Platte ohne Textur. Keine sichtbaren Seitentitel, die Ansicht heißt nur für VoiceOver.
 - Unten schwebt nur die Tab-Leiste (am Mac oben). Höchstens ein blauer Hauptknopf je Ansicht. Ziele mindestens 44 px.

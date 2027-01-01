@@ -9,6 +9,9 @@ export { LUCAS, PATONG };
 const { chromium } = await import(pathToFileURL(path.join(process.env.PW || '.', 'node_modules/playwright-core/index.mjs')).href);
 export const HIER = fileURLToPath(new URL('..', import.meta.url));
 const TYP = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+// Jeder Fehler in irgendeiner Seite macht den ganzen Lauf rot, auch auf Geräten, die ein Fall selbst schließt, und auch nach process.exit(0)
+const SEITENFEHLER = [];
+process.on('exit', () => { if (!SEITENFEHLER.length) return; console.log(`FEHLER: ${SEITENFEHLER.length} Fehler in der Seite: ${[...new Set(SEITENFEHLER)].join(' | ')}`); process.exitCode = 1; });
 const warte = (ms) => new Promise((f) => setTimeout(f, ms));
 /** ms = Zeit bis zur Antwort, kbs = Durchsatz in kB/s */
 export const NETZ = { schnell: { ms: 60, kbs: 5000 }, langsam: { ms: 1500, kbs: 120 } };
@@ -73,7 +76,7 @@ export async function geraet(DB, o = {}) {
     window.__spur = []; new MutationObserver(() => { const w = document.querySelector('.warte-snoop:not([hidden])'); if (w && !window.__snoop) window.__snoop = w.textContent; }).observe(document, { subtree: true, childList: true, attributes: true });
   });
   const p = G.p = await c.newPage(); G.c = c; p.setDefaultTimeout(8000);
-  p.on('pageerror', (e) => G.fehler.push(e.message));
+  p.on('pageerror', (e) => { G.fehler.push(e.message); SEITENFEHLER.push(e.message); });
   G.anmelden = async (uid = LUCAS, sek = 86400) => { await p.route('https://app.test/leer', (r) => r.fulfill({ body: '<p>', contentType: 'text/html' })); await p.goto('https://app.test/leer'); await p.evaluate(([k, v]) => localStorage.setItem(k, v), [G.sitzungKey, JSON.stringify(DB.sitzung(uid, sek))]); };
   G.los = () => p.goto('https://app.test/', { waitUntil: 'commit' });
   G.da = () => p.waitForFunction(() => { const l = document.querySelector('#lade'), a = document.querySelector('#app'), k = document.querySelector('#serie'); return a && !a.hidden && k && k.textContent !== '' && (!l || l.classList.contains('weg')); }, null, { polling: 'raf', timeout: 60000 });
