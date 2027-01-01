@@ -33,9 +33,10 @@ await db.exec(`insert into public.challenges (ersteller, beginn, dauer, erstellt
   insert into public.challenge_teilnahme select id, '${L}' from public.challenges`);
 await als('authenticated', L, () => q(`select public.challenge_starten(${HEUTE}, 14)`));
 const inhalt = async () => JSON.stringify([await q('select id, ersteller, beginn::text, dauer, erstellt::text, auswertung::text from public.challenges order by erstellt'), await q('select * from public.challenge_teilnahme order by 1, 2'), await q('select * from public.geraete order by adresse'), await q('select * from cron.job'), await q('select name, secret from vault.secrets')]);
+const felder = async () => JSON.stringify(await q("select proname, pg_get_function_arguments(oid) a, pg_get_function_result(oid) r from pg_proc where proname in ('geraete_belegen', 'challenge_belegen', 'geraet_eintragen', 'geraet_anmelden') order by 1")), FELDER = await felder();
 const davor = await inhalt(); gleich('vorher nicht aktiv', await aktiv(), '000');
 await db.exec(SQL.N);
-gleich('danach aktiv', await aktiv(), '111'); ok('Challenges, Geräte, Zeitplan und Geheimnis unverändert', await inhalt() === davor);
+gleich('danach aktiv', await aktiv(), '111'); ok('die Funktion „erinnerung“ sieht vorher und nachher dieselben Felder: alte und neue laufen mit beidem', await felder() === FELDER); ok('Challenges, Geräte, Zeitplan und Geheimnis unverändert', await inhalt() === davor);
 gleich('laufende und beendete Challenge bleiben Gras', (await q('select distinct art from public.challenges')).map((z) => z.art), ['gras']);
 
 const bild = async () => JSON.stringify([await inhalt(),

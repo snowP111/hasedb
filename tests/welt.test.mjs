@@ -90,7 +90,7 @@ ok('Name Purrpose', /<title>Purrpose</.test(html) && /"name": "Purrpose"/.test(l
 const ohneKommentar = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/(^|\s)\/\/ .*$/gm, '$1');
 const erlaubt = /„Purrpose“ \(ältere Symbole heißen „HaseBau“\)/;
 for (const d of ['index.html', 'app.js', 'kater.js', 'warten.js', 'symbole.js', 'seiten.js', 'karte.js', 'rueckblick.js', 'erinnerung.js', 'logik.js', 'manifest.webmanifest']) { const t = ohneKommentar(lies(d)).replace(erlaubt, '').match(/.{0,40}(HaseBau|Hasenbau|Hasezähler|Snoop\b|🐰|Hoppel).{0,30}/); ok(`${d}: kein alter Name im Text`, !t, t && t[0]); }
-ok('die Mitteilung heißt bis zum nächsten Auftrag Snoop', /'Snoop'/.test(sw) && /Heute schon 🐰 geraucht\?/.test(sw));
+ok('auch die Mitteilung heißt Purrpose', /'Purrpose'/.test(sw) && /Der Kater fragt: Wie war heute\?/.test(sw) && !/Snoop|HaseBau|🐰/.test(sw));
 const alt = ['snoop.js', 'welt/plan.js', 'welt/hohl.js', 'welt/szene.js', 'welt/welt.js', 'schriften/figtree.woff2', 'schriften/bricolage-grotesque.woff2'];
 ok('nichts von der Hasenwelt ist übrig', alt.every((d) => !fs.existsSync(new URL('../' + d, import.meta.url)) && !alleDateien.includes(d)), alt.filter((d) => fs.existsSync(new URL('../' + d, import.meta.url))).join());
 // Was auf installierten Geräten liegt, muss die neue Fassung wiederfinden

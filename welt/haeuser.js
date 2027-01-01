@@ -1,6 +1,6 @@
 // Purrpose – Häuser, Fenster, Himmel, Türme und Dachboden (Entwurf A, entwurf/a-daecher.js). Nur Zeichnung: Jede Funktion bekommt fertige Zustände und gibt SVG zurück.
 // Kennungen heißen §…, erst einmal() aus figur.js macht sie eindeutig.
-import { n, wurf, licht, dunkel, zeichen, glas, WAND, DACH } from './formen.js?v=34';
+import { n, wurf, licht, dunkel, zeichen, glas, WAND, DACH } from './formen.js?v=35';
 
 /** Dach über einer Wand von x bis x + b, Unterkante y */
 export function dach(art, x, b, y, f, h = 56, strich = 8) {
@@ -31,7 +31,7 @@ export function fenster(art, z, b, h, o = {}) {
 export const schein = (x, y, r, art) => `<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${licht(art)[1]}" opacity=".16"/><circle cx="${n(x)}" cy="${n(y)}" r="${n(r * 0.72)}" fill="${licht(art)[1]}" opacity=".14"/>`;
 const hell = (z) => z === 'frei' || z === 'drin';
 
-/** Himmel, Mond und ferne Stadt. lichter = Art je freiem Tag, für jeden brennt dort ein Licht. o: { mond: [x, y, r], unten, frei } */
+/** Himmel, Mond und ferne Stadt. lichter = Art je freiem Tag, für jeden brennt dort ein Licht. o: { mond: [x, y, r], unten, frei, ohne: [x0, y0, x1, y1] = dort kein Licht, weil Text darauf steht } */
 export function himmel(W, H, lichter, o = {}) {
   const w = wurf(4), u = H - (o.unten ?? 300), sterne = Array.from({ length: Math.round(W / 26) }, () => `<circle cx="${(w() * W).toFixed(0)}" cy="${(w() * u * 0.62).toFixed(0)}" r="${(1 + w() * 1.6).toFixed(1)}" fill="#fff" opacity="${(0.35 + w() * 0.5).toFixed(2)}"/>`).join('');
   const plaetze = [], turm = (x, b, h, f) => {
@@ -41,7 +41,7 @@ export function himmel(W, H, lichter, o = {}) {
   let hinten = '', vorn = '';
   for (let x = -20; x < W + 20; x += 52) { const m = Math.abs(x + 26 - W / 2) / Math.min(W / 2, 420); hinten += turm(x, 46, 130 + Math.min(1, m) * 120 + w() * 50, '#3d3685'); }
   for (let x = -34; x < W + 20; x += 66) vorn += turm(x, 62, 90 + w() * 84, '#322d74');
-  const z = wurf(9), misch = plaetze.map((p) => [z(), p]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
+  const z = wurf(9), [x0, y0, x1, y1] = o.ohne || [0, 0, -99, -99], misch = plaetze.filter(([x, y]) => x + 7 < x0 || x > x1 || y + 10 < y0 || y > y1).map((p) => [z(), p]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
   const an = lichter.slice(0, misch.length).map((a, k) => `<rect x="${n(misch[k][0])}" y="${n(misch[k][1])}" width="7" height="10" rx="2.5" fill="${licht(a)[1]}"/>`).join('');
   const [mx, my, mr] = o.mond || [0, 0, 0], krater = (dx, dy, r) => `<circle cx="${n(mx + dx * mr)}" cy="${n(my + dy * mr)}" r="${n(r * mr)}"/>`;
   return `<svg class="bild" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><linearGradient id="§h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16164a"/><stop offset=".45" stop-color="#3a2f80"/><stop offset=".72" stop-color="#8a4f98"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#§h)"/>${sterne}${mr ? `<circle cx="${n(mx)}" cy="${n(my)}" r="${n(mr * 1.24)}" fill="#ffd76a" opacity=".13"/><circle cx="${n(mx)}" cy="${n(my)}" r="${n(mr)}" fill="#ffdf8a"/><g fill="#f7c968">${krater(-0.55, -0.3, 0.15)}${krater(0.62, 0.2, 0.11)}${krater(0.4, -0.62, 0.08)}</g>` : ''}${hinten}${vorn}<g class="lichter">${an}</g></svg>`;

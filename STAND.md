@@ -3,37 +3,42 @@
 Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß vorher HaseBau, Hasenbau und Hasezähler, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
-- v34 (2027-01-01): Neue Oberfläche nach Entwurf A „Über den Dächern“, neuer Name, Kater statt Hase. Kein SQL, keine neue Bibliothek, Datenbank und Funktion `erinnerung` unverändert. Regeln in `DESIGN.md`.
+- v35 (2027-01-01): Erinnerung, Challenge, Rückblick und Feier gelten für jede Art, Mitteilungen heißen „Purrpose“ und nennen keine Art. **SQL nötig: `supabase/umbau-alle-arten.sql`**, danach die Funktion `erinnerung` im Dashboard ersetzen. Ohne das SQL läuft alles wie in v34.
+  - `Z.alleArten` = das SQL ist gelaufen (Spalte `challenges.art` ist da). Daran hängen Artwahl, Überschriften („Bier-Challenge“) und ob beim Ausschalten von Gras noch nach der Erinnerung gefragt wird.
+  - `challenge_starten` gibt es nur einmal, mit Vorgabe Gras für alte Browser. Die älteren Dateien `umbau-challenge`, `umbau-erinnerung` und `umbau-challenge-mitteilungen` erkennen das und lassen die neue Fassung stehen. Wer `geraete_belegen` oder `challenge_starten` ändert, tut das in `umbau-alle-arten.sql`.
+  - Mitmachen und Starten: erst Art einschalten (`schalteEin`), dann eintragen. Was geklappt hat, bleibt, ein zweiter Versuch macht dort weiter.
+  - Feier: `pruefeFeier` sammelt in `feiern`, `zeigeFeier` zeigt alles zusammen. Schlüssel `hasezaehler.feier.<Konto>` für Gras, sonst mit `.<Art>` dahinter.
+  - Erinnerung angetippt: `zeigeErinnert` fragt nach der ersten offenen Art, danach im selben Blatt nach der nächsten.
+- v34 (2027-01-01): Neue Oberfläche nach Entwurf A „Über den Dächern“, neuer Name, Kater statt Hase. Regeln in `DESIGN.md`.
   - Vier Reiter: Start (Häuserreihe), Kalender (Monat, Bilanz je Art, Rückblick), Vergleich (Türme, Challenge, Tabelle), Ich (Arten, Zubehör, Konto, Mitteilungen). Sorten, Statistik und Karte sind Seiten dahinter (`HINTER`, `reihe()` in `app.js`).
   - Zeichnungen sind reine Funktionen, die SVG-Text liefern: `welt/figur.js` (Kater), `welt/haeuser.js` (Häuser, Fenster, Himmel, Türme, Dachboden), `welt/formen.js` (Zeichen, Symbole). `einmal()` macht Kennungen eindeutig, `setz()` und `gleicheAb()` in `app.js` tauschen nur, was sich geändert hat.
   - Regeln des Katers: `haltung` und `vergleichHaltung` in `logik.js`. Fensterzustand: `zustand` in `welt/haeuser.js`. Takt, Hüpfen, Feier: `kater.js` (früher `snoop.js`).
   - Eingetragen wird in einem Blatt (`zeigeTag`, `zeichneTag`), weiter nur über `speichereTag`. ±1 ist darin still, die Meldung mit „Rückgängig“ kommt beim Schließen.
   - Lage der Häuserreihe ist der Abstand zu heute (`reihenWeg`), nicht `scrollLeft`.
-- Mehrere Arten (v33): `arten.js` ist die Liste mit ihren Worten. **SQL nötig: `supabase/umbau-gewohnheiten.sql`**, ohne zählt nur Gras.
+- Mehrere Arten (v33): `arten.js` ist die Liste mit ihren Worten. SQL `supabase/umbau-gewohnheiten.sql` ist ausgeführt (2027-01-01).
   - Gras steht in `rauchtage`, alles andere in `zaehltage`. `gewohnheiten` = verfolgt und Preis, `ziele` = eine Zeile je „gilt ab“.
   - `ablage` je Art, `ablagen` fasst sie zusammen (`A.je('bier')`). Gras behält seine Schlüssel, andere liegen unter `hasebau.artwartet.<Konto>.<Art>.<Tag>`.
   - `aktArt()` = gewählte Art, `zaehltag()` = heute oder nachts auf Wunsch gestern (0 bis 5 Uhr). Ziel: `grenzeAm`, `zielTag`, `zielSerie` in `logik.js`.
-  - Nur für Gras: Challenge, Erinnerung, Rückblick, Meilenstein-Feier.
 - Ohne Netz (v29): `ablage.js` merkt Stand und wartende Einträge je Konto. Geschrieben wird nur, wenn auf dem Server noch der letzte bekannte Wert steht. `Z.ohne` = es gilt der gemerkte Stand, `Z.getrennt` = es gibt keinen. Alles andere braucht Netz (`nurMitNetz`).
 - Warten (v31): Der gemerkte Stand steht sofort da (`Z.laedt`). Von selbst Geladenes geht über `nachladen()` und `leise()`, nie direkt über `zeichne()`. `speichern.js` legt Ungespeichertes als Schicht über den Serverstand, `warten.js` für Knöpfe (`warteAuf`) und den Kater (`katerWartet`).
 - `sw.js`: Nur die Startseite fragt zuerst das Netz (1 s), alles andere kommt aus dem Speicher. **Wer etwas in `vendor/` oder `schriften/` tauscht, muss die Version hochzählen.**
 - Bedienung: `symbole.js` (Bewegung der Reiter), `griff.js` (Blatt herunterziehen), `gefuehl.js` (Vibration, nur Android), `wischen.js` und `seiten.js` (Wischen). Scrollstand je Reiter in `stellen`, Regel `stelle` in `logik.js`.
-- Mitteilungen: `erinnerung.js`, `sw.js`, Funktion `erinnerung`, `supabase/umbau-erinnerung.sql` und `umbau-challenge-mitteilungen.sql` (`geraet_anmelden` und `geraete_belegen` stehen in beiden wortgleich). Antippen öffnet `#tag=JJJJ-MM-TT` oder `#smoke` (= Vergleich, der Name bleibt wegen alter Mitteilungen).
+- Mitteilungen: `erinnerung.js`, `sw.js`, Funktion `erinnerung`, `supabase/umbau-erinnerung.sql` und `umbau-challenge-mitteilungen.sql` (`geraet_anmelden` steht in beiden wortgleich, `geraete_belegen` in der alten Fassung auch). Antippen öffnet `#tag=JJJJ-MM-TT` oder `#smoke` (= Vergleich, der Name bleibt wegen alter Mitteilungen).
 - Challenge: `challenge()` in `logik.js`, `supabase/umbau-challenge.sql`. Rückblick: `rueckblick()` in `logik.js`, Bild in `rueckblick.js`.
 - Karte: MapLibre 5.24.1, lädt mit der Karte oder in Ruhe voraus (`darfVoraus`).
 - Tests ohne Browser: `node tests/<name>` für `logik.test.js`, `graph.test.js`, `welt.test.mjs` (Häuser, Kater, Kontrast, Namen, Versionen), `wischen`, `ablage`, `arten`, `speichern`, `erinnerung` (je `.test.mjs`).
-- Tests im Browser (Aufruf im Kopf von `tests/browser.mjs`): `haeuser` (Häuserreihe, 44 px, Geräte), `arten-oberflaeche` (Arten, Update von v33, „Tage offen“), `schneller` (auch mit `MAC=1`), `feinschliff`, dazu `tests/tempo.mjs` (Wartezeiten, Bildrate).
-- Tests für SQL (PGlite, Aufruf im Kopf der Datei): `erinnerung-sql`, `gewohnheiten-sql`, `challenge-sql`, `challenge-mitteilungen-sql`.
+- Tests im Browser (Aufruf im Kopf von `tests/browser.mjs`): `haeuser` (Häuserreihe, 44 px, Geräte), `arten-oberflaeche` (Arten, Update von v33, „Tage offen“), `alle-arten` (v35, mit und ohne SQL, v34 daneben), `schneller` (auch mit `MAC=1`), `feinschliff`, dazu `tests/tempo.mjs` (Wartezeiten, Bildrate).
+- Tests für SQL (PGlite, Aufruf im Kopf der Datei): `erinnerung-sql`, `gewohnheiten-sql`, `challenge-sql`, `challenge-mitteilungen-sql`, `alle-arten-sql` (Reihenfolge, Rechte, Erinnerung, Tag der Umstellung). Gleichzeitige Zugriffe prüft `gleichzeitig-sql` gegen echtes PostgreSQL, das geht nicht in der Sandbox.
 - Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `kater.js`, `rueckblick.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen. Icons und Ladebild: `werkzeug/bilder.mjs`.
 
 ## Aufgaben
 - [ ] iPhone: Update auf v34 prüfen, danach Homescreen-Symbol erneuern (Anleitung im PR) ➕ 2027-01-01
 - [ ] iPhone: Läuft das Wischen durch die Häuser flüssig? Gemessen ist nur im Browser am Mac ➕ 2027-01-01
 - [ ] iPhone: VoiceOver auf Start, Kalender und im Blatt ausprobieren ➕ 2027-01-01
-- [ ] Nächster Auftrag: Texte der Mitteilungen von „Snoop“ auf den Kater umstellen (Funktion `erinnerung`, Ersatztext in `sw.js`) ➕ 2027-01-01
-- [ ] `supabase/umbau-gewohnheiten.sql` im SQL Editor ausführen, dann die App einmal neu öffnen (Lucas) ➕ 2027-01-01
+- [ ] `umbau-alle-arten.sql` ausführen, dann Funktion `erinnerung` ersetzen, dann übernehmen (Anleitung im PR, Lucas) ➕ 2027-01-01
+- [ ] Alle öffnen die App einmal neu, bevor jemand die erste Challenge für Bier oder Zigaretten startet ➕ 2027-01-01
+- [ ] `tests/gleichzeitig-sql.test.mjs` gegen echtes PostgreSQL ausführen, noch nicht gelaufen ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: im Blatt schnell +1 tippen, nachts „Gestern“ am Haus wählen, „Tage offen“ durchgehen ➕ 2027-01-01
-- [ ] Später für alle Arten: Challenge, Erinnerung, Rückblick ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: „Probe schicken“, Mitteilung antippen, einmal mit offener und einmal mit geschlossener App. Kommt das Blatt mit dem richtigen Tag? Dazu Blatt am Kopf herunterziehen und die Symbole ansehen ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: App öffnen (sofort da?), Review speichern, abmelden, erste Karte. Zählt Safari beim Vorausladen und „Weniger Bewegung“ wie erwartet? ➕ 2026-12-31
 - [ ] Auf dem echten iPhone (Homescreen-App): „Meine Daten sichern“, beide Knöpfe. Kommt das Teilen-Menü und landet die Datei in „Dateien“? ➕ 2026-12-31
@@ -46,7 +51,10 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 
 ## Entscheidungen
 - 2027-01-01: Die App heißt Purrpose. Repo, Adresse, Tabellen, Spalte `snoop`, Speicherschlüssel, Cache-Namen und die Funktion `erinnerung` behalten ihre alten Namen, sonst gingen Anmeldung, Mitteilungen oder wartende Einträge verloren (Lucas).
-- 2027-01-01: Mitteilungen heißen bis zum nächsten Auftrag „Snoop“ mit 🐰, auch der Ersatztext in `sw.js` (Lucas).
+- 2027-01-01: Keine Mitteilung nennt eine Art, auch nicht Einladung und Ende der Challenge. Die Art steht in der App auf der Einladung, bevor man zusagt (Lucas).
+- 2027-01-01: Weiter höchstens eine Challenge zur gleichen Zeit, egal für welche Art. Vorhandene bleiben Gras (Lucas).
+- 2027-01-01: Ein offener Browser mit v34 zeigt eine Bier-Challenge als Gras mit falschem Stand, bis er neu lädt (Lucas: als Grenze in Ordnung).
+- 2027-01-01: Gefeiert werden freie Tage in Folge, auch bei „höchstens X“. Der Hinweis zu Bier steht bei jedem Start und Mitmachen da, gemerkt wird nichts.
 - 2027-01-01: Schlafend ist der Kater nur nachts oder ohne Daten. Im Vergleich ist er bis zur Hälfte freier Tage müde (Lucas).
 - 2027-01-01: Auf den Häusern blättert Wischen nur durch die Tage, auch am Ende der Reihe. Heute steht rechts (Lucas).
 - 2027-01-01: „Ohne Ziel“ ist neutral: Vorhang zu, nur die Zahl. Nur „über der Grenze“ hat den Querbalken (Lucas).
@@ -55,7 +63,7 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - 2027-01-01: iOS wechselt Symbol und Namen einer Homescreen-App nicht von selbst (WebKit-Fehler 216197). Löschen und neu hinzufügen löscht den Gerätespeicher und das Abo.
 - 2027-01-01: Bei „höchstens X“ kommt heute erst in die Zielserie, wenn der Tag vorbei ist. Darüber beendet sie sofort. Bei „ganz aufhören“ zählt ein freier Tag gleich, wie die freie Serie.
 - 2027-01-01: Nachts bleibt der Kalendertag die Vorgabe, „Gestern“ gilt für alle Arten, bis 5 Uhr oder bis zum Neuöffnen (Lucas).
-- 2027-01-01: Ausschalten blendet aus. Wer eine Art nicht zählt, fehlt dort auch im Vergleich. Eine Art bleibt immer an. Ist Gras aus, bleibt eine laufende Challenge sichtbar (Lucas).
+- 2027-01-01: Ausschalten blendet aus. Wer eine Art nicht zählt, fehlt dort auch im Vergleich. Eine Art bleibt immer an. Eine laufende Challenge bleibt sichtbar, auch wenn ihre Art aus ist (Lucas).
 - 2027-01-01: Ausgaben stehen nur in der eigenen Ansicht und rechnen den Monat mit dem aktuellen Preis.
 - 2027-01-01: Keine Vibration am iPhone. Safari kennt `navigator.vibrate` nicht, der Umweg über einen versteckten Schalter ist laut mehreren Bibliotheken seit iOS 26.5 gesperrt, und die Homescreen-App verrät ihre iOS-Version nicht verlässlich.
 - 2027-01-01: Eine Mitteilung gehört zu dem Tag, an dem sie eintrifft. Das genügt, weil sie beim Versand nur bis Mitternacht gültig ist.

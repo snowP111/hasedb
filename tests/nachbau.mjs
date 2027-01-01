@@ -1,9 +1,9 @@
-// Nachbau der Supabase-Schnittstelle für Tests: rauchtage und zaehltage mit Filtern, eindeutigem Schlüssel und Rechten, dazu gewohnheiten, ziele und Anmeldung. umbau = false: umbau-gewohnheiten.sql ist noch nicht gelaufen. Spricht nie mit der echten Datenbank.
+// Nachbau der Supabase-Schnittstelle für Tests: rauchtage und zaehltage mit Filtern, eindeutigem Schlüssel und Rechten, dazu gewohnheiten, ziele und Anmeldung. umbau = false: umbau-gewohnheiten.sql ist noch nicht gelaufen. alleArten = true: umbau-alle-arten.sql ist gelaufen, dann gibt es auch Challenges zum Starten und Mitmachen. Spricht nie mit der echten Datenbank.
 export const LUCAS = '11111111-1111-4111-8111-111111111111', PATONG = '22222222-2222-4222-8222-222222222222';
 const j = (status, inhalt, kopf = {}) => ({ status, kopf: { 'content-type': 'application/json', ...kopf }, text: inhalt === null ? '' : JSON.stringify(inhalt) });
 
 export class Nachbau {
-  constructor(tabellen = {}) { this.tage = new Map(); this.tabellen = tabellen; this.protokoll = []; this.gesperrt = new Set(); this.vorher = null; this.umbau = true; this.arten = new Map(); this.wahl = []; this.ziele = []; }
+  constructor(tabellen = {}) { this.tage = new Map(); this.tabellen = tabellen; this.protokoll = []; this.gesperrt = new Set(); this.vorher = null; this.umbau = true; this.alleArten = false; this.arten = new Map(); this.wahl = []; this.ziele = []; }
   setz(uid, tag, n) { const k = uid + '|' + tag; if (n === null) this.tage.delete(k); else this.tage.set(k, n); }
   wert(uid, tag) { const k = uid + '|' + tag; return this.tage.has(k) ? this.tage.get(k) : null; }
   /** Dasselbe für eine weitere Art (Tabelle zaehltage) */
@@ -30,6 +30,8 @@ export class Nachbau {
       const alt = this[feld].find(gleich) || (t === 'ziele' ? { grenze: null } : { verfolgt: true, preis: null });
       this[feld] = [...this[feld].filter((z) => !gleich(z)), { ...alt, ...b }]; return j(201, []);
     }
+    if (t === 'challenges' && methode === 'GET' && !this.alleArten && u.searchParams.get('select') === 'art') return j(400, { code: '42703', message: 'column challenges.art does not exist' });
+    if (this.alleArten && methode !== 'GET' && ['challenge_starten', 'challenge_teilnahme', 'challenges'].includes(t)) return this.challenge(t, methode, u, wer, text);
     if (t !== 'rauchtage' && t !== 'zaehltage') {
       if (methode !== 'GET' && methode !== 'HEAD') return j(methode === 'POST' ? 201 : 200, []);
       // Wie Supabase: offset/limit und die Gesamtzahl, höchstens 1000 Zeilen je Antwort
@@ -54,5 +56,21 @@ export class Nachbau {
     const eigene = zeilen.filter((z) => z.user_id === wer);
     for (const z of eigene) if (methode === 'DELETE') lager.delete(schl(z)); else lager.set(schl(z), b.anzahl);
     return j(200, eigene.map((z) => ({ datum: z.datum })));
+  }
+  /** Wie umbau-alle-arten.sql: höchstens eine, die noch nicht ausgewertet ist. Ohne p_art (Browser mit v34) ist es Gras. */
+  challenge(t, methode, u, wer, text) {
+    const b = text ? JSON.parse(text) : {}, l = (this.tabellen.challenges ||= []), id = (u.searchParams.get(t === 'challenges' ? 'id' : 'challenge_id') || '').slice(3);
+    this.protokoll.push({ methode, tabelle: t, wer, text });
+    if (t === 'challenge_starten') {
+      if (l.some((c) => { const d = new Date(c.beginn + 'T12:00'); d.setDate(d.getDate() + c.dauer); return d > new Date(); })) return j(409, { code: '23P01', message: 'Es gibt schon eine Challenge.' });
+      const c = { id: 'c' + (this.nr = (this.nr || 0) + 1), ersteller: wer, beginn: b.p_beginn, dauer: b.p_dauer, art: b.p_art || 'gras', challenge_teilnahme: [{ user_id: wer }] }; l.unshift(c); return j(200, c.id);
+    }
+    if (t === 'challenge_teilnahme' && methode === 'POST') {
+      const c = l.find((x) => x.id === b.challenge_id); if (!c) return j(409, { code: '23503', message: 'fehlt' });
+      if (c.challenge_teilnahme.some((x) => x.user_id === wer)) return j(409, { code: '23505', message: 'duplicate key value' });
+      c.challenge_teilnahme.push({ user_id: wer }); return j(201, null);
+    }
+    if (t === 'challenges') { this.tabellen.challenges = l.filter((x) => x.id !== id || x.ersteller !== wer); return j(200, [{ id }]); }
+    const c = l.find((x) => x.id === id); if (c) c.challenge_teilnahme = c.challenge_teilnahme.filter((x) => x.user_id !== wer); return j(200, [{ user_id: wer }]);
   }
 }
