@@ -3,6 +3,11 @@
 Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß vorher HaseBau, Hasenbau und Hasezähler, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
+- v37 (2027-01-01): Boris bewegt sich abwechslungsreich und verändert sich mit den letzten 30 Tagen. Kein SQL nötig. Regeln und Stufen stehen in `DESIGN.md` (Abschnitt Kater).
+  - Rechnung: `aussehen(arten, heute)` in `logik.js`, rein und nur aus den Einträgen. Die Grenzen (`stufeVon`, `DECKEL`) hängen zusammen: Wer eine ändert, lässt `tests/aussehen.test.mjs` laufen, sonst springt Boris an einem Tag um zwei Stufen.
+  - Zeichnung: `kater(h, { zeug, fell, look, stufe, augen })` in `welt/figur.js`, Worte daneben (`beschreibe`, `woher`). `data-m` = Teil, der beim Wechsel fließt. Müde und wach brauchen gleich viele Punkte je Linie.
+  - Bewegung: `kater.js`. `zeige` setzt Haltung, Zubehör und Aussehen auf einmal, `antworte` beim Antippen, `spiele` eine Regung. Ein Takt für alle Kater der Seite.
+  - Im Vergleich bleiben die Figuren je Person stehen (`vergleichKater` in `app.js`), sonst flösse dort nichts.
 - v36 (2027-01-01): Boris fragt um 14:30 und 21:00 Uhr, die Häuser im Kalender sind dieselben wie auf Start. **SQL nötig: `supabase/umbau-boris.sql`**, danach die Funktion `erinnerung` im Dashboard ersetzen. Alte und neue Funktion laufen mit altem und neuem SQL.
   - Zeiten, Fenster (30 Minuten) und Verfall stehen nur in `geraete_belegen`. `geraete.zuletzt_zeit` = Beginn des zuletzt belegten Fensters, `geraete.seit` = Zeile angelegt oder umgebaut. Kommt eine Zeile im laufenden Fenster dazu und wurde heute schon erinnert, lässt sie dieses Fenster aus.
   - Wer `geraete_belegen` ändert, tut das in `umbau-boris.sql`. `umbau-alle-arten.sql` und die älteren Dateien erkennen den Stand und lassen ihn stehen. `zeit_woche` und `zeit_ende` wirken nicht mehr, `geraet_anmelden` verlangt sie aber noch.
@@ -30,12 +35,14 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - Mitteilungen: `erinnerung.js`, `sw.js`, Funktion `erinnerung`, `supabase/umbau-erinnerung.sql` und `umbau-challenge-mitteilungen.sql` (`geraet_anmelden` steht in beiden wortgleich, `geraete_belegen` in der alten Fassung auch). Antippen öffnet `#tag=JJJJ-MM-TT` oder `#smoke` (= Vergleich, der Name bleibt wegen alter Mitteilungen).
 - Challenge: `challenge()` in `logik.js`, `supabase/umbau-challenge.sql`. Rückblick: `rueckblick()` in `logik.js`, Bild in `rueckblick.js`.
 - Karte: MapLibre 5.24.1, lädt mit der Karte oder in Ruhe voraus (`darfVoraus`).
-- Tests ohne Browser: `node tests/<name>` für `logik.test.js`, `graph.test.js`, `welt.test.mjs` (Häuser, Kater, Kontrast, Namen, Versionen), `wischen`, `ablage`, `arten`, `speichern`, `erinnerung` (je `.test.mjs`).
-- Tests im Browser (Aufruf im Kopf von `tests/browser.mjs`): `haeuser` (Häuserreihe, 44 px, Geräte), `arten-oberflaeche` (Arten, Update von v33, „Tage offen“), `alle-arten` (v35, mit und ohne SQL, v34 daneben), `schneller` (auch mit `MAC=1`), `feinschliff`, dazu `tests/tempo.mjs` (Wartezeiten, Bildrate).
+- Tests ohne Browser: `node tests/<name>` für `logik.test.js`, `aussehen.test.mjs`, `graph.test.js`, `welt.test.mjs` (Häuser, Kater, Kontrast, Namen, Versionen), `wischen`, `ablage`, `arten`, `speichern`, `erinnerung` (je `.test.mjs`).
+- Tests im Browser (Aufruf im Kopf von `tests/browser.mjs`): `boris` (Aussehen, Antippen, Ruhe), `haeuser` (Häuserreihe, 44 px, Geräte), `arten-oberflaeche` (Arten, Update von v33, „Tage offen“), `alle-arten` (v35, mit und ohne SQL, v34 daneben), `schneller` (auch mit `MAC=1`), `feinschliff`, dazu `tests/tempo.mjs` (Wartezeiten, Bildrate).
 - Tests für SQL (PGlite, Aufruf im Kopf der Datei): `erinnerung-sql`, `gewohnheiten-sql`, `challenge-sql`, `challenge-mitteilungen-sql`, `boris-sql` (zwei Zeiten, Zeitumstellung, Tag der Umstellung, v35), `alle-arten-sql` (Reihenfolge, Rechte, Erinnerung, Tag der Umstellung). Gleichzeitige Zugriffe prüft `gleichzeitig-sql` gegen echtes PostgreSQL, das geht nicht in der Sandbox.
 - Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `kater.js`, `rueckblick.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen. Icons und Ladebild: `werkzeug/bilder.mjs`.
 
 ## Aufgaben
+- [ ] Auf dem echten iPhone: Läuft Boris flüssig, auch im Vergleich? Gemessen ist nur im Browser am Mac ➕ 2027-01-01
+- [ ] Nach ein paar Wochen: Passen die Grenzen 25, 50 und 75 % zum Gefühl? ➕ 2027-01-01
 - [ ] iPhone: Update auf v34 prüfen, danach Homescreen-Symbol erneuern (Anleitung im PR) ➕ 2027-01-01
 - [ ] iPhone: Läuft das Wischen durch die Häuser flüssig? Gemessen ist nur im Browser am Mac ➕ 2027-01-01
 - [ ] iPhone: VoiceOver auf Start, Kalender und im Blatt ausprobieren ➕ 2027-01-01
@@ -55,6 +62,8 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - [ ] Am Mac mit dem echten Trackpad wischen: Schwung und Nachrollen, getestet ist bisher nur mit nachgestellten Ereignissen ➕ 2026-12-29
 
 ## Entscheidungen
+- 2027-01-01: Aussehen: Ein Ausrutscher kostet eine Glanzstufe, nicht die ganze Serie. Die prägende Art wechselt erst bei zwei Tagen Vorsprung (Lucas). Gerechnet wird dafür vom ersten Eintrag an, nichts wird gespeichert, damit Boris auf jedem Gerät gleich aussieht.
+- 2027-01-01: Gras zeigt sich nur an roten Augen. Heute eingetragen heißt mindestens Stufe 1 bis Mitternacht, auch wenn nachts noch für gestern gezählt wird (Lucas).
 - 2027-01-01: Der Kater heißt Boris. Mitteilungen kommen von ihm, „Purrpose“ steht nie im Titel, weil iOS den App-Namen selbst dazuschreibt (Lucas).
 - 2027-01-01: Zwei feste Zeiten statt einer Auswahl, jede nur kurz gültig, nichts wird nachgeholt. Wer am Tag des Umbaus schon nach der alten Regel erinnert wurde, wird um 21:00 trotzdem gefragt (Lucas). Im Zweifel lieber keine als zwei im selben Fenster.
 - 2027-01-01: Im Kalender ist von Boris nur der Kopf zu sehen, mit zwei stehenden Ohren: Für die ganze Figur reicht der Platz auf keinem Gerät. Auf dem kleinen iPhone sind die Häuser dafür etwas höher, die Legende beginnt tiefer.

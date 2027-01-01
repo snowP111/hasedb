@@ -32,15 +32,33 @@ Eine Figur für alles (`welt/figur.js`): ein Guss wie eine Glocke, ein Knickohr,
 |---|---|
 | fragend | heute ist bei mindestens einer gezählten Art noch offen |
 | fit | alles frei oder in der Grenze |
-| müde | sonst |
+| müde | sonst. Wach, mit halb offenen Augen und einem zufriedenen Mund, ab und zu gähnt er |
 | feiernd | kurz nach einem neuen freien Tag, an einem Tag mit Meilenstein (in irgendeiner Art) den ganzen Tag, wenn alle Arten frei sind |
 | schlafend | nur nachts (22 bis 5 Uhr), wenn alles eingetragen ist, oder wenn es keine Daten gibt |
 
 - Im Vergleich: mehr als die Hälfte der Tage frei = fit, sonst müde, gar keine Einträge = schlafend.
 - Meilensteine und Rekorde feiert er je Art. Kommen mehrere kurz nacheinander, gibt es eine gemeinsame Meldung, und er feiert einmal.
 - Er schimpft nie. Kein trauriges Gesicht, kein Ausrufezeichen, kein Rot. Müde heißt müde.
-- Zubehör (Zylinder, Mütze, Krone, Brille, Schal, Fliege) passt zu jeder Haltung. Die Schlüssel in der Datenbank bleiben. Andere Personen haben ein anderes Fell (`FREMD`).
+- Zubehör (Zylinder, Mütze, Krone, Brille, Schal, Fliege) passt zu jeder Haltung und jeder Stufe. Die Schlüssel in der Datenbank bleiben. Andere Personen haben ein anderes Fell (`FREMD`).
 - Beim Passwort macht er die Augen zu, beim Warten wedelt er.
+
+### Aussehen: die letzten 30 Tage
+Boris sieht mit der Zeit so aus, wie sein Mensch gerade lebt. Liebevoll und komisch, nie krank, eklig oder traurig, und immer klar derselbe Kater. Bildtafeln: `docs/screenshots/boris-stufen.png` und `boris-alle.png`, neu mit `node werkzeug/boris-tafel.mjs`.
+
+| Was prägt | Stufe 1 | Stufe 2 | Stufe 3 |
+|---|---|---|---|
+| Bier | kleines Bäuchlein | runder Bauch | dazu Schaumbart |
+| Zigaretten | Fell etwas grauer | zerzaust | dazu ein Rauchwölkchen |
+| Gras (nur die Augen) | leicht gerötet, etwas schwer | deutlich rot, halb zu | richtig rot, nur ein Spalt, zufriedener Blick |
+| viele geschaffte Tage | Fell glänzt | aufrecht, schlank, hellwach | dazu ein Stirnband |
+
+- Je Art zählt der Anteil der Tage, die nicht geschafft sind: ab 25, 50 und 75 %. Geschafft heißt frei oder mit „höchstens“ in der Grenze (heute erst, wenn der Tag vorbei ist). Offene Tage zählen nicht. Nichts wird über Arten zusammengezählt, gezählt wird nur, was die Person verfolgt.
+- Die Art mit dem höchsten Anteil prägt, bei Gleichstand Gras, Zigaretten, Bier. Sie wechselt erst, wenn eine andere zwei Tage Vorsprung hat. So lange zeigt ihr Bild die Stufe des höchsten Anteils.
+- Glanz gibt es nach 7, 14 und 21 geschafften Tagen, wenn es bei jeder verfolgten Art läuft. Ein Ausrutscher kostet eine Stufe, nicht alles.
+- Ein einzelner Tag ändert höchstens eine Stufe. Darum sieht er unter 7 eingetragenen Tagen aus wie immer, eine Art prägt ab 10 und wirkt voll ab 12. Wer mehrere Tage nachträgt, sieht auch mehrere Stufen auf einmal.
+- Ist heute Gras eingetragen, sind die Augen für den Rest des Tages mindestens in Stufe 1 rot, egal was sonst prägt. Die Sonnenbrille darf sie verdecken, im Schlaf sind sie zu. Rote Augen müssen auch klein anders aussehen als müde: farbiges Auge, rötliches Lid, kleinere Pupille.
+- Woher es kommt, steht nur beim eigenen Kater: beim Antippen auf Start und in „Ich“, ein Satz ohne Urteil. Bei den anderen gibt es nur eine Antwort. Die Sprachausgabe nennt Haltung und Aussehen in einem Satz.
+- Wie immer bleiben: App-Icon, Ladebild, der kleine Kopf im Kalender und das Rückblick-Bild (es zeigt nur eine Art).
 
 ## Häuser
 - Heute ist das große Haus mit dem roten Dach, der Kater sitzt darauf. Frühere Tage stehen links davon, rechts warten dunkle Häuser ohne Fenster. 30 Tage, ältere im Kalender.
@@ -93,7 +111,9 @@ Der Querbalken ist die Grenze. Er bleibt auch in den kleinen Fenstern zu sehen. 
 - Wird ein Tag frei, geht im Fenster flackernd das Licht an (0,7 s), der Kater hüpft.
 - Symbole der Tab-Leiste bewegen sich beim Antippen einmal so, wie sie heißen: Start = Licht in der Tür, Kalender = die Häuser hüpfen nacheinander, Vergleich = der mittlere Turm wächst, Ich = der Kater legt den Kopf schief und blinzelt. Höchstens 0,7 s, nur `transform` und `opacity`, nie bei Bedienung per Tastatur.
 - Ein Blatt von unten folgt am Kopf dem Finger. Zu geht es ab 30 % der Höhe (höchstens 160 px) oder mit Schwung.
-- Von selbst bewegt sich wenig: alle 2 bis 5 Sekunden ein Blinzeln oder ein Schwanz. Im Hintergrund ruht alles.
+- Boris lebt: blinzeln, Ohr, Schwanz, umsehen, putzen, strecken, gähnen, nach einem Licht tappen, auf Start auch einer Sternschnuppe nachschauen. Zufällig, mit Pausen von 1,6 bis 4,6 s, nie zwei zugleich, auf der ganzen Seite bewegt sich höchstens ein Kater. Schlafend atmet er ruhig.
+- Angetippt antwortet er reihum auf vier Arten, im Schlaf auf vier leisere. Haltung und Aussehen fließen in 0,4 s ineinander, hinlegen und aufstehen in 0,5 s. Andere Augen kommen mit einem Lidschlag.
+- Im Hintergrund, außerhalb des Bildes und bei „Weniger Bewegung“ läuft nichts, auch kein Zeitgeber.
 - „Weniger Bewegung“: keine Bewegung, nur Farbe und Deckkraft.
 
 ## Maße

@@ -109,7 +109,7 @@ F['Große Schrift: 130 %'] = async (ok) => {
 };
 F['VoiceOver: Häuser, Fenster und Kalender sprechen'] = async (ok) => {
   const G = await auf(daten({ k: 2, lauf: 3 })); const l = (s) => G.p.evaluate((x) => document.querySelector(x).getAttribute('aria-label'), s);
-  ok('Haus nennt Tag und alle Arten', /^\S+, \d+\. \S+: Gras frei, Zigaretten 1×, geschafft$/.test(await l(`#zeile [data-tag="${iso(1)}"]`)), await l(`#zeile [data-tag="${iso(1)}"]`)); ok('Fenster nennt Art und Stand', /^Gras, heute: offen, Serie 4$/.test(await l('[data-fenster="gras"]')), await l('[data-fenster="gras"]')); ok('Kater', /^Der Kater fragt nach heute$|^Der Kater schläft$/.test(await l('#kater')), await l('#kater'));
+  ok('Haus nennt Tag und alle Arten', /^\S+, \d+\. \S+: Gras frei, Zigaretten 1×, geschafft$/.test(await l(`#zeile [data-tag="${iso(1)}"]`)), await l(`#zeile [data-tag="${iso(1)}"]`)); ok('Fenster nennt Art und Stand', /^Gras, heute: offen, Serie 4$/.test(await l('[data-fenster="gras"]')), await l('[data-fenster="gras"]')); ok('Kater', /^Boris (fragt nach heute|schläft)( und hat [^.]+)?\.$/.test(await l('#kater')), await l('#kater'));
   ok('aktiver Reiter ist genannt', await G.p.evaluate(() => document.querySelector('#reiter [aria-current]')?.dataset.ansicht === 'start')); await G.reiter('kalender'); ok('Kalendertag', /^Heute: Gras offen, Zigaretten offen$/.test(await l(`#kalender [data-tag="${iso(0)}"]`)), await l(`#kalender [data-tag="${iso(0)}"]`));
   ok('Zeichnungen schweigen', await G.p.evaluate(() => [...document.querySelectorAll('.ansicht svg')].every((s) => s.closest('[aria-hidden="true"]') || s.closest('button, [aria-label]')))); return G;
 };
