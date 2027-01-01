@@ -30,6 +30,11 @@ export const ZUBEHOER = {
 /** Am Hals liegt etwas vor dem Körper, am Kopf geht es mit dem Kopf mit */
 const AM_HALS = ['schal', 'fliege'];
 
+/** Nur der Kopf mit beiden Ohren für sehr kleine Bilder, oben 116 × 100: gleiches Fell, gleicher Fleck, aber größere Augen und zwei stehende Ohren, damit man ihn bei 15 px noch erkennt */
+export const katerKopf = () => `<g transform="translate(-42 -8)"><path d="M50 66C43 44 42 20 50 11C58 5 80 24 92 38Z" fill="${FELL.fleck}"/><path d="M57 46C53 35 52 25 56 21C61 20 71 29 76 36Z" fill="${FELL.rosa}"/><path d="M108 38C120 24 142 5 150 11C158 20 157 44 150 66Z" fill="${FELL.fell}"/><path d="M124 36C129 29 139 20 144 21C148 25 147 35 143 46Z" fill="${FELL.rosa}"/>
+  <path d="M46 82C46 48 70 34 100 34C130 34 154 48 154 82C154 104 146 108 149 126H51C54 108 46 104 46 82Z" fill="${FELL.fell}"/><path d="M46 82C46 48 70 34 100 34C108 50 104 92 72 98C58 100 48 94 46 82Z" fill="${FELL.fleck}"/>
+  <ellipse cx="76" cy="74" rx="10" ry="13" fill="${FELL.dunkel}"/><ellipse cx="124" cy="74" rx="10" ry="13" fill="${FELL.dunkel}"/><path d="M90 92h20q3 3-1 7l-6 5q-3 2-6 0l-6-5q-4-4-1-7Z" fill="${FELL.rosa}"/></g>`;
+
 /** Inhalt des Bildes, 200 × 232. o: { zeug, fell } */
 export function kater(h = 'fit', o = {}) {
   const F = { ...FELL, ...o.fell }, zeug = Object.hasOwn(ZUBEHOER, o.zeug || '') ? ZUBEHOER[o.zeug] : '', hals = AM_HALS.includes(o.zeug);

@@ -234,7 +234,7 @@ wa-radio-group::part(form-control-label) { margin-bottom: 8px; font-size: 14px; 
 wa-radio-group::part(form-control-input) { display: flex; gap: 0; padding: 4px; border-radius: 26px; background: var(--flaeche); } .kammer wa-radio-group::part(form-control-input) { background: var(--feld); }
 wa-radio[appearance="button"] { flex: 1; justify-content: center; min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: transparent; font-size: 15px; font-weight: 600; color: var(--text-2); transition: background 140ms ease, color 140ms ease; } wa-radio[appearance="button"][aria-checked="true"] { background: var(--gelb); color: var(--auf-gelb); }
 wa-switch { display: flex; align-items: center; width: fit-content; min-height: 44px; margin: 14px 0 0; --width: 52px; --height: 32px; --thumb-size: 24px; } .kammer wa-switch { margin: 0 0 14px; } wa-switch::part(control) { background: var(--feld); border: 0; border-radius: 16px; } wa-switch::part(thumb) { background: var(--text); border: 0; box-shadow: none; border-radius: 50%; } wa-switch:state(checked)::part(control) { background: var(--gelb); }
-#erinnerung h2 + .hinweis { margin-bottom: 10px; } .er-zeiten { margin-bottom: 14px; } .er-zeiten > div { flex: 1 1 0; min-width: 0; } .er-zeiten .beschr { margin-top: 0; } .er-zeiten select:disabled { opacity: .5; } #er-satz { margin: 14px 0 0; }
+#erinnerung h2 + .hinweis { margin-bottom: 10px; } .er-wann { margin: -8px 0 20px; } #er-satz { margin: 14px 0 0; }
 
 /* ===================================================================== Kater, Anmeldung, Laden */
 .kater-figur { width: 100%; } .wedel.eilig { animation: wedeln 900ms ease-in-out infinite; } @keyframes wedeln { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg); } }

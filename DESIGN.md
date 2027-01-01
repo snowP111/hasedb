@@ -1,6 +1,6 @@
 # Gestaltung: Purrpose
 
-Eine Stadt bei Nacht, von den Dächern aus gesehen. Jeder Tag ist ein Haus, jede gezählte Art ein Fenster darin, jeder freie Tag ein Licht. Auf dem Dach sitzt ein Kater. Vorlage ist Entwurf A „Über den Dächern“ (Branch `feature/katerfrei-entwurf`, `entwurf/a-daecher.js`). Prüffrage für jede neue Fläche: neben `docs/screenshots/vergleich-*.png` legen.
+Eine Stadt bei Nacht, von den Dächern aus gesehen. Jeder Tag ist ein Haus, jede gezählte Art ein Fenster darin, jeder freie Tag ein Licht. Auf dem Dach sitzt ein Kater, er heißt Boris. Vorlage ist Entwurf A „Über den Dächern“ (Branch `feature/katerfrei-entwurf`, `entwurf/a-daecher.js`). Prüffrage für jede neue Fläche: neben `docs/screenshots/vergleich-*.png` legen.
 
 ## Stil
 - Flache, große, weiche Formen mit runden Ecken. Keine Umrisslinien, keine Texturen, keine harten Schatten. Tiefe entsteht durch Ebenen: Himmel, ferne Stadt, Häuser, Fenster.
@@ -44,7 +44,8 @@ Eine Figur für alles (`welt/figur.js`): ein Guss wie eine Glocke, ein Knickohr,
 
 ## Häuser
 - Heute ist das große Haus mit dem roten Dach, der Kater sitzt darauf. Frühere Tage stehen links davon, rechts warten dunkle Häuser ohne Fenster. 30 Tage, ältere im Kalender.
-- Vier Dachformen und fünf Farben wechseln sich fest ab, damit derselbe Tag immer gleich aussieht.
+- Vier Dachformen und fünf Farben wechseln sich fest ab, damit derselbe Tag immer gleich aussieht, auf Start, im Kalender und auf dem Rückblick-Bild. Manche Häuser haben einen Schornstein, Nachbarn sind verschieden hoch.
+- Im Kalender stehen die Fenster einer Reihe trotzdem auf gleicher Höhe, damit man sie vergleichen kann. Zwischen den überstehenden Dächern bleibt ein Spalt. Heute hat das rote Dach, darüber schaut Boris' Kopf heraus. Er verdeckt nie ein Fenster oder eine Zahl, bei zu wenig Platz fehlt er.
 - In der fernen Stadt brennt je freiem Tag ein Licht in der Farbe der Art.
 - Kalender = Gassen mit sieben Häusern. Vergleich = Türme, je freiem Tag ein Fenster. Ich = Dachboden mit Regal (Sorten), Fernrohr (Karte) und den gezählten Arten.
 
@@ -74,7 +75,7 @@ Der Querbalken ist die Grenze. Er bleibt auch in den kleinen Fenstern zu sehen. 
 - Die Challenge trägt Zeichen und Namen ihrer Art („Bier-Challenge“) und steht im Vergleich bei jeder Art, weil alle mitmachen können. Die Worte darin passen zur Art („ohne Bier“, „getrunken“).
 - Wer eine Art noch nicht zählt, wird vor dem Einschalten gefragt. Der Hinweis zu Bier steht ruhig im selben Blatt, ohne Rot und ohne Sperre.
 - Der Rückblick zeigt immer eine Art in ihrer Farbe. Auf dem Bild steht nichts von den anderen. Hinter Zahl und Text brennt kein Licht (`ohne` in `himmel`).
-- Mitteilungen liest man auf dem Sperrbildschirm mit: Sie nennen nie, was jemand zählt.
+- Mitteilungen liest man auf dem Sperrbildschirm mit: Sie nennen nie, was jemand zählt. Absender ist Boris, bei einer Einladung die Person. „Purrpose“ steht nie im Titel, das schreibt iOS dazu.
 
 ## Wischen
 - Auf den Häusern blättert Wischen nur durch die Tage, auch am Ende der Reihe. Am Himmel darüber und auf allen anderen Seiten wechselt es den Reiter. Die Reihe fängt darum nur an, wo ein Haus steht (`pointer-events`).

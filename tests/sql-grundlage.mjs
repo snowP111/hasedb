@@ -4,10 +4,12 @@ import fs from 'node:fs';
 const lies = (d) => fs.readFileSync(new URL(`../supabase/${d}.sql`, import.meta.url), 'utf8');
 export const SQL = {
   E: lies('umbau-erinnerung').replace(/^create extension.*$/gm, '').replace("text := 'HIER-ZEITPLAN-GEHEIMNIS-EINSETZEN'", "text := 'geheim'"),
-  C: lies('umbau-challenge'), M: lies('umbau-challenge-mitteilungen'), G: lies('umbau-gewohnheiten'), N: lies('umbau-alle-arten') };
+  C: lies('umbau-challenge'), M: lies('umbau-challenge-mitteilungen'), G: lies('umbau-gewohnheiten'), N: lies('umbau-alle-arten'), B: lies('umbau-boris') };
 export const ALT = Object.fromEntries(Object.entries(SQL).map(([k, s]) => [k, s.replace(/do \$wenn\$[\s\S]*?execute \$alt\$([\s\S]*?)\$alt\$;\s*end \$wenn\$;/g, '$1')]));
 /** Die Abfrage aus dem Kopf von umbau-alle-arten.sql, so wie Lucas sie ausführt */
 export const AKTIV = SQL.N.match(/-- {3}select to_regprocedure[\s\S]*?;/)[0].replace(/^-- {3}/gm, '');
+/** Dieselbe Abfrage für umbau-boris.sql */
+export const AKTIV_B = SQL.B.match(/-- {3}select \(select count[\s\S]*?zeitplan_da;/)[0].replace(/^-- {3}/gm, '');
 export const KONTEN = ['1', '2', '3', '4'].map((z) => `${z.repeat(8)}-${z.repeat(4)}-${z.repeat(4)}-${z.repeat(4)}-${z.repeat(12)}`);
 export const GRUNDLAGE = `
   create role anon; create role authenticated; create role service_role bypassrls;

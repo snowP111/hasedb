@@ -1,8 +1,8 @@
 // Purrpose – Mitteilungen auf diesem Gerät: Push-Abo im Browser und Zeile in der Tabelle „geraete“ gemeinsam verwalten.
 // Zwei Schalter teilen sich beides: „an“ (Erinnerung) und „challenges“. Das Gerät bleibt angemeldet, solange einer an ist.
 // Rechnet und spricht nur mit dem, was hineingereicht wird (Tests: tests/erinnerung.test.mjs). Oberfläche in app.js.
+/** Gefragt wird fest um 14:30 und 21:00 (supabase/umbau-boris.sql). Die zwei alten Uhrzeiten wirken nicht mehr, die Datenbank verlangt sie aber beim Anmelden. */
 export const VORGABE = { woche: '18:00', ende: '14:00' };
-export const ZEITEN = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`);
 const MERK = 'hasedb.erinnerung', ZULETZT = 'hasedb.erinnerung.zuletzt';
 export const SATZ = {
   schluessel: 'Mitteilungen sind noch nicht eingerichtet.',
@@ -128,18 +128,6 @@ export function erinnerung({ sb, schluessel, fenster: w, wechsel }) {
     });
   }
 
-  /** art: 'woche' oder 'ende'. Gibt eine Fehlermeldung zurück oder ''. */
-  const zeitSetzen = (art, zeit) => nacheinander(async () => {
-    if (!ZEITEN.includes(zeit)) return 'Bitte eine Viertelstunde wählen.';
-    const m = lies(MERK), vorher = e[art];
-    if ((e.an || e.challenges) && m) {
-      const { data, error } = await db(sb.from('geraete').update({ ['zeit_' + art]: zeit }).eq('adresse', m.adresse).select('adresse'));
-      if (error || !data.length) { zeige({ [art]: vorher }); return error ? dbSatz(error) : SATZ.neu; }
-      merke(MERK, { ...m, [art]: zeit });
-    }
-    zeige({ [art]: zeit }); return '';
-  });
-
   /** Gibt zurück, was gemeldet werden soll. */
   const probe = (ich) => nacheinander(async () => {
     const m = lies(MERK); if (!m) return SATZ.neu;
@@ -158,5 +146,5 @@ export function erinnerung({ sb, schluessel, fenster: w, wechsel }) {
   /** Start ohne Anmeldung (abgelaufen oder Beenden damals gescheitert): Hier soll nichts mehr ankommen. */
   const ohneKonto = () => nacheinander(async () => { if (kann && await aboBeenden()) merke(MERK, null); });
 
-  return { stand: e, pruefe, schalten, zeitSetzen, probe, abmelden, ohneKonto };
+  return { stand: e, pruefe, schalten, probe, abmelden, ohneKonto };
 }

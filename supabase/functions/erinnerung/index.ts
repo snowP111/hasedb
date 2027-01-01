@@ -9,7 +9,7 @@
 declare const Deno: any;
 
 // Man liest es auf dem Sperrbildschirm mit: Kein Text nennt, was jemand zählt. Titel und Text stehen gleich in sw.js
-const TITEL = 'Purrpose', TEXT = 'Der Kater fragt: Wie war heute?';
+const TITEL = 'Boris', TEXT = 'Na, heute schon eingetragen?';   // Boris ist der Kater. Den Namen der App schreibt iOS selbst dazu
 const KONTAKT = 'https://snowp111.github.io/hasedb/';   // „sub“ im Ausweis: wer sendet
 type Bytes = Uint8Array<ArrayBuffer>;
 type Geraet = { adresse: string; p256dh: string; auth: string };

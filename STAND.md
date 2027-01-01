@@ -3,9 +3,13 @@
 Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß vorher HaseBau, Hasenbau und Hasezähler, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
-- v35 (2027-01-01): Erinnerung, Challenge, Rückblick und Feier gelten für jede Art, Mitteilungen heißen „Purrpose“ und nennen keine Art. **SQL nötig: `supabase/umbau-alle-arten.sql`**, danach die Funktion `erinnerung` im Dashboard ersetzen. Ohne das SQL läuft alles wie in v34.
+- v36 (2027-01-01): Boris fragt um 14:30 und 21:00 Uhr, die Häuser im Kalender sind dieselben wie auf Start. **SQL nötig: `supabase/umbau-boris.sql`**, danach die Funktion `erinnerung` im Dashboard ersetzen. Alte und neue Funktion laufen mit altem und neuem SQL.
+  - Zeiten, Fenster (30 Minuten) und Verfall stehen nur in `geraete_belegen`. `geraete.zuletzt_zeit` = Beginn des zuletzt belegten Fensters, `geraete.seit` = Zeile angelegt oder umgebaut. Kommt eine Zeile im laufenden Fenster dazu und wurde heute schon erinnert, lässt sie dieses Fenster aus.
+  - Wer `geraete_belegen` ändert, tut das in `umbau-boris.sql`. `umbau-alle-arten.sql` und die älteren Dateien erkennen den Stand und lassen ihn stehen. `zeit_woche` und `zeit_ende` wirken nicht mehr, `geraet_anmelden` verlangt sie aber noch.
+  - Häuser: `bauplan(nr)` und `huelle()` in `welt/haeuser.js` zeichnen Start, Kalender und Rückblick-Bild. `kalenderMasse` hält die Fenster auf einer Linie und gibt Boris Platz, unter 11 px fehlt er. `katerKopf` in `welt/figur.js` ist seine kleine Fassung.
+- v35 (2027-01-01): Erinnerung, Challenge, Rückblick und Feier gelten für jede Art, Mitteilungen nennen keine Art. `supabase/umbau-alle-arten.sql` und die Funktion `erinnerung` dazu sind eingerichtet (2027-01-01).
   - `Z.alleArten` = das SQL ist gelaufen (Spalte `challenges.art` ist da). Daran hängen Artwahl, Überschriften („Bier-Challenge“) und ob beim Ausschalten von Gras noch nach der Erinnerung gefragt wird.
-  - `challenge_starten` gibt es nur einmal, mit Vorgabe Gras für alte Browser. Die älteren Dateien `umbau-challenge`, `umbau-erinnerung` und `umbau-challenge-mitteilungen` erkennen das und lassen die neue Fassung stehen. Wer `geraete_belegen` oder `challenge_starten` ändert, tut das in `umbau-alle-arten.sql`.
+  - `challenge_starten` gibt es nur einmal, mit Vorgabe Gras für alte Browser. Die älteren Dateien `umbau-challenge`, `umbau-erinnerung` und `umbau-challenge-mitteilungen` erkennen das und lassen die neue Fassung stehen. Wer `challenge_starten` ändert, tut das in `umbau-alle-arten.sql`.
   - Mitmachen und Starten: erst Art einschalten (`schalteEin`), dann eintragen. Was geklappt hat, bleibt, ein zweiter Versuch macht dort weiter.
   - Feier: `pruefeFeier` sammelt in `feiern`, `zeigeFeier` zeigt alles zusammen. Schlüssel `hasezaehler.feier.<Konto>` für Gras, sonst mit `.<Art>` dahinter.
   - Erinnerung angetippt: `zeigeErinnert` fragt nach der ersten offenen Art, danach im selben Blatt nach der nächsten.
@@ -28,16 +32,17 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - Karte: MapLibre 5.24.1, lädt mit der Karte oder in Ruhe voraus (`darfVoraus`).
 - Tests ohne Browser: `node tests/<name>` für `logik.test.js`, `graph.test.js`, `welt.test.mjs` (Häuser, Kater, Kontrast, Namen, Versionen), `wischen`, `ablage`, `arten`, `speichern`, `erinnerung` (je `.test.mjs`).
 - Tests im Browser (Aufruf im Kopf von `tests/browser.mjs`): `haeuser` (Häuserreihe, 44 px, Geräte), `arten-oberflaeche` (Arten, Update von v33, „Tage offen“), `alle-arten` (v35, mit und ohne SQL, v34 daneben), `schneller` (auch mit `MAC=1`), `feinschliff`, dazu `tests/tempo.mjs` (Wartezeiten, Bildrate).
-- Tests für SQL (PGlite, Aufruf im Kopf der Datei): `erinnerung-sql`, `gewohnheiten-sql`, `challenge-sql`, `challenge-mitteilungen-sql`, `alle-arten-sql` (Reihenfolge, Rechte, Erinnerung, Tag der Umstellung). Gleichzeitige Zugriffe prüft `gleichzeitig-sql` gegen echtes PostgreSQL, das geht nicht in der Sandbox.
+- Tests für SQL (PGlite, Aufruf im Kopf der Datei): `erinnerung-sql`, `gewohnheiten-sql`, `challenge-sql`, `challenge-mitteilungen-sql`, `boris-sql` (zwei Zeiten, Zeitumstellung, Tag der Umstellung, v35), `alle-arten-sql` (Reihenfolge, Rechte, Erinnerung, Tag der Umstellung). Gleichzeitige Zugriffe prüft `gleichzeitig-sql` gegen echtes PostgreSQL, das geht nicht in der Sandbox.
 - Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `kater.js`, `rueckblick.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen. Icons und Ladebild: `werkzeug/bilder.mjs`.
 
 ## Aufgaben
 - [ ] iPhone: Update auf v34 prüfen, danach Homescreen-Symbol erneuern (Anleitung im PR) ➕ 2027-01-01
 - [ ] iPhone: Läuft das Wischen durch die Häuser flüssig? Gemessen ist nur im Browser am Mac ➕ 2027-01-01
 - [ ] iPhone: VoiceOver auf Start, Kalender und im Blatt ausprobieren ➕ 2027-01-01
-- [ ] `umbau-alle-arten.sql` ausführen, dann Funktion `erinnerung` ersetzen, dann übernehmen (Anleitung im PR, Lucas) ➕ 2027-01-01
+- [ ] `umbau-boris.sql` ausführen, dann Funktion `erinnerung` ersetzen, Probe schicken, dann übernehmen (Anleitung im PR, Lucas) ➕ 2027-01-01
+- [ ] Auf dem echten iPhone: Kommen die Mitteilungen um 14:30 und 21:00 von „Boris“, und ersetzt die zweite die erste? Ist Boris im Kalender gut zu erkennen? ➕ 2027-01-01
 - [ ] Alle öffnen die App einmal neu, bevor jemand die erste Challenge für Bier oder Zigaretten startet ➕ 2027-01-01
-- [ ] `tests/gleichzeitig-sql.test.mjs` gegen echtes PostgreSQL ausführen, noch nicht gelaufen ➕ 2027-01-01
+- [ ] `tests/gleichzeitig-sql.test.mjs` gegen echtes PostgreSQL ausführen, noch nicht gelaufen (jetzt auch mit 14:30 und 21:00) ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: im Blatt schnell +1 tippen, nachts „Gestern“ am Haus wählen, „Tage offen“ durchgehen ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: „Probe schicken“, Mitteilung antippen, einmal mit offener und einmal mit geschlossener App. Kommt das Blatt mit dem richtigen Tag? Dazu Blatt am Kopf herunterziehen und die Symbole ansehen ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: App öffnen (sofort da?), Review speichern, abmelden, erste Karte. Zählt Safari beim Vorausladen und „Weniger Bewegung“ wie erwartet? ➕ 2026-12-31
@@ -50,6 +55,9 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - [ ] Am Mac mit dem echten Trackpad wischen: Schwung und Nachrollen, getestet ist bisher nur mit nachgestellten Ereignissen ➕ 2026-12-29
 
 ## Entscheidungen
+- 2027-01-01: Der Kater heißt Boris. Mitteilungen kommen von ihm, „Purrpose“ steht nie im Titel, weil iOS den App-Namen selbst dazuschreibt (Lucas).
+- 2027-01-01: Zwei feste Zeiten statt einer Auswahl, jede nur kurz gültig, nichts wird nachgeholt. Wer am Tag des Umbaus schon nach der alten Regel erinnert wurde, wird um 21:00 trotzdem gefragt (Lucas). Im Zweifel lieber keine als zwei im selben Fenster.
+- 2027-01-01: Im Kalender ist von Boris nur der Kopf zu sehen, mit zwei stehenden Ohren: Für die ganze Figur reicht der Platz auf keinem Gerät. Auf dem kleinen iPhone sind die Häuser dafür etwas höher, die Legende beginnt tiefer.
 - 2027-01-01: Die App heißt Purrpose. Repo, Adresse, Tabellen, Spalte `snoop`, Speicherschlüssel, Cache-Namen und die Funktion `erinnerung` behalten ihre alten Namen, sonst gingen Anmeldung, Mitteilungen oder wartende Einträge verloren (Lucas).
 - 2027-01-01: Keine Mitteilung nennt eine Art, auch nicht Einladung und Ende der Challenge. Die Art steht in der App auf der Einladung, bevor man zusagt (Lucas).
 - 2027-01-01: Weiter höchstens eine Challenge zur gleichen Zeit, egal für welche Art. Vorhandene bleiben Gras (Lucas).
@@ -86,7 +94,6 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - 2026-12-29: Konto der startenden Person gelöscht: Die Challenge läuft weiter, `ersteller` ist leer, löschen kann sie dann niemand mehr in der App (Lucas).
 - 2026-12-29: Eigenes Geheimnis für den Zeitplan statt des Supabase-Secret-Keys: pg_net legt es kurz lesbar ab, und mit ihm lässt sich nur die Erinnerung auslösen.
 - 2026-12-29: Scheitert ein Versand, gibt es an dem Tag keinen zweiten Versuch, sonst wären doppelte Mitteilungen möglich (Lucas).
-- 2026-12-29: Wer nach der Uhrzeit einschaltet, wird beim nächsten Lauf noch am selben Tag erinnert (Lucas).
 - 2026-12-29: Wischen läuft umgekehrt zu HamsterRad: Finger nach links = Reiter rechts daneben (Lucas).
 - 2026-12-29: Finger über Touch-Ereignisse statt Pointer-Ereignisse, weil nur dort `preventDefault` das Scrollen nach der Entscheidung sicher anhält.
 - 2026-12-29: MapLibre passt seine Größe nicht mehr selbst an (`trackResize: false`), sondern über `passen()` in `karte.js`. Sonst schrumpft die versteckte Karte auf 400 × 300 und springt beim Hinwischen.
