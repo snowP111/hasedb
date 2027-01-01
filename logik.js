@@ -321,13 +321,55 @@
   /** Im Vergleich: mehr als die Hälfte der Tage frei = fit, sonst müde. Ohne einen einzigen Eintrag schläft er. */
   const vergleichHaltung = (frei, tage, eintraege) => (!eintraege ? 'schlaf' : frei * 2 > tage ? 'fit' : 'muede');
 
+  // ---------------------------------------------------------------- Aussehen des Katers: die letzten 30 Tage (Regeln: DESIGN.md)
+  const FENSTER = 30, AB_TAGEN = 7;
+  /** Ein Tag für das Aussehen: 1 = nicht geschafft, 0 = geschafft, null = zählt nicht mit. Geschafft = frei oder mit „höchstens“ in der Grenze, heute dann erst, wenn der Tag vorbei ist */
+  function tagZaehlt(tage, ziele, k, hIso) {
+    const n = tage[k]; if (n === undefined || n === null) return null;
+    const g = grenzeAm(ziele, k) || 0;
+    return n > g ? 1 : g > 0 && k === hIso ? null : 0;
+  }
+  /** Anteil → Stufe: minus = prägt das Aussehen, plus = so weit darf er glänzen. Die Abstände sind so gewählt, dass ein Tag nie zwei Grenzen überspringt */
+  const stufeVon = (x) => (x >= 0.75 ? -3 : x >= 0.5 ? -2 : x >= 0.25 ? -1 : x >= 0.125 ? 0 : x >= 0.05 ? 1 : x > 0 ? 2 : 3);
+  /** Mit wenigen Einträgen wirkt eine Art noch nicht voll: ab 7 Tagen nimmt sie nur Glanz, ab 10 prägt sie, ab 12 gilt der ganze Anteil */
+  const DECKEL = { 7: 0.0499, 8: 0.1249, 9: 0.2499, 10: 0.4999, 11: 0.7499 };
+  /**
+   * Wie sieht der Kater aus? arten: [{ art, tage, ziele }] in fester Reihenfolge (sie entscheidet bei Gleichstand), nur was die Person verfolgt.
+   * Liefert { look: '' | 'fit' | Art, stufe: 0 bis 3, augen: 0 bis 3 rote Augen, heute: die Augen kommen nur vom heutigen Gras }.
+   * Nur aus den Einträgen gerechnet, damit er auf jedem Gerät gleich aussieht. Welche Art prägt, wird darum vom ersten Eintrag an Tag für Tag mitgezählt: Sie wechselt erst, wenn eine andere zwei Tage Vorsprung hat.
+   * Je Art steht alles für sich, nichts wird über Arten zusammengezählt.
+   */
+  function aussehen(arten, h) {
+    h = h || heute();
+    const hIso = iso(h), anfang = arten.flatMap((a) => Object.keys(a.tage)).filter((k) => k <= hIso).sort()[0];
+    const stand = arten.map((a) => ({ a, werte: [], n: 0, schlecht: 0, anteil: null })); let vorn = null;
+    if (anfang) for (let d = ausIso(anfang), k = anfang; k <= hIso; d = plusTage(d, 1), k = iso(d)) {
+      for (const s of stand) {
+        const w = tagZaehlt(s.a.tage, s.a.ziele, k, hIso); s.werte.push(w); if (w !== null) { s.n++; s.schlecht += w; }
+        const alt = s.werte.length > FENSTER ? s.werte[s.werte.length - 1 - FENSTER] : null; if (alt !== null) { s.n--; s.schlecht -= alt; }
+        s.anteil = s.n < AB_TAGEN ? null : Math.min(s.schlecht / s.n, DECKEL[s.n] || 1);
+      }
+      const da = stand.filter((s) => s.anteil !== null), erster = da.reduce((b, s) => (!b || s.anteil > b.anteil ? s : b), null);
+      if (!vorn || vorn.anteil === null) vorn = erster;
+      else if ((erster.anteil - vorn.anteil) * Math.min(erster.n, vorn.n) >= 2 - 1e-9) vorn = erster;
+    }
+    const je = stand.filter((s) => s.anteil !== null).map((s) => {
+      // Glanz: jeder geschaffte Tag ein Punkt, je 7 eine Stufe. Ein Ausrutscher kostet 6 Punkte, also höchstens eine Stufe, nicht alles
+      let p = 0; for (const w of s.werte.slice(-FENSTER)) if (w !== null) p = w ? Math.max(0, p - 6) : Math.min(21, p + 1);
+      const glanz = Math.floor(p / 7); return { glanz, wert: Math.max(Math.min(stufeVon(s.schlecht / s.n), glanz), 9 - s.n) };
+    });
+    const wert = je.length ? Math.min(Math.max(...je.map((x) => x.glanz)), ...je.map((x) => x.wert)) : 0;
+    const look = wert > 0 ? 'fit' : wert < 0 ? vorn.a.art : '', stufe = Math.abs(wert), gras = arten.some((a) => a.art === 'gras' && a.tage[hIso] > 0);
+    return { look, stufe, augen: look === 'gras' ? stufe : gras ? 1 : 0, heute: gras && look !== 'gras' };
+  }
+
   /** Darf die App von sich aus etwas laden? Nicht bei Datensparmodus oder langsamem Netz. Safari nennt beides nicht, dann zählt, wie lange der Stand gebraucht hat (ms). */
   function darfVoraus(verbindung, ms) {
     const v = verbindung || {};
     return !v.saveData && !/^(slow-2g|2g|3g)$/.test(v.effectiveType || '') && ms < 1500;
   }
 
-  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, berlin, plusIso, challenge, feier, istMeilenstein, rueckblick, alleZeilen, stelle, haltung, vergleichHaltung, offeneTage, gegenTat, rauchtageCsv, eintraegeCsv, sicherung, grenzeAm, zielTag, zielSerie, nochGestern, darfVoraus};
+  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, berlin, plusIso, challenge, feier, istMeilenstein, rueckblick, alleZeilen, stelle, haltung, vergleichHaltung, aussehen, offeneTage, gegenTat, rauchtageCsv, eintraegeCsv, sicherung, grenzeAm, zielTag, zielSerie, nochGestern, darfVoraus};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.Logik = api;
 })(typeof window !== 'undefined' ? window : globalThis);

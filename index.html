@@ -15,23 +15,23 @@
 <!-- Web Awesome (Dialog, Drawer, Schalter, Auswahl): nur Theme + Loader, lokal in vendor/ -->
 <link rel="stylesheet" href="vendor/webawesome/styles/themes/default.css">
 <script type="module" src="vendor/webawesome/webawesome.loader.js" data-webawesome="vendor/webawesome/"></script>
-<link rel="stylesheet" href="style.css?v=36">
+<link rel="stylesheet" href="style.css?v=37">
 <!-- Ohne diese Liste fände der Browser die Module erst eins nach dem anderen -->
-<link rel="modulepreload" href="kater.js?v=36">
-<link rel="modulepreload" href="seiten.js?v=36">
-<link rel="modulepreload" href="wischen.js?v=36">
-<link rel="modulepreload" href="symbole.js?v=36">
-<link rel="modulepreload" href="griff.js?v=36">
-<link rel="modulepreload" href="gefuehl.js?v=36">
-<link rel="modulepreload" href="erinnerung.js?v=36">
-<link rel="modulepreload" href="ablage.js?v=36">
-<link rel="modulepreload" href="arten.js?v=36">
-<link rel="modulepreload" href="speichern.js?v=36">
-<link rel="modulepreload" href="warten.js?v=36">
-<link rel="modulepreload" href="rueckblick.js?v=36">
-<link rel="modulepreload" href="welt/formen.js?v=36">
-<link rel="modulepreload" href="welt/figur.js?v=36">
-<link rel="modulepreload" href="welt/haeuser.js?v=36">
+<link rel="modulepreload" href="kater.js?v=37">
+<link rel="modulepreload" href="seiten.js?v=37">
+<link rel="modulepreload" href="wischen.js?v=37">
+<link rel="modulepreload" href="symbole.js?v=37">
+<link rel="modulepreload" href="griff.js?v=37">
+<link rel="modulepreload" href="gefuehl.js?v=37">
+<link rel="modulepreload" href="erinnerung.js?v=37">
+<link rel="modulepreload" href="ablage.js?v=37">
+<link rel="modulepreload" href="arten.js?v=37">
+<link rel="modulepreload" href="speichern.js?v=37">
+<link rel="modulepreload" href="warten.js?v=37">
+<link rel="modulepreload" href="rueckblick.js?v=37">
+<link rel="modulepreload" href="welt/formen.js?v=37">
+<link rel="modulepreload" href="welt/figur.js?v=37">
+<link rel="modulepreload" href="welt/haeuser.js?v=37">
 <!-- Homescreen-App am iPhone: WebKit meldet die Höhe dort um die Statusleiste zu klein, darunter blieb ein leerer Streifen.
      Darum die Bildschirmhöhe direkt nehmen (--hoch), noch vor dem ersten Bild. -->
 <script>if (navigator.standalone) { const setz = () => { const q = innerWidth > innerHeight, s = q ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); document.documentElement.style.setProperty('--hoch', s + 'px'); }; setz(); addEventListener('resize', setz); }</script>
@@ -39,7 +39,7 @@
 <body>
 
 <!-- ============================== Ladebildschirm: der Kater auf dem Dach vor dem Mond, sofort da (Zeichnung aus welt/figur.js, erzeugt von werkzeug/bilder.mjs) -->
-<div class="lade" id="lade" role="status" aria-label="Purrpose lädt"><svg viewBox="0 0 300 330" aria-hidden="true"><circle cx="150" cy="130" r="124" fill="#ffd76a" opacity=".13"/><circle cx="150" cy="130" r="100" fill="#ffdf8a"/><g fill="#f7c968"><circle cx="95" cy="100" r="15"/><circle cx="212" cy="150" r="11"/><circle cx="190" cy="68" r="8"/></g><svg x="62" y="58" width="172" height="200" viewBox="0 0 200 232" overflow="visible"><g id="lade-kater" class="kater-bild"><defs><linearGradient id="lkf" x1="0" y1="0" x2="0" y2="1"><stop offset=".25" stop-color="#e4def0"/><stop offset="1" stop-color="#c5bce0"/></linearGradient><clipPath id="lkk"><path d="M46 82C46 48 70 34 100 34C130 34 154 48 154 82C154 104 146 110 149 132C153 162 170 188 168 212C167 226 156 232 141 232H59C44 232 33 226 32 212C30 188 47 162 51 132C54 110 46 104 46 82Z"/></clipPath></defs><g class="wedel eilig" style="transform-origin:145px 220px"><path d="M140 220C184 228 196 206 192 166C188 130 190 96 194 72C198 54 216 56 214 74" fill="none" stroke="#e4def0" stroke-width="19" stroke-linecap="round"/><path d="M140 220C184 228 196 206 192 166C188 130 190 96 194 72C198 54 216 56 214 74" pathLength="100" fill="none" stroke="#998bd0" stroke-width="19" stroke-dasharray="0 52 7 11 7 11 12.1 99"/></g><g transform="translate(0 0)"><path d="M50 66C43 44 42 20 50 11C58 5 80 24 92 38Z" fill="#998bd0"/><path d="M57 46C53 35 52 25 56 21C61 20 71 29 76 36Z" fill="#f0909a" opacity=".85"/><path d="M108 38C117 27 130 14 139 16C148 20 153 42 149 66Z" fill="url(#lkf)"/><path d="M118 27C128 15 141 12 149 20C158 29 159 42 153 48C142 46 127 39 118 27Z" fill="#c5bce0"/></g><path d="M46 82C46 48 70 34 100 34C130 34 154 48 154 82C154 104 146 110 149 132C153 162 170 188 168 212C167 226 156 232 141 232H59C44 232 33 226 32 212C30 188 47 162 51 132C54 110 46 104 46 82Z" fill="url(#lkf)"/><g clip-path="url(#lkk)"><ellipse cx="68" cy="64" rx="35" ry="40" fill="#998bd0"/><ellipse cx="100" cy="206" rx="36" ry="56" fill="#fff" opacity=".5"/></g><g transform="translate(0 0)"><g class="auge" style="transform-origin:77px 80px"><ellipse cx="77" cy="80" rx="7.5" ry="10" fill="#1a1845"/><circle cx="79.4" cy="76" r="2.7" fill="#fff"/></g><g class="auge" style="transform-origin:123px 80px"><ellipse cx="123" cy="80" rx="7.5" ry="10" fill="#1a1845"/><circle cx="125.4" cy="76" r="2.7" fill="#fff"/></g><path d="M93 92.5q7-4 14 0q1.5 1.5-.4 3.4l-4.6 4.2q-2 1.7-4 0l-4.6-4.2q-1.9-1.9-.4-3.4Z" fill="#f0909a"/><path d="M89 103q5.5 6 11 .5q5.5 5.5 11-.5" fill="none" stroke="#1a1845" stroke-width="3.2" stroke-linecap="round"/></g><ellipse cx="78" cy="225" rx="20" ry="12" fill="#fff" opacity=".95"/><ellipse cx="122" cy="225" rx="20" ry="12" fill="#fff" opacity=".95"/></g></svg><path d="M12 318Q6 300 24 288L66 262Q76 254 92 254H208Q224 254 234 262L276 288Q294 300 288 318Z" fill="#e0685f"/><path d="M66 262Q76 254 92 254H208Q224 254 234 262L240 266H60Z" fill="#f48a78"/></svg><b>Purrpose</b></div>
+<div class="lade" id="lade" role="status" aria-label="Purrpose lädt"><svg viewBox="0 0 300 330" aria-hidden="true"><circle cx="150" cy="130" r="124" fill="#ffd76a" opacity=".13"/><circle cx="150" cy="130" r="100" fill="#ffdf8a"/><g fill="#f7c968"><circle cx="95" cy="100" r="15"/><circle cx="212" cy="150" r="11"/><circle cx="190" cy="68" r="8"/></g><svg x="62" y="58" width="172" height="200" viewBox="0 0 200 232" overflow="visible"><g id="lade-kater" class="kater-bild"><defs><linearGradient id="lkf" x1="0" y1="0" x2="0" y2="1"><stop data-m="hell" offset=".25" stop-color="#e4def0"/><stop data-m="tief" offset="1" stop-color="#c5bce0"/></linearGradient><clipPath id="lkk"><path data-m="umriss" d="M46 82C46 48 70 34 100 34C130 34 154 48 154 82C154 104 146 110 149 132C 153 162 170 188 168 212C 167 226 156 232 141 232H59C44 232 33 226 32 212C 30 188 47 162 51 132C54 110 46 104 46 82Z"/></clipPath></defs><g class="figur"><g data-m="form" data-c="form" transform="translate(100 232) scale(1 1) translate(-100 -232)"><g class="wedel eilig" style="transform-origin:145px 220px"><path data-m="schweif" d="M140 220C184 228 196 206 192 166C188 130 190 96 194 72C198 54 216 56 214 74" fill="none" stroke="#e4def0" stroke-width="19" stroke-linecap="round"/><path data-m="ringe" d="M140 220C184 228 196 206 192 166C188 130 190 96 194 72C198 54 216 56 214 74" pathLength="100" fill="none" stroke="#998bd0" stroke-width="19" stroke-dasharray="0 52 7 11 7 11 12.1 99"/></g><g data-m="ohren" data-c="ohren" transform="translate(0 0)"><g class="ohr-l" style="transform-origin:68px 48px"><path data-m="ohrl" d="M50 66C43 44 42 20 50 11C58 5 80 24 92 38Z" fill="#998bd0"/><path d="M57 46C53 35 52 25 56 21C61 20 71 29 76 36Z" fill="#f0909a" opacity=".85"/></g><g class="ohr-r" style="transform-origin:130px 50px"><path d="M108 38C117 27 130 14 139 16C148 20 153 42 149 66Z" fill="url(#lkf)"/><path data-m="knick" d="M118 27C128 15 141 12 149 20C158 29 159 42 153 48C142 46 127 39 118 27Z" fill="#c5bce0"/></g></g><path data-m="leib" d="M46 82C46 48 70 34 100 34C130 34 154 48 154 82C154 104 146 110 149 132C 153 162 170 188 168 212C 167 226 156 232 141 232H59C44 232 33 226 32 212C 30 188 47 162 51 132C54 110 46 104 46 82Z" fill="url(#lkf)"/><g clip-path="url(#lkk)" data-c="fell"><ellipse data-m="fleck" cx="68" cy="64" rx="35" ry="40" fill="#998bd0"/><ellipse data-m="brust" cx="100" cy="206" rx="36" ry="56" fill="#fff" opacity=".5"/></g><g data-m="kopf" data-c="kopf" transform="translate(0 0)"><g class="zuege" style="transform-origin:100px 96px"><g class="augen" data-augen="0false0"><g class="blick auge" style="transform-origin:77px 80px"><g class="pupille"><ellipse cx="77" cy="80" rx="7.5" ry="10" fill="#1a1845"/><circle cx="79.4" cy="76" r="2.7" fill="#fff"/></g></g><g class="blick auge" style="transform-origin:123px 80px"><g class="pupille"><ellipse cx="123" cy="80" rx="7.5" ry="10" fill="#1a1845"/><circle cx="125.4" cy="76" r="2.7" fill="#fff"/></g></g></g><path d="M93 92.5q7-4 14 0q1.5 1.5-.4 3.4l-4.6 4.2q-2 1.7-4 0l-4.6-4.2q-1.9-1.9-.4-3.4Z" fill="#f0909a"/><g class="mund" data-m="mund-ruhig"><path d="M89 103q5.5 6 11 .5q5.5 5.5 11-.5" fill="none" stroke="#1a1845" stroke-width="3.2" stroke-linecap="round"/></g></g></g><g class="pf-l"><ellipse data-m="pfl" cx="78" cy="225" rx="20" ry="12" fill="#fff" opacity=".95"/></g><g class="pf-r"><ellipse data-m="pfr" cx="122" cy="225" rx="20" ry="12" fill="#fff" opacity=".95"/></g></g></g></g></svg><path d="M12 318Q6 300 24 288L66 262Q76 254 92 254H208Q224 254 234 262L276 288Q294 300 288 318Z" fill="#e0685f"/><path d="M66 262Q76 254 92 254H208Q224 254 234 262L240 266H60Z" fill="#f48a78"/></svg><b>Purrpose</b></div>
 
 <!-- ============================== Anmeldung -->
 <div class="login" id="login" hidden>
@@ -110,11 +110,12 @@
     <div class="szene" id="ich-szene">
       <div class="meldungen"><button class="stand" hidden></button></div>
       <div class="dachboden"><button class="ding" id="zu-sorten" data-geh="sorten"><span class="ding-bild" id="ich-regal"></span><span>Sorten</span></button>
-        <button class="ich-kater" id="ich-kater" aria-label="Zubehör für den Kater"></button>
+        <button class="ich-kater" id="ich-kater" aria-label="Zubehör für Boris"></button>
         <button class="ding" id="zu-karte" data-geh="karte"><span class="ding-bild" id="ich-fernrohr"></span><span>Karte</span></button></div>
       <div class="arten" id="gw-liste" role="group" aria-label="Was du zählst" hidden></div>
     </div>
     <div class="platte">
+      <p class="hinweis woher" id="ich-woher"></p>
       <div class="raster">
         <div class="kammer" id="gewohnheiten">
           <h2>Was du zählst</h2>
@@ -301,11 +302,11 @@
 
 <script src="vendor/supabase/supabase.js"></script>
 <script src="vendor/chartjs/chart.umd.min.js"></script>
-<script src="config.js?v=36"></script>
-<script src="logik.js?v=36"></script>
-<script src="graph.js?v=36"></script>
-<script src="karte.js?v=36"></script>
-<script type="module" src="kater.js?v=36"></script>
-<script type="module" src="app.js?v=36"></script>
+<script src="config.js?v=37"></script>
+<script src="logik.js?v=37"></script>
+<script src="graph.js?v=37"></script>
+<script src="karte.js?v=37"></script>
+<script type="module" src="kater.js?v=37"></script>
+<script type="module" src="app.js?v=37"></script>
 </body>
 </html>
