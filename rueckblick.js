@@ -79,6 +79,11 @@ export async function bildAlsPng(d, zeug, o) {
 }
 
 /** Über das Menü des Geräts, sonst als Datei speichern. Abbrechen ist kein Fehler. */
+/** Text mit Link teilen. Ohne Teilen-Menü kommt beides in die Zwischenablage. Geht auch das nicht, steht der Link in der Meldung */
+export async function teileText(daten, meldung) {
+  if (navigator.share) try { await navigator.share(daten); return; } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(`${daten.text}\n${daten.url}`); meldung('Link kopiert'); } catch (e) { meldung(daten.url, 15000); }
+}
 export async function teile(blob, name, meldung, fertig = 'Bild gespeichert') {
   const daten = { files: [new File([blob], name, { type: blob.type || 'image/png' })] };
   if (navigator.share && navigator.canShare && navigator.canShare(daten)) {

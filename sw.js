@@ -2,7 +2,7 @@
 // Eigene Dateien tragen ihre Version in der Adresse, und jede Version hat ihren eigenen Speicher. Wer etwas in vendor/ oder schriften/ tauscht, muss die Version hochzählen
 const V = '38', CACHE = 'hasebau-v' + V, EIGENE = ['hasedb-', 'hasenbau-', 'hasebau-'];   // andere Apps auf derselben Domain behalten ihre Caches. Der Name bleibt, damit v34 den Speicher von v33 aufräumt
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest?v=5', 'icons/icon.svg?v=5', 'icons/icon-192.png?v=5', 'icons/icon-512.png?v=5', 'icons/apple-touch-icon.png?v=5',
-  ...['style.css', 'app.js', 'seiten.js', 'wischen.js', 'symbole.js', 'griff.js', 'gefuehl.js', 'erinnerung.js', 'ablage.js', 'arten.js', 'laden.js', 'speichern.js', 'warten.js', 'rueckblick.js', 'kater.js', 'logik.js', 'karte.js', 'graph.js', 'config.js', 'welt/formen.js', 'welt/figur.js', 'welt/haeuser.js'].map((d) => d + '?v=' + V),
+  ...['style.css', 'app.js', 'seiten.js', 'wischen.js', 'symbole.js', 'griff.js', 'gefuehl.js', 'erinnerung.js', 'ablage.js', 'arten.js', 'laden.js', 'bande.js', 'speichern.js', 'warten.js', 'rueckblick.js', 'kater.js', 'logik.js', 'karte.js', 'graph.js', 'config.js', 'welt/formen.js', 'welt/figur.js', 'welt/haeuser.js'].map((d) => d + '?v=' + V),
   'schriften/jost.woff2',
   'vendor/supabase/supabase.js', 'vendor/maplibre/maplibre-gl.js', 'vendor/maplibre/maplibre-gl.css', 'vendor/webawesome/webawesome.loader.js', 'vendor/webawesome/styles/themes/default.css', 'vendor/chartjs/chart.umd.min.js',
   // Das Theme holt diese über @import nach. Sie halten den ganzen Aufbau der Seite auf

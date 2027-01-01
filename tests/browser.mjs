@@ -25,6 +25,8 @@ export function datenbank() {
     orte: [{ id: 'a', user_id: LUCAS, name: 'Kiosk', kategorie: 'essen', notiz: '', geteilt: false, lat: 48.1497, lon: 11.4613 }] });
   for (const n of [10, 9, 8, 6, 4]) DB.setz(LUCAS, iso(n), n % 3 ? 0 : 2);
   DB.setz(PATONG, iso(1), 1);
+  // BANDEN=1: umbau-banden.sql ist gelaufen, beide sind in einer Bande. Ohne: die Datenbank von v37
+  if (process.env.BANDEN) { DB.banden = [{ id: 'b0', name: 'Unsere Bande', zeichen: 'pfote', leitung: LUCAS, mitglieder: [LUCAS, PATONG], code: 'ABCDEFGHJK' }]; DB.alleArten = true; }
   return DB;
 }
 
