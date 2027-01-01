@@ -193,10 +193,14 @@ F['Abmelden: Ungespeichertes wird genannt'] = async (ok) => {
 };
 
 F['Karte: öffnen, der Kater wartet nur dort'] = async (ok) => {
-  const G = await auf({ karte: true }); G.netz = { ms: 900, kbs: 1e5 }; await G.los(); await G.da(); await G.reiter('karte'); await pause(G, 1500); ok('der Kater wartet', (await text(G, '.warte-kater')) === 'Karte wird geladen …', await text(G, '.warte-kater')); await G.p.screenshot({ path: process.env.BILDER ? process.env.BILDER + '/karte.png' : undefined });
-  await G.reiter('sorten'); ok('beim Weggehen weg', !(await sichtbar(G, '.warte-kater'))); await G.reiter('karte'); await G.p.waitForFunction(() => window.__karte?.map.getSource('openmaptiles'), null, { timeout: 20000 }); await pause(G, 4500); ok('fertig: weg', !(await sichtbar(G, '.warte-kater')));
+  const G = await auf({ karte: true }); G.netz = { ms: 900, kbs: 1e5 }; await G.los(); await G.da(); await G.reiter('karte'); await G.p.waitForFunction(() => document.querySelector('.warte-kater')?.checkVisibility()).catch(() => {}); ok('der Kater wartet', (await text(G, '.warte-kater')) === 'Karte wird geladen …', await text(G, '.warte-kater')); await G.p.screenshot({ path: process.env.BILDER ? process.env.BILDER + '/karte.png' : undefined });
+  await G.reiter('sorten'); ok('beim Weggehen weg', !(await sichtbar(G, '.warte-kater'))); await G.reiter('karte'); await G.p.waitForFunction(() => window.__karte?.map.getSource('openmaptiles'), null, { timeout: 20000 }); ok('fertig: weg', await G.p.waitForFunction(() => !document.querySelector('.warte-kater')?.checkVisibility(), null, { timeout: 25000 }).then(() => true, () => false));
   ok('füllt die Seite', await G.p.evaluate(() => { const c = document.querySelector('#karte-map canvas'), e = document.querySelector('#karte-map'); return c.clientWidth === e.clientWidth && c.clientHeight === e.clientHeight; })); ok('Standort nie gefragt', await G.p.evaluate(() => window.__standort === 0));
-  await G.p.evaluate(() => document.querySelector('.mk').click()); await pause(G, 400); G.rufe.length = 0; await G.p.click('#ort-loeschen'); await pause(G, 400); await G.p.click('#bestaetigen-ja'); await pause(G, 750); ok('Ort löschen spricht', (await text(G, '#ort-loeschen')) === 'Wird gelöscht …'); await pause(G, 1800); ok('gelöscht', !(await G.p.$('.mk'))); return G;
+  await G.p.waitForSelector('.mk'); await G.p.evaluate(() => document.querySelector('.mk').click()); await pause(G, 400);
+  // Die Antwort kommt erst, wenn der Text geprüft ist. Mit festen Zeiten klappte das nur zwischen 400 und 1100 ms nach dem Tippen, unter Last war es dann mal rot
+  let los; const halt = new Promise((f) => { los = f; }), sonst = G.stoerung; G.stoerung = async (n, q) => { if (n === 'DELETE orte') await halt; return sonst(n, q); };
+  await G.p.click('#ort-loeschen'); await pause(G, 400); await G.p.click('#bestaetigen-ja'); ok('Ort löschen spricht', await G.p.waitForFunction(() => document.querySelector('#ort-loeschen').textContent === 'Wird gelöscht …').then(() => true, () => false)); ok('bis zur Antwort bleibt er stehen', !!(await G.p.$('.mk')));
+  los(); ok('gelöscht', await G.p.waitForSelector('.mk', { state: 'detached' }).then(() => true, () => false)); return G;
 };
 
 const faelle = Object.entries(F).filter(([n]) => n.includes(nur)); let i = 0;
