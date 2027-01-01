@@ -56,12 +56,21 @@ window.Karte = (function () {
   const ikon = (id, cls) => `<svg class="ikon ${cls || ''}" viewBox="0 0 24 24" aria-hidden="true">${IK[id] || IK.sonstiges}</svg>`;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+  /** Gewählt: sichtbar und für VoiceOver. */
+  const waehlt = (b, an) => { b.classList.toggle('aktiv', an); b.setAttribute('aria-pressed', an); };
+  // Filter und Orte sind Listen: Eingabetaste und Leertaste wirken wie ein Tipp, der Fokus bleibt auf der Zeile
+  for (const id of ['#filter', '#orte-liste']) $(id).addEventListener('keydown', (e) => {
+    const li = e.target.closest('li[role="button"]'); if (!li || (e.key !== 'Enter' && e.key !== ' ')) return;
+    const art = li.dataset.k ? 'k' : 'id', wert = li.dataset[art]; e.preventDefault(); li.click();
+    if (!li.isConnected) $(`${id} [data-${art}="${CSS.escape(wert)}"]`)?.focus();
+  });
+
   // ------------------------------------------------------------------ Vor dem Start
   const filterStand = () => lokal.get('filter', null) || Object.fromEntries(KAT.map((k) => [k.id, true]));
   function filterListe(f) {
     const alleAn = KAT.every((k) => f[k.id]);
-    $('#filter').innerHTML = `<li data-k="alle" class="${alleAn ? 'aktiv' : ''}">${ikon('alle')}<span>Alle</span></li>` +
-      KAT.map((k) => `<li data-k="${k.id}" class="${f[k.id] ? (alleAn ? '' : 'aktiv') : 'aus'}">${ikon(k.id)}<span>${k.name}</span></li>`).join('');
+    $('#filter').innerHTML = `<li data-k="alle" role="button" tabindex="0" aria-pressed="${alleAn}" class="${alleAn ? 'aktiv' : ''}">${ikon('alle')}<span>Alle</span></li>` +
+      KAT.map((k) => `<li data-k="${k.id}" role="button" tabindex="0" aria-pressed="${!alleAn && !!f[k.id]}" class="${f[k.id] ? (alleAn ? '' : 'aktiv') : 'aus'}">${ikon(k.id)}<span>${k.name}</span></li>`).join('');
   }
   /** Beim Hinwischen: Felder und Kompass stehen schon wie nach dem Start, die Karte selbst lädt erst nach dem Einrasten. */
   function vorschau() {
@@ -225,7 +234,7 @@ window.Karte = (function () {
   // ------------------------------------------------------------------ Reiter
   function zeigeReiter(r) {
     if (r !== 'karte' && window.innerWidth <= 820 && S.gewaehlt) schliesseOrt();
-    $$('.unterreiter button').forEach((b) => b.classList.toggle('aktiv', b.dataset.reiter === r));
+    $$('.unterreiter [data-reiter]').forEach((b) => waehlt(b, b.dataset.reiter === r));
     $$('#feld-links section').forEach((s) => { s.hidden = s.dataset.feld !== r; });
     $('#feld-links').classList.remove('zu');
     if (r === 'route') { fuellePunktWahl(); datenLaden(false).catch(() => {}); }
@@ -307,7 +316,7 @@ window.Karte = (function () {
     const q = ($('#orte-suche').value || '').toLowerCase().trim();
     const l = S.orte.filter((o) => !q || o.name.toLowerCase().includes(q) || (o.notiz || '').toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
-    $('#orte-liste').innerHTML = l.length ? l.map((o) => `<li data-id="${esc(o.id)}">${ikon(o.kategorie)}<div><div class="titel">${esc(o.name)}</div><div class="unter">${esc(katName(o.kategorie))}${o.geteilt ? ' · für alle' : ''}${eigen(o) ? '' : ' · von ' + esc(X.name(o.user_id))}</div></div></li>`).join('')
+    $('#orte-liste').innerHTML = l.length ? l.map((o) => `<li data-id="${esc(o.id)}" role="button" tabindex="0">${ikon(o.kategorie)}<div><div class="titel">${esc(o.name)}</div><div class="unter">${esc(katName(o.kategorie))}${o.geteilt ? ' · für alle' : ''}${eigen(o) ? '' : ' · von ' + esc(X.name(o.user_id))}</div></div></li>`).join('')
       : `<li class="leer">${S.orte.length ? 'Nichts gefunden.' : 'Noch keine Orte. Rechtsklick (iPhone: lange drücken) auf die Karte markiert einen Ort.'}</li>`;
   }
   $('#orte-suche').addEventListener('input', zeichneListe);
@@ -328,12 +337,12 @@ window.Karte = (function () {
     $('#f-notiz').value = o ? o.notiz || '' : '';
     $('#f-geteilt').checked = o ? !!o.geteilt : false;
     fKat = o ? o.kategorie : 'sonstiges';
-    $('#f-kategorie').innerHTML = KAT.map((k) => `<button type="button" data-k="${k.id}" class="${k.id === fKat ? 'aktiv' : ''}">${ikon(k.id)}${k.name}</button>`).join('');
+    $('#f-kategorie').innerHTML = KAT.map((k) => `<button type="button" data-k="${k.id}" aria-pressed="${k.id === fKat}" class="${k.id === fKat ? 'aktiv' : ''}">${ikon(k.id)}${k.name}</button>`).join('');
     $('#fenster-ort').open = true;
   }
   $('#f-kategorie').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    fKat = b.dataset.k; $$('#f-kategorie button').forEach((x) => x.classList.toggle('aktiv', x === b));
+    fKat = b.dataset.k; $$('#f-kategorie button').forEach((x) => waehlt(x, x === b));
   });
   $('#fenster-ort').addEventListener('wa-after-show', () => $('#f-name').focus());
   $('#form-ort').addEventListener('submit', async (e) => {
@@ -520,7 +529,7 @@ window.Karte = (function () {
   }
 
   $$('#modi button').forEach((b) => b.addEventListener('click', () => {
-    S.modus = b.dataset.modus; $$('#modi button').forEach((x) => x.classList.toggle('aktiv', x === b));
+    S.modus = b.dataset.modus; $$('#modi button').forEach((x) => waehlt(x, x === b));
     if (!$('#route-ergebnis').hidden) berechne();
   }));
   function fuellePunktWahl() {

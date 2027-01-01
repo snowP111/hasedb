@@ -152,11 +152,11 @@ F['Knopf und Snoop: neue Sorte'] = async (ok) => {
   ok('nur einmal geschickt', G.rufe.filter((r) => r === 'POST hases').length === 1, G.rufe.join()); ok('Snoop weg', !(await G.p.evaluate(() => !!document.querySelector('.warte-snoop:not([hidden])')))); ok('Meldung', /hinzugefügt/.test(await text(G, '#meldung-text'))); return G;
 };
 F['Knopf: schnelle Antwort bleibt stumm'] = async (ok) => {
-  const G = await auf(); await G.los(); await G.da(); await G.frisch(); await G.p.evaluate(async () => { const { warteAuf } = await import('./warten.js?v=31'); const b = document.createElement('button'); b.className = 'knopf'; b.textContent = 'Los'; document.body.append(b); window.__t = []; new MutationObserver(() => window.__t.push(b.textContent)).observe(b, { childList: true }); window.__r = await warteAuf(b, 'Dauert …', async () => 7); window.__b = b.outerHTML; });
+  const G = await auf(); await G.los(); await G.da(); await G.frisch(); await G.p.evaluate(async () => { const { warteAuf } = await import('./warten.js?v=32'); const b = document.createElement('button'); b.className = 'knopf'; b.textContent = 'Los'; document.body.append(b); window.__t = []; new MutationObserver(() => window.__t.push(b.textContent)).observe(b, { childList: true }); window.__r = await warteAuf(b, 'Dauert …', async () => 7); window.__b = b.outerHTML; });
   ok('kein Flackern', await G.p.evaluate(() => window.__t.length === 0 && window.__r === 7 && !/aria|style="[^"]/.test(window.__b)), await G.p.evaluate(() => window.__b)); return G;
 };
 F['Snoop: Weniger Bewegung'] = async (ok) => {
-  const G = await auf({ ruhig: true }); await G.los(); await G.da(); await G.frisch(); await G.p.evaluate(async () => { const { snoopWartet } = await import('./warten.js?v=31'); window.__ende = snoopWartet('Probe', 'graebt'); }); await pause(G, 1200);
+  const G = await auf({ ruhig: true }); await G.los(); await G.da(); await G.frisch(); await G.p.evaluate(async () => { const { snoopWartet } = await import('./warten.js?v=32'); window.__ende = snoopWartet('Probe', 'graebt'); }); await pause(G, 1200);
   ok('zu sehen und still', await G.p.evaluate(() => { const s = document.querySelector('.warte-snoop'); return s.checkVisibility() && s.getAnimations({ subtree: true }).length === 0; })); await G.p.evaluate(() => window.__ende()); return G;
 };
 F['Knopf: Challenge verlassen, Nachladen dazwischen'] = async (ok) => {

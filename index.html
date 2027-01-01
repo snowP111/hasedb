@@ -16,21 +16,24 @@
 <!-- Web Awesome (Dialog, Drawer, Schalter, Auswahl): nur Theme + Loader, lokal in vendor/ -->
 <link rel="stylesheet" href="vendor/webawesome/styles/themes/default.css">
 <script type="module" src="vendor/webawesome/webawesome.loader.js" data-webawesome="vendor/webawesome/"></script>
-<link rel="stylesheet" href="style.css?v=31">
+<link rel="stylesheet" href="style.css?v=32">
 <!-- Ohne diese Liste fände der Browser die Module erst eins nach dem anderen -->
-<link rel="modulepreload" href="snoop.js?v=31">
-<link rel="modulepreload" href="seiten.js?v=31">
-<link rel="modulepreload" href="wischen.js?v=31">
-<link rel="modulepreload" href="erinnerung.js?v=31">
-<link rel="modulepreload" href="ablage.js?v=31">
-<link rel="modulepreload" href="speichern.js?v=31">
-<link rel="modulepreload" href="warten.js?v=31">
-<link rel="modulepreload" href="rueckblick.js?v=31">
-<link rel="modulepreload" href="welt/formen.js?v=31">
-<link rel="modulepreload" href="welt/szene.js?v=31">
-<link rel="modulepreload" href="welt/welt.js?v=31">
-<link rel="modulepreload" href="welt/plan.js?v=31">
-<link rel="modulepreload" href="welt/hohl.js?v=31">
+<link rel="modulepreload" href="snoop.js?v=32">
+<link rel="modulepreload" href="seiten.js?v=32">
+<link rel="modulepreload" href="wischen.js?v=32">
+<link rel="modulepreload" href="symbole.js?v=32">
+<link rel="modulepreload" href="griff.js?v=32">
+<link rel="modulepreload" href="gefuehl.js?v=32">
+<link rel="modulepreload" href="erinnerung.js?v=32">
+<link rel="modulepreload" href="ablage.js?v=32">
+<link rel="modulepreload" href="speichern.js?v=32">
+<link rel="modulepreload" href="warten.js?v=32">
+<link rel="modulepreload" href="rueckblick.js?v=32">
+<link rel="modulepreload" href="welt/formen.js?v=32">
+<link rel="modulepreload" href="welt/szene.js?v=32">
+<link rel="modulepreload" href="welt/welt.js?v=32">
+<link rel="modulepreload" href="welt/plan.js?v=32">
+<link rel="modulepreload" href="welt/hohl.js?v=32">
 <!-- Homescreen-App am iPhone: WebKit meldet die Höhe dort um die Statusleiste zu klein, darunter blieb ein leerer Streifen.
      Darum die Bildschirmhöhe direkt nehmen (--hoch), noch vor dem ersten Bild. -->
 <script>if (navigator.standalone) { const setz = () => { const q = innerWidth > innerHeight, s = q ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); document.documentElement.style.setProperty('--hoch', s + 'px'); }; setz(); addEventListener('resize', setz); }</script>
@@ -125,24 +128,24 @@
     <div id="karte-map"></div>
     <aside class="feld links" id="feld-links">
       <nav class="unterreiter">
-        <button data-reiter="karte" class="aktiv">Filter</button><button data-reiter="orte">Orte</button><button data-reiter="route">Route</button>
+        <button data-reiter="karte" class="aktiv" aria-pressed="true">Filter</button><button data-reiter="orte" aria-pressed="false">Orte</button><button data-reiter="route" aria-pressed="false">Route</button>
         <button class="klein" id="filter-zu" aria-label="Ein- oder ausklappen" data-s="unten"></button>
       </nav>
       <section data-feld="karte">
-        <ul class="filter" id="filter"></ul>
+        <ul class="filter" id="filter" role="group" aria-label="Kategorien"></ul>
         <div class="feld-fuss"><button class="knopf voll" id="knopf-neu">Ort markieren</button></div>
       </section>
       <section data-feld="orte" hidden>
-        <input class="eingabe" id="orte-suche" placeholder="Suchen …" autocomplete="off">
-        <ul class="liste" id="orte-liste"></ul>
+        <input class="eingabe" id="orte-suche" aria-label="Ort suchen" placeholder="Suchen …" autocomplete="off">
+        <ul class="liste" id="orte-liste" role="group" aria-label="Orte"></ul>
       </section>
       <section data-feld="route" hidden>
         <div class="modi" id="modi">
-          <button data-modus="fuss" class="aktiv">Zu Fuß</button><button data-modus="rad">Rad</button><button data-modus="auto">Auto</button>
+          <button data-modus="fuss" class="aktiv" aria-pressed="true">Zu Fuß</button><button data-modus="rad" aria-pressed="false">Rad</button><button data-modus="auto" aria-pressed="false">Auto</button>
         </div>
-        <label class="beschr">Start</label>
+        <label class="beschr" for="route-start">Start</label>
         <div class="punkt-wahl"><select id="route-start"></select><button class="klein" data-klick="start" title="Auf der Karte wählen" aria-label="Start auf der Karte wählen" data-s="ziel"></button></div>
-        <label class="beschr">Ziel</label>
+        <label class="beschr" for="route-ziel">Ziel</label>
         <div class="punkt-wahl"><select id="route-ziel"></select><button class="klein" data-klick="ziel" title="Auf der Karte wählen" aria-label="Ziel auf der Karte wählen" data-s="ziel"></button></div>
         <button class="knopf voll" id="knopf-route">Route berechnen</button>
         <div class="ergebnis" id="route-ergebnis" hidden></div>
@@ -175,7 +178,7 @@
         <label class="beschr" for="f-name">Name</label>
         <input class="eingabe" id="f-name" maxlength="120" required autocomplete="off">
         <label class="beschr">Kategorie</label>
-        <div class="chips" id="f-kategorie"></div>
+        <div class="chips" id="f-kategorie" role="group" aria-label="Kategorie"></div>
         <label class="beschr" for="f-notiz">Notiz</label>
         <textarea class="eingabe" id="f-notiz" rows="3"></textarea>
         <wa-switch id="f-geteilt">Für alle sichtbar</wa-switch>
@@ -215,6 +218,10 @@
           <wa-switch id="er-challenges" disabled>Challenges</wa-switch>
           <button class="knopf" id="er-probe" data-wartet="Wird geschickt …" disabled>Probe schicken</button>
           <p class="hinweis" id="er-satz" role="status" hidden></p>
+        </div>
+        <div class="kammer" id="gefuehl" hidden>
+          <h2>Bedienung</h2>
+          <wa-switch id="opt-vibration">Vibration beim Tippen</wa-switch>
         </div>
         <div class="kammer">
           <h2>Karte</h2>
@@ -258,7 +265,7 @@
     <wa-radio appearance="button" value="">Alle</wa-radio><wa-radio appearance="button" value="ja">Mit</wa-radio><wa-radio appearance="button" value="nein">Ohne</wa-radio>
   </wa-radio-group>
   <label class="beschr">Terpene</label>
-  <div class="chips" id="f-terpene"></div>
+  <div class="chips" id="f-terpene" role="group" aria-label="Terpene"></div>
   <div class="knopfreihe" slot="footer">
     <button class="knopf" id="filter-reset">Zurücksetzen</button>
   </div>
@@ -276,11 +283,11 @@
 
 <script src="vendor/supabase/supabase.js"></script>
 <script src="vendor/chartjs/chart.umd.min.js"></script>
-<script src="config.js?v=31"></script>
-<script src="logik.js?v=31"></script>
-<script src="graph.js?v=31"></script>
-<script src="karte.js?v=31"></script>
-<script type="module" src="snoop.js?v=31"></script>
-<script type="module" src="app.js?v=31"></script>
+<script src="config.js?v=32"></script>
+<script src="logik.js?v=32"></script>
+<script src="graph.js?v=32"></script>
+<script src="karte.js?v=32"></script>
+<script type="module" src="snoop.js?v=32"></script>
+<script type="module" src="app.js?v=32"></script>
 </body>
 </html>

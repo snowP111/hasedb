@@ -144,6 +144,11 @@ ok('eigener tag je Art, Erinnerung unverändert', gezeigt.map((x) => x[1].tag).j
 for (const [n, l, soll] of [['App zu', [], 'neu https://x/hasedb/#smoke'], ['App offen', [fenster('https://x/hasedb/')], 'nachricht {"ansicht":"smoke"},fokus https://x/hasedb/'], ['Fokus verweigert', [fenster('https://x/hasedb/', false)], 'nachricht {"ansicht":"smoke"},neu https://x/hasedb/#smoke']]) {
   offen = l; geoeffnet = []; await ruf('notificationclick', { notification: { close() {}, data: { ansicht: 'smoke' } } }); ok('Challenge antippen: ' + n, geoeffnet.join() === soll, geoeffnet.join());
 }
+const heuteB = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
+ok('Erinnerung merkt sich ihren Tag, Challenge nicht', gezeigt.map((x) => x[1].data.tag).join() === `${heuteB},,,${heuteB},${heuteB}`, gezeigt.map((x) => x[1].data.tag).join());
+for (const [n, l, soll] of [['App zu', [], 'neu https://x/hasedb/#tag=2026-12-31'], ['App offen', [fenster('https://x/hasedb/')], 'nachricht {"tag":"2026-12-31"},fokus https://x/hasedb/'], ['Fokus verweigert', [fenster('https://x/hasedb/', false)], 'nachricht {"tag":"2026-12-31"},neu https://x/hasedb/#tag=2026-12-31']]) {
+  offen = l; geoeffnet = []; await ruf('notificationclick', { notification: { close() {}, data: { ansicht: '', tag: '2026-12-31' } } }); ok('Erinnerung antippen: ' + n, geoeffnet.join() === soll, geoeffnet.join());
+}
 // Übergang: neue Funktion, aber noch der Service Worker aus v26. Hier steht dessen push-Teil wörtlich
 const alt = {}, altGezeigt = [];
 vm.runInNewContext(`self.addEventListener('push', (e) => {

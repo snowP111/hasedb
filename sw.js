@@ -1,8 +1,8 @@
 // HaseBau – Service Worker: App-Dateien offline verfügbar. Die Startseite kommt aus dem Netz (nach 1 s aus dem Speicher), alles andere gleich aus dem Speicher:
 // Eigene Dateien tragen ihre Version in der Adresse, und jede Version hat ihren eigenen Speicher. Wer etwas in vendor/ oder schriften/ tauscht, muss die Version hochzählen
-const V = '31', CACHE = 'hasebau-v' + V, EIGENE = ['hasedb-', 'hasenbau-', 'hasebau-'];   // andere Apps auf derselben Domain behalten ihre Caches
+const V = '32', CACHE = 'hasebau-v' + V, EIGENE = ['hasedb-', 'hasenbau-', 'hasebau-'];   // andere Apps auf derselben Domain behalten ihre Caches
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest?v=4', 'icons/icon.svg?v=4', 'icons/icon-192.png?v=4', 'icons/icon-512.png?v=4', 'icons/apple-touch-icon.png?v=4',
-  ...['style.css', 'app.js', 'seiten.js', 'wischen.js', 'erinnerung.js', 'ablage.js', 'speichern.js', 'warten.js', 'rueckblick.js', 'snoop.js', 'logik.js', 'karte.js', 'graph.js', 'config.js', 'welt/plan.js', 'welt/hohl.js', 'welt/formen.js', 'welt/szene.js', 'welt/welt.js'].map((d) => d + '?v=' + V),
+  ...['style.css', 'app.js', 'seiten.js', 'wischen.js', 'symbole.js', 'griff.js', 'gefuehl.js', 'erinnerung.js', 'ablage.js', 'speichern.js', 'warten.js', 'rueckblick.js', 'snoop.js', 'logik.js', 'karte.js', 'graph.js', 'config.js', 'welt/plan.js', 'welt/hohl.js', 'welt/formen.js', 'welt/szene.js', 'welt/welt.js'].map((d) => d + '?v=' + V),
   'schriften/figtree.woff2', 'schriften/figtree-ext.woff2', 'schriften/bricolage-grotesque.woff2',
   'vendor/supabase/supabase.js', 'vendor/maplibre/maplibre-gl.js', 'vendor/maplibre/maplibre-gl.css', 'vendor/webawesome/webawesome.loader.js', 'vendor/webawesome/styles/themes/default.css', 'vendor/chartjs/chart.umd.min.js',
   // Das Theme holt diese über @import nach. Sie halten den ganzen Aufbau der Seite auf
@@ -29,11 +29,13 @@ self.addEventListener('push', (e) => {
   const aus = (w, sonst) => (typeof w === 'string' && w ? w : sonst);
   const titel = aus(d.titel, 'Snoop'), text = aus(d.text, 'Heute schon 🐰 geraucht?');
   const challenge = ['challenge-neu', 'challenge-ende'].includes(d.art);   // eigener tag je Art, sonst ersetzt eine Mitteilung die andere
-  e.waitUntil(self.registration.showNotification(titel, { body: text, icon: 'icons/icon-192.png?v=4', tag: challenge ? d.art : 'erinnerung', renotify: true, lang: 'de', data: { ansicht: challenge ? 'smoke' : '' } }));
+  // Eine Erinnerung gehört zu dem Tag, an dem sie ankommt (Berliner Zeit wie beim Versand, sie verfällt um Mitternacht). Angetippt wird sie vielleicht erst danach
+  let tag = ''; if (!challenge) try { tag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date()); } catch (x) { /* dann öffnet sich nur die App */ }
+  e.waitUntil(self.registration.showNotification(titel, { body: text, icon: 'icons/icon-192.png?v=4', tag: challenge ? d.art : 'erinnerung', renotify: true, lang: 'de', data: { ansicht: challenge ? 'smoke' : '', tag } }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const start = self.registration.scope;   // auf derselben Domain laufen auch andere Apps
-  const ansicht = (e.notification.data || {}).ansicht, ziel = start + (ansicht ? '#' + ansicht : '');   // Reiter: offene App per Nachricht, sonst über die Adresse
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((f) => { const da = f.find((c) => c.url.startsWith(start)); if (!da) return self.clients.openWindow(ziel); if (ansicht) da.postMessage({ ansicht }); return da.focus().catch(() => self.clients.openWindow(ziel)); }));
+  const { ansicht, tag } = e.notification.data || {}, ziel = start + (ansicht ? '#' + ansicht : tag ? '#tag=' + tag : '');   // Reiter: offene App per Nachricht, sonst über die Adresse
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((f) => { const da = f.find((c) => c.url.startsWith(start)); if (!da) return self.clients.openWindow(ziel); if (ansicht) da.postMessage({ ansicht }); else if (tag) da.postMessage({ tag }); return da.focus().catch(() => self.clients.openWindow(ziel)); }));
 });

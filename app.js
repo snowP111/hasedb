@@ -2,15 +2,18 @@
  * Sorten je Gruppe (Lucas + patong teilen eine Liste) mit Reviews je Person, Statistik,
  * Smoke-Counter je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, profile, orte, challenges, challenge_teilnahme). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=31';
-import { kopfbild } from './welt/szene.js?v=31';
-import { Welt } from './welt/welt.js?v=31';
-import { Seiten } from './seiten.js?v=31';
-import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=31';
-import { ablage, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=31';
-import { hintergrund } from './speichern.js?v=31';
-import { warteAuf, snoopWartet, wartet, pause } from './warten.js?v=31';
-import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
+import * as F from './welt/formen.js?v=32';
+import { kopfbild } from './welt/szene.js?v=32';
+import { Welt } from './welt/welt.js?v=32';
+import { Seiten } from './seiten.js?v=32';
+import { rege } from './symbole.js?v=32';
+import { griff } from './griff.js?v=32';
+import { gefuehl } from './gefuehl.js?v=32';
+import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=32';
+import { ablage, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=32';
+import { hintergrund } from './speichern.js?v=32';
+import { warteAuf, snoopWartet, wartet, pause } from './warten.js?v=32';
+import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=32';
 
 (function () {
   const C = window.HASE_CONFIG, L = window.Logik;
@@ -106,6 +109,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
   const schmal = matchMedia('(max-width: 820px)');
   function drawerSeite() { for (const d of $$('wa-drawer')) d.placement = schmal.matches ? 'bottom' : 'end'; }
   drawerSeite(); schmal.addEventListener('change', drawerSeite);
+  for (const d of $$('wa-drawer')) griff(d, ruhig);
+  const Gefuehl = gefuehl(window);
 
   // ------------------------------------------------------------------ Personen
   const ich = () => Z.user.id;
@@ -141,6 +146,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
     }
     if (vor !== bildVon()) neuesBild = true;
     if (lud && !Z.laedt) { if (Z.ansicht === 'smoke') neuesBild = true; else frisch.delete('smoke'); spaeteFeier(); }   // „Tage offen“ und Ergebnisse warten auf den frischen Stand
+    if (d) setTimeout(() => { erinnertNeu(); zumZiel(); });
     return !!d;
   }
   let ladeMs = Infinity;
@@ -212,6 +218,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
     const oben = el.closest('[id]'), d = [...el.attributes].filter((x) => x.name.startsWith('data-')).map((x) => `[${x.name}="${CSS.escape(x.value)}"]`).join('');
     return oben && d ? `#${CSS.escape(oben.id)} ${el.localName}${d}` : '';
   }
+  /** Nach einer Tat per Tastatur: Wird dabei neu gezeichnet, bleibt der Fokus auf demselben Knopf. */
+  function mitFokus(f) { const m = merkmal(document.activeElement); f(); if (m && document.activeElement === document.body) $(m)?.focus({ preventScroll: true }); }
   function zieheNach() {
     const s = $('#ansicht-' + Z.ansicht), f = document.activeElement, fokus = f && s.contains(f) && f !== s ? merkmal(f) : '';
     // Was oben im Bild steht, bleibt dort stehen, auch wenn darüber etwas dazukommt
@@ -279,11 +287,12 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
   /** aus = Rechteck eines Raums: Die neue Ansicht wächst aus ihm heraus. Ohne aus (Tab-Leiste) wechselt sie sofort. */
   function zeigeAnsicht(a, aus) {
     if (ausklang) ausklang();
+    merkeStelle();
     if (wisch.aktiv) { const r = wisch.r; wisch.weg(); if (r !== nummer(Z.ansicht)) Z.ansicht = REITER[r]; aufraeumen(); }   // Tipp mitten im Einrasten
     const alt = $('#ansicht-' + Z.ansicht), neu = $('#ansicht-' + a), wechsel = alt !== neu;
     setzeAnsicht(a);
-    neu.hidden = false; neu.scrollTop = 0; rollt();
-    zeichneAnsicht(a);
+    neu.hidden = false; zeichneAnsicht(a);
+    neu.scrollTop = wechsel ? stelle(a) : 0; rollt();
     const fertig = () => { ausklang = null; nurDiese(neu); if (a === 'karte') karteAuf(); };
     if (!aus || !wechsel || ruhig()) { fertig(); if (aus) neu.focus({ preventScroll: true }); return; }
     const r = neu.getBoundingClientRect();
@@ -296,7 +305,30 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
     ausklang = () => { clearTimeout(uhr); auf.onfinish = null; auf.cancel(); neu.classList.remove('kommt'); fertig(); };
     auf.onfinish = ende;
   }
-  $$('#reiter button').forEach((b) => b.addEventListener('click', () => zeigeAnsicht(b.dataset.ansicht)));
+  $$('#reiter button').forEach((b) => b.addEventListener('click', (e) => {
+    const a = b.dataset.ansicht, vor = nummer(Z.ansicht);
+    if (a === Z.ansicht && !wisch.aktiv && !ausklang) nachOben(); else zeigeAnsicht(a);
+    if (nummer(a) !== vor) Gefuehl.tipp(8);
+    if (e.detail) rege(b);                                                     // detail 0 = Tastatur
+  }));
+  // Jeder Reiter öffnet dort, wo man war. Nach 10 Minuten oder an einem neuen Tag wieder oben (stelle in logik.js). Statistik beginnt immer oben
+  const stellen = new Map(); let obenBis = 0;
+  const jetztStand = (y) => ({ y, zeit: Date.now(), tag: L.iso(L.heute()) });
+  function merkeStelle() { const s = $('#ansicht-' + Z.ansicht); if (s.classList.contains('werk') && !s.hidden) stellen.set(Z.ansicht, jetztStand(Date.now() < obenBis ? 0 : s.scrollTop)); obenBis = 0; }
+  const stelle = (a) => (a === 'statistik' ? 0 : L.stelle(stellen.get(a), Date.now(), L.iso(L.heute())));
+  /** Noch einmal auf den aktiven Reiter: nach oben. */
+  function nachOben() {
+    const s = $('#ansicht-' + Z.ansicht); fahne(-1);
+    if (frisch.get(Z.ansicht) !== stand()) zeichneAnsicht(Z.ansicht);
+    if (Z.ansicht === 'karte') karteAuf();
+    obenBis = Date.now() + 500; s.scrollTo({ top: 0, behavior: ruhig() ? 'auto' : 'smooth' });
+  }
+  let wegSeit = null;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { wegSeit = jetztStand(1); return; }
+    const lang = wegSeit && !L.stelle(wegSeit, Date.now(), L.iso(L.heute())), f = document.activeElement; wegSeit = null; if (!lang) return;
+    stellen.clear(); if (!wisch.aktiv && !$('wa-drawer[open], wa-dialog[open]') && !(f && f.matches('input, textarea, select'))) $('#ansicht-' + Z.ansicht).scrollTop = 0;
+  });
   function setzeAnsicht(a) {
     if (a !== 'karte' && karteEnde) { karteEnde(); karteEnde = null; }
     Z.ansicht = a; fahne(-1); document.body.dataset.ansicht = a; markiere(nummer(a));
@@ -361,7 +393,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
     for (const i of [l, r]) {
       const s = seite(i); if (!s.hidden) continue;
       if (s.id === 'ansicht-karte') window.Karte.vorschau(); else zeichneVorab(REITER[i]);
-      s.hidden = false; s.scrollTop = 0;
+      s.hidden = false; s.scrollTop = stelle(REITER[i]);
     }
     REITER.forEach((_, i) => { const s = seite(i); if (!s.hidden) s.style.transform = `translate3d(${x(i)}px,0,0)`; });
     // Die weichen Kanten oben und unten gehören zur Seite: Sie wandern mit, wenn der Nachbar keine hat
@@ -384,12 +416,14 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
     beginn() { if (ausklang) ausklang(); if (!ruhig()) document.body.classList.add('wischt'); welt.los(); },
     fertig(r) {
       const alt = seite(nummer(Z.ansicht)), neu = seite(r), fokus = alt.contains(document.activeElement), kante = $('#oberkante');
+      if (alt !== neu) merkeStelle();
       aufraeumen();
-      if (alt !== neu) { setzeAnsicht(REITER[r]); if (neu.hidden) { neu.hidden = false; neu.scrollTop = 0; } } else markiere(r);
+      if (alt !== neu) { setzeAnsicht(REITER[r]); if (neu.hidden) { neu.hidden = false; neu.scrollTop = stelle(REITER[r]); } } else markiere(r);
       nurDiese(neu);
       kante.style.transition = 'none'; rollt(); void kante.offsetWidth; kante.style.transition = '';   // nicht über der neuen Seite ausblenden
       if (frisch.get(Z.ansicht) !== stand()) zeichneAnsicht(Z.ansicht); else { bereiteVor(); feiereChallenge(); }
       if (alt === neu) return;
+      Gefuehl.tipp(8); rege($$('#reiter button')[r]);                          // erst jetzt, nach dem Einrasten
       if (fokus) neu.focus({ preventScroll: true });
       if (Z.ansicht === 'karte') karteAuf();
     },
@@ -468,9 +502,9 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
     const g = e.target.closest('[data-geh]'); if (g) { zeigeAnsicht(g.dataset.geh); return; }
     const h = e.target.closest('[data-hase]'); if (h) { details(Z.hases.find((x) => x.id === +h.dataset.hase)); return; }
     const sm = e.target.closest('[data-smoke]');
-    if (sm) { const k = L.iso(L.heute()); freude = true; speichereTag(k, { schritt: sm.dataset.smoke === 'plus' ? 1 : -1 }); }
+    if (sm) { Gefuehl.tipp(12); const k = L.iso(L.heute()); freude = true; speichereTag(k, { schritt: sm.dataset.smoke === 'plus' ? 1 : -1 }); }
   });
-  $('#start-frei').addEventListener('click', () => { freude = true; speichereTag(L.iso(L.heute()), { wert: 0 }); });
+  $('#start-frei').addEventListener('click', () => { Gefuehl.tipp(12); freude = true; speichereTag(L.iso(L.heute()), { wert: 0 }); });
 
   // ------------------------------------------------------------------ Sorten (Datenbank + Filter & Suche)
   function filterLesen() {
@@ -503,7 +537,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
     const b = e.target.closest('button[data-t]'); if (!b) return;
     const t = b.dataset.t, l = Z.filter.terpene;
     Z.filter.terpene = l.includes(t) ? l.filter((x) => x !== t) : [...l, t];
-    zeichneSorten();
+    mitFokus(zeichneSorten);
   });
   for (const [id, feld] of [['#f-bestrahlt', 'bestrahlt'], ['#f-review', 'mitReview']]) {
     $(id).addEventListener('change', (e) => {
@@ -524,9 +558,9 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
   $('#sorte-neu').addEventListener('click', () => formular(null));
 
   // ------------------------------------------------------------------ Blatt: Details, Formular
-  function blatt(titel, html) { const d = $('#blatt'), i = $('#blatt-inhalt'); d.label = titel; delete i.dataset.sorte; i.onclick = i.oninput = i.onchange = null; i.innerHTML = html; d.open = true; }
+  function blatt(titel, html) { const d = $('#blatt'), i = $('#blatt-inhalt'); d.label = titel; delete i.dataset.sorte; delete i.dataset.erinnert; i.onclick = i.oninput = i.onchange = null; i.innerHTML = html; d.open = true; }
   function blattZu() { $('#blatt').open = false; }
-  $('#blatt').addEventListener('wa-after-hide', (e) => { if (e.target.id === 'blatt') $('#blatt-inhalt').innerHTML = ''; });
+  $('#blatt').addEventListener('wa-after-hide', (e) => { if (e.target.id === 'blatt') { $('#blatt-inhalt').innerHTML = ''; delete $('#blatt-inhalt').dataset.erinnert; } });
 
   const finde = (id) => Z.hases.find((x) => x.id === id);
   // ---- Speichern ohne Warten (speichern.js). Der Text liegt als Entwurf auf dem Gerät, bis der Server ihn hat
@@ -572,7 +606,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
     function schreiben(text, angefangen) {
       const box = inhalt.querySelector(`.review[data-person="${ich()}"]`);
       box.querySelector('.review-text').outerHTML = `${angefangen ? '<div class="entwurf"><span>Noch nicht gespeichert</span><button class="verlinkt" data-aktion="verwerfen">Verwerfen</button></div>' : ''}
-        <textarea class="eingabe" rows="5" placeholder="Geschmack, Wirkung, Preis-Leistung …">${esc(text)}</textarea>
+        <textarea class="eingabe" rows="5" aria-label="Dein Review" placeholder="Geschmack, Wirkung, Preis-Leistung …">${esc(text)}</textarea>
         <div class="knopfreihe"><button class="knopf voll" data-aktion="review-speichern">Review speichern</button></div>`;
       box.querySelector('[data-aktion="review"]').hidden = true;
       return box.querySelector('textarea');
@@ -613,11 +647,11 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
     const vor = (feld, sonst) => esc(neu || alt ? w[feld] || '' : sonst);
     blatt(neu ? 'Neuer Eintrag' : 'Eintrag bearbeiten', `<form id="hase-form">
       ${alt ? `<div class="entwurf"><span>${neu ? 'Angefangener Eintrag' : 'Noch nicht gespeichert'}</span><button class="verlinkt" type="button" id="form-verwerfen">Verwerfen</button></div>` : ''}
-      <label class="beschr">Name</label><input class="eingabe" name="name" placeholder="z. B. Lava Cake" value="${vor('name', h?.name)}" autocomplete="off">
-      <div class="zwei-felder"><div><label class="beschr">THC (%)</label><input class="eingabe" name="thc" inputmode="decimal" placeholder="z. B. 24,5" value="${vor('thc', h && zahl(h.thc, 2).replace(/,?0+$/, ''))}"></div>
+      <label class="beschr" for="form-name">Name</label><input class="eingabe" id="form-name" name="name" placeholder="z. B. Lava Cake" value="${vor('name', h?.name)}" autocomplete="off">
+      <div class="zwei-felder"><div><label class="beschr" for="form-thc">THC (%)</label><input class="eingabe" id="form-thc" name="thc" inputmode="decimal" placeholder="z. B. 24,5" value="${vor('thc', h && zahl(h.thc, 2).replace(/,?0+$/, ''))}"></div>
       <div><wa-radio-group id="form-bestrahlt" label="Bestrahlt" orientation="horizontal" value="${(neu || alt ? w.bestrahlt === 'ja' : h.bestrahlt) ? 'ja' : 'nein'}"><wa-radio appearance="button" value="nein">Nein</wa-radio><wa-radio appearance="button" value="ja">Ja</wa-radio></wa-radio-group></div></div>
-      <label class="beschr">Terpene</label><input class="eingabe" name="terpene" placeholder="durch Komma getrennt, z. B. Myrcen, Limonen" value="${vor('terpene', h?.terpene)}" autocomplete="off">
-      ${neu ? `<label class="beschr">Dein Review (optional)</label><textarea class="eingabe" name="review" rows="3" placeholder="Wie war's?">${vor('review')}</textarea>` : ''}
+      <label class="beschr" for="form-terpene">Terpene</label><input class="eingabe" id="form-terpene" name="terpene" placeholder="z. B. Myrcen, Limonen" value="${vor('terpene', h?.terpene)}" autocomplete="off">
+      ${neu ? `<label class="beschr" for="form-review">Dein Review (optional)</label><textarea class="eingabe" id="form-review" name="review" rows="3" placeholder="Wie war's?">${vor('review')}</textarea>` : ''}
       <p class="fehler" id="form-fehler"></p>
       <div class="knopfreihe"><button class="knopf voll" type="submit">${neu ? 'Hinzufügen' : 'Speichern'}</button>${neu ? '' : '<button class="knopf" type="button" id="form-abbrechen">Abbrechen</button>'}</div></form>`);
     const form = $('#hase-form');
@@ -816,6 +850,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
   $('#kalender').addEventListener('click', (e) => { const b = e.target.closest('[data-tag]'); if (!b || b.disabled) return; Z.tag = b.dataset.tag; zeichneSmoke(); });
   $('#tag-editor').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ed]'); if (!b || b.disabled) return;
+    if (b.dataset.ed !== 'weg') Gefuehl.tipp(12);
     speichereTag(Z.tag, { plus: { schritt: 1 }, minus: { schritt: -1 }, frei: { wert: 0 }, weg: { wert: null } }[b.dataset.ed]);
   });
 
@@ -841,6 +876,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
     try { localStorage.setItem(AUS_KEY(), JSON.stringify(ausgeblendet.tage)); } catch (e) { /* dann bis zum Schließen der App */ }
     zeichneOffene();
   });
+  const durchWahl = (n) => `<div class="durch-wahl"><button class="knopf voll" data-nach="frei">Rauchfrei</button>
+        <div class="heute"><div class="zaehler" role="group" aria-label="Anzahl"><button data-nach="minus" aria-label="Eins weniger" ${n > 1 ? '' : 'disabled'}>−1</button><output>${n}</output><button data-nach="plus" aria-label="Eins mehr">+1</button></div><button class="knopf" data-nach="zahl">${n}× eintragen</button></div></div>`;
   /** Nacheinander durch die offenen Tage: rauchfrei, eine Zahl oder überspringen. */
   function nachtragen() {
     const liste = offeneTage(); if (!liste.length) return;
@@ -851,13 +888,12 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
       const k = liste[i];
       const vor = letzter ? `<div class="entwurf"><span>${esc(letzter.text)}</span><button class="verlinkt" data-nach="zurueck">Rückgängig</button></div>` : '';
       blatt(k ? tagName(k) : 'Fertig', k ? `${vor}<p class="hinweis">Tag ${i + 1} von ${liste.length}</p>
-        <div class="durch-wahl"><button class="knopf voll" data-nach="frei">Rauchfrei</button>
-        <div class="heute"><div class="zaehler" role="group" aria-label="Anzahl"><button data-nach="minus" aria-label="Eins weniger" ${anzahl > 1 ? '' : 'disabled'}>−1</button><output>${anzahl}</output><button data-nach="plus" aria-label="Eins mehr">+1</button></div><button class="knopf" data-nach="zahl">${anzahl}× eintragen</button></div></div>
+        ${durchWahl(anzahl)}
         <div class="knopfreihe"><button class="knopf" data-nach="weiter">Überspringen</button></div>`
         : `${vor}<div class="knopfreihe"><button class="knopf" data-nach="zu">Schließen</button></div>`);
       $('#blatt-inhalt').onclick = (e) => {
         const b = e.target.closest('[data-nach]'); if (!b || b.disabled) return;
-        const art = b.dataset.nach;
+        const art = b.dataset.nach; if (['frei', 'zahl', 'plus', 'minus'].includes(art)) Gefuehl.tipp(12);
         if (art === 'zu') { blattZu(); return; }
         if (art === 'plus') anzahl = Math.min(200, anzahl + 1);
         if (art === 'minus') anzahl = Math.max(1, anzahl - 1);
@@ -869,12 +905,41 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
           letzter = f ? { i, f, text: `${tagName(k)}: ${wertText(n)}` } : null;
           if (f) { i++; anzahl = 1; }
         }
-        zeige();
+        mitFokus(zeige);
       };
     }
     zeige();
   }
   $('#offene-los').addEventListener('click', nachtragen);
+
+  // ------------------------------------------------------------------ Erinnerung angetippt: genau diesen Tag beantworten. Trägt nie von selbst etwas ein
+  function zeigeErinnert(k) {
+    const h = L.iso(L.heute()), i = $('#blatt-inhalt'); if (k > h) k = h;      // Gerät in einer anderen Zeitzone
+    if (A.konflikte().some((x) => x.tag === k)) { zeigeKlaerung(); return; }
+    const d = L.ausIso(k), da = A.tage()[k]; let anzahl = 1;
+    blatt(`${k === h ? 'Heute' : k === L.plusIso(h, -1) ? 'Gestern' : WT[d.getDay()]}, ${d.getDate()}. ${MONATE[d.getMonth()]}`,
+      da === undefined ? durchWahl(1) : `<div class="zahlen erinnert"><div><b>${wertText(da)}</b>schon eingetragen</div></div><div class="knopfreihe"><button class="knopf" data-nach="zu">Schließen</button></div>`);
+    if (da === undefined) i.dataset.erinnert = k;
+    i.onclick = (e) => {
+      const b = e.target.closest('[data-nach]'); if (!b || b.disabled) return;
+      const art = b.dataset.nach; if (art === 'zu') { blattZu(); return; }
+      Gefuehl.tipp(12);
+      if (art === 'plus' || art === 'minus') {
+        anzahl = Math.max(1, Math.min(200, anzahl + (art === 'plus' ? 1 : -1)));
+        i.querySelector('output').textContent = anzahl; i.querySelector('[data-nach="minus"]').disabled = anzahl < 2; i.querySelector('[data-nach="zahl"]').textContent = `${anzahl}× eintragen`;
+        return;
+      }
+      if (i.dataset.erinnert !== k) return;                                    // zweiter Tipp, während das Blatt zugeht
+      delete i.dataset.erinnert; freude = k === h;
+      speichereTag(k, { wert: art === 'frei' ? 0 : anzahl });
+      if (i.querySelector('[data-nach]')) blattZu();                           // sonst steht dort jetzt die Rückfrage
+    };
+  }
+  /** Frischer Stand: Hat ein anderes Gerät den Tag schon eingetragen, zeigt das offene Blatt nur noch den Stand. Nie unter dem Finger. */
+  function erinnertNeu() {
+    const k = $('#blatt-inhalt').dataset.erinnert; if (!k || !$('#blatt').open || (A.tage()[k] === undefined && !A.konflikte().some((x) => x.tag === k))) return;
+    if (finger) setTimeout(erinnertNeu, 250); else zeigeErinnert(k);
+  }
 
   // ------------------------------------------------------------------ Meine Daten sichern: nur Eigenes und die eigene Sortenliste
   async function datenSichern() {
@@ -1039,10 +1104,10 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
     const rennen = `<h2>Serie</h2><div class="rennen" role="img" aria-label="${esc(rennReihe.map((i) => `${name(ps[i])} ${v.serien[i]} Tage`).join(', '))}">${rennReihe.map((i) =>
       `<div class="bahn${ps[i] === ich() ? ' ich' : ''}"><span class="bahn-name">${esc(name(ps[i]))}</span><div class="bahn-spur" data-renner="${esc(ps[i])}" data-anteil="${v.serien[i] / maxSerie}"></div><span class="bahn-wert">${v.serien[i]}</span></div>`).join('')}</div>`;
     el.innerHTML = rennen + `<div class="box-kopf"><h2>Vergleich</h2><wa-radio-group id="vgl-n" label="Zeitraum" orientation="horizontal" value="${n}">${[7, 30, 90].map((x) => `<wa-radio appearance="button" value="${x}">${x} Tage</wa-radio>`).join('')}</wa-radio-group></div>
-      <table class="vgl-tabelle rangliste"><thead><tr><th></th>${SP.map((s) => `<th><button data-vs="${s.k}" class="${s === sp ? 'aktiv' : ''}">${s.t}</button></th>`).join('')}</tr></thead><tbody>
+      <table class="vgl-tabelle rangliste"><thead><tr><th></th>${SP.map((s) => `<th><button data-vs="${s.k}" aria-pressed="${s === sp}" class="${s === sp ? 'aktiv' : ''}">${s.t}</button></th>`).join('')}</tr></thead><tbody>
       ${reihe.map((i, platz) => `<tr class="${ps[i] === ich() ? 'ich' : ''}"><td><span class="platz">${platz + 1}</span>${esc(name(ps[i]))}<small>${v.eingetragen[i]} / ${n} eingetragen</small></td>${SP.map((s, k) => `<td class="${bester[k][i] ? 'besser' : ''}">${s.f(s.w[i])}</td>`).join('')}</tr>`).join('')}
       </tbody></table>
-      <div class="vgl-mit"><span class="beschr-inline">Du und</span><div class="chips" id="vgl-mit">${andere.map((p) => `<button data-p="${esc(p)}" class="${p === Z.vglMit ? 'aktiv' : ''}">${esc(name(p))}</button>`).join('')}</div></div>
+      <div class="vgl-mit"><span class="beschr-inline">Du und</span><div class="chips" id="vgl-mit">${andere.map((p) => `<button data-p="${esc(p)}" aria-pressed="${p === Z.vglMit}" class="${p === Z.vglMit ? 'aktiv' : ''}">${esc(name(p))}</button>`).join('')}</div></div>
       <div class="raster">
         <div><div class="box-kopf"><h2>Pro Tag</h2><span class="leise">${zwei.map((p, i) => `<span class="punkt${i ? ' zweit' : ''}"></span>${esc(name(p))}`).join(' &nbsp; ')}</span></div><div id="vgl-tag"></div></div>
         <div><h2>Nach Wochentag</h2><div id="vgl-woche"></div></div>
@@ -1069,8 +1134,8 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
       if (vorab) lauf(); else requestAnimationFrame(() => requestAnimationFrame(lauf));
     });
     $('#vgl-n').addEventListener('change', (e) => { Z.vglTage = +e.target.closest('wa-radio-group').value; zeichneVergleich(); });
-    el.querySelector('thead').onclick = (e) => { const b = e.target.closest('[data-vs]'); if (!b) return; Z.vglSort = b.dataset.vs; zeichneVergleich(); };
-    $('#vgl-mit').onclick = (e) => { const b = e.target.closest('[data-p]'); if (!b) return; Z.vglMit = b.dataset.p; zeichneVergleich(); };
+    el.querySelector('thead').onclick = (e) => { const b = e.target.closest('[data-vs]'); if (!b) return; Z.vglSort = b.dataset.vs; mitFokus(zeichneVergleich); };
+    $('#vgl-mit').onclick = (e) => { const b = e.target.closest('[data-p]'); if (!b) return; Z.vglMit = b.dataset.p; mitFokus(zeichneVergleich); };
   }
 
   // ------------------------------------------------------------------ Einstellungen
@@ -1151,10 +1216,13 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
   $('#opt-3d').addEventListener('change', (e) => { if (!window.Karte.gestartet()) try { localStorage.setItem('hasedb.karte.3d', JSON.stringify(e.target.checked)); } catch (err) { /* egal */ } });
   $('#knopf-daten').addEventListener('click', () => { if (!window.Karte.gestartet()) meldung('Öffne zuerst einmal die Karte'); });
 
+  $('#gefuehl').hidden = !Gefuehl.kann; $('#opt-vibration').checked = Gefuehl.an;
+  $('#opt-vibration').addEventListener('change', (e) => { Gefuehl.setze(e.target.checked); Gefuehl.tipp(12); });
+
   function fragNachName() {
     blatt('Wie heißt du?', `<form id="name-form">
       <p class="hinweis">Erscheint bei Reviews, im Vergleich und bei deinen Orten.</p>
-      <label class="beschr">Name</label><input class="eingabe" name="n" maxlength="40" value="${esc(name(ich()))}" autocomplete="off">
+      <label class="beschr" for="name-neu">Name</label><input class="eingabe" id="name-neu" name="n" maxlength="40" value="${esc(name(ich()))}" autocomplete="off">
       <div class="knopfreihe"><button class="knopf voll" type="submit">Speichern</button></div></form>`);
     $('#name-form').onsubmit = (e) => { e.preventDefault(); if (nameSpeichern(e.target.n.value)) blattZu(); };
   }
@@ -1186,12 +1254,21 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=31';
   window.addEventListener('offline', () => { if (A && !Z.getrennt) { neuesBild = true; leise(); } });
   window.addEventListener('online', () => { if (A) nachholenVomNetz(); });
   window.addEventListener('storage', (e) => { if (A) A.andererTab(e.key); });
-  // Mitteilung zur Challenge angetippt: sw.js schickt der offenen App eine Nachricht oder öffnet sie mit „#smoke“
+  // Mitteilung angetippt: sw.js schickt der offenen App eine Nachricht oder öffnet sie mit „#smoke“ (Challenge) oder „#tag=JJJJ-MM-TT“ (Erinnerung)
   let ziel = '', bereit = false;   // erst nach dem Laden wechseln, bis dahin bleibt das Ziel gemerkt
-  function zumZiel() { if (!ziel || !bereit) return; const a = ziel; ziel = ''; blattZu(); if (Z.ansicht !== a) zeigeAnsicht(a); }
-  function ausAdresse() { if (location.hash !== '#smoke') return; ziel = 'smoke'; history.replaceState(null, '', location.pathname + location.search); zumZiel(); }
+  const istTag = (t) => typeof t === 'string' && /^\d{4}-\d\d-\d\d$/.test(t) && L.iso(L.ausIso(t)) === t;
+  function zumZiel() {
+    if (!ziel || !bereit) return;
+    if (ziel === 'smoke') { ziel = ''; blattZu(); stellen.delete('smoke'); if (Z.ansicht !== 'smoke') zeigeAnsicht('smoke'); return; }
+    // Die Frage nach dem Tag braucht einen Stand und wartet, solange ein anderes Fenster zugeht oder jemand darin schreibt
+    if (Z.getrennt || $$('wa-drawer[open], wa-dialog[open]').some((d) => d.id !== 'blatt' || d.querySelector('input, textarea') || d.shadowRoot?.querySelector('.hide'))) return;
+    const k = ziel; ziel = ''; customElements.whenDefined('wa-drawer').then(() => zeigeErinnert(k));
+  }
+  document.addEventListener('wa-after-hide', () => setTimeout(zumZiel));
+  function setzeZiel(d) { const z = d.ansicht === 'smoke' ? 'smoke' : istTag(d.tag) ? d.tag : ''; if (z) { ziel = z; zumZiel(); } }
+  function ausAdresse() { const t = location.hash.match(/^#(smoke|tag=(.+))$/); if (!t) return; history.replaceState(null, '', location.pathname + location.search); setzeZiel({ ansicht: t[1], tag: t[2] }); }
   ausAdresse(); window.addEventListener('hashchange', ausAdresse);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.ansicht === 'smoke') { ziel = 'smoke'; zumZiel(); } });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data) setzeZiel(e.data); });
   async function starten(user) {
     Z.user = user;
     // Einträge eines anderen Kontos: nie anzeigen, nie unter diesem speichern. Nur die Anzahl nennen
