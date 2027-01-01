@@ -82,6 +82,10 @@ grant execute on function public.geraet_eintragen(text, text, text, time, time, 
 
 -- ---------------------------------------------------------------- Fällige Erinnerungen belegen (nur die Funktion „erinnerung“)
 -- Wortgleich mit umbau-erinnerung.sql, damit die Reihenfolge der Dateien egal ist.
+-- umbau-alle-arten.sql hat eine neuere Fassung. Ist sie da, bleibt sie: Diese Datei dreht sie nicht zurück.
+do $wenn$ begin
+  if to_regprocedure('public.challenge_starten(date,integer,text)') is not null then return; end if;
+  execute $alt$
 create or replace function public.geraete_belegen(p_jetzt timestamptz default now())
 returns table (id uuid, adresse text, p256dh text, auth text, rest_sekunden integer)
 language sql volatile security definer set search_path = '' as $$
@@ -99,6 +103,8 @@ language sql volatile security definer set search_path = '' as $$
 $$;
 revoke all on function public.geraete_belegen(timestamptz) from public, anon, authenticated, service_role;
 grant execute on function public.geraete_belegen(timestamptz) to service_role;
+  $alt$;
+end $wenn$;
 
 -- ---------------------------------------------------------------- Was schon verschickt ist
 create table if not exists public.challenge_mitteilungen (

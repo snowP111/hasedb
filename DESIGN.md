@@ -33,10 +33,11 @@ Eine Figur für alles (`welt/figur.js`): ein Guss wie eine Glocke, ein Knickohr,
 | fragend | heute ist bei mindestens einer gezählten Art noch offen |
 | fit | alles frei oder in der Grenze |
 | müde | sonst |
-| feiernd | kurz nach einem neuen freien Tag, an einem Tag mit Meilenstein den ganzen Tag |
+| feiernd | kurz nach einem neuen freien Tag, an einem Tag mit Meilenstein (in irgendeiner Art) den ganzen Tag, wenn alle Arten frei sind |
 | schlafend | nur nachts (22 bis 5 Uhr), wenn alles eingetragen ist, oder wenn es keine Daten gibt |
 
 - Im Vergleich: mehr als die Hälfte der Tage frei = fit, sonst müde, gar keine Einträge = schlafend.
+- Meilensteine und Rekorde feiert er je Art. Kommen mehrere kurz nacheinander, gibt es eine gemeinsame Meldung, und er feiert einmal.
 - Er schimpft nie. Kein trauriges Gesicht, kein Ausrufezeichen, kein Rot. Müde heißt müde.
 - Zubehör (Zylinder, Mütze, Krone, Brille, Schal, Fliege) passt zu jeder Haltung. Die Schlüssel in der Datenbank bleiben. Andere Personen haben ein anderes Fell (`FREMD`).
 - Beim Passwort macht er die Augen zu, beim Warten wedelt er.
@@ -68,6 +69,12 @@ Der Querbalken ist die Grenze. Er bleibt auch in den kleinen Fenstern zu sehen. 
 - Hinweise (Tage offen, Stand ohne Netz, Wartendes) stehen als leise Zeile am Himmel, gelb nur, wenn etwas zu klären ist. Wartende Tage tragen im Kalender einen Punkt neben der Zahl.
 - Was gewählt ist, steht nicht nur als Farbe da, sondern auch als `aria-pressed` oder `aria-current`. Der Fokus bleibt beim Neuzeichnen. Ziele mindestens 44 px.
 - Mac (ab 821 px): dieselbe Stadt, breiter. Die Häuserreihe läuft über die ganze Breite, Häuser, Türme und Kater sind größer, Auswahl und Monat stehen nebeneinander, Blätter kommen von rechts, der Inhalt darunter steht zweispaltig.
+
+## Challenge, Rückblick, Mitteilungen
+- Die Challenge trägt Zeichen und Namen ihrer Art („Bier-Challenge“) und steht im Vergleich bei jeder Art, weil alle mitmachen können. Die Worte darin passen zur Art („ohne Bier“, „getrunken“).
+- Wer eine Art noch nicht zählt, wird vor dem Einschalten gefragt. Der Hinweis zu Bier steht ruhig im selben Blatt, ohne Rot und ohne Sperre.
+- Der Rückblick zeigt immer eine Art in ihrer Farbe. Auf dem Bild steht nichts von den anderen. Hinter Zahl und Text brennt kein Licht (`ohne` in `himmel`).
+- Mitteilungen liest man auf dem Sperrbildschirm mit: Sie nennen nie, was jemand zählt.
 
 ## Wischen
 - Auf den Häusern blättert Wischen nur durch die Tage, auch am Ende der Reihe. Am Himmel darüber und auf allen anderen Seiten wechselt es den Reiter. Die Reihe fängt darum nur an, wo ein Haus steht (`pointer-events`).

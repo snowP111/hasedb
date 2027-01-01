@@ -59,6 +59,10 @@ grant select, insert, delete on table public.challenge_teilnahme to authenticate
 
 -- ---------------------------------------------------------------- Challenge starten (App)
 -- Der einzige Weg, eine anzulegen. Ersteller, Anlegezeit und Auswertung setzt die Datenbank, wer startet, macht automatisch mit.
+-- umbau-alle-arten.sql hat eine neuere Fassung. Ist sie da, bleibt sie: Diese Datei dreht sie nicht zurück.
+do $wenn$ begin
+  if to_regprocedure('public.challenge_starten(date,integer,text)') is not null then return; end if;
+  execute $alt$
 create or replace function public.challenge_starten(p_beginn date, p_dauer integer) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -84,6 +88,8 @@ begin
 end $$;
 revoke all on function public.challenge_starten(date, integer) from public, anon, authenticated;
 grant execute on function public.challenge_starten(date, integer) to authenticated;
+  $alt$;
+end $wenn$;
 
 commit;
 

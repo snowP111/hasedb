@@ -1,6 +1,6 @@
 /* Purrpose – der Kater, die Leitfigur. Überall dieselbe Zeichnung aus welt/figur.js. Wann er welche Haltung hat, rechnet haltung in logik.js aus.
  * Ein gemeinsamer Takt lässt alle paar Sekunden etwas leben (blinzeln, Schwanz). Dazwischen und im Hintergrund ruht alles. */
-import { katerSvg, kater, einmal, ZUBEHOER } from './welt/figur.js?v=34';
+import { katerSvg, kater, einmal, ZUBEHOER } from './welt/figur.js?v=35';
 const ruhig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NAMEN = { zylinder: 'Zylinder', muetze: 'Mütze', krone: 'Krone', brille: 'Brille', schal: 'Schal', fliege: 'Fliege' };
 const EIGEN_KEY = 'hasezaehler.snoop';   // heißt seit v22 so, nie umbenennen: Sonst wäre das Zubehör auf dem Gerät weg

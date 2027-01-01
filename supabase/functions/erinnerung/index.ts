@@ -1,4 +1,4 @@
-// HaseBau – Funktion „erinnerung“: verschickt die Erinnerung und die Mitteilungen zur Challenge als Web-Push.
+// Purrpose – Funktion „erinnerung“: verschickt die Erinnerung und die Mitteilungen zur Challenge als Web-Push.
 // Ganze Datei im Supabase-Dashboard einfügen (Edge Functions, Name genau: erinnerung) und die JWT-Prüfung der
 // Plattform ausschalten: Die Funktion prüft selbst.
 //   Zeitplan: Kopfzeile x-zeitplan-geheimnis → alles Fällige (belegt in der Datenbank, dann gesendet)
@@ -8,7 +8,8 @@
 
 declare const Deno: any;
 
-const TITEL = 'Snoop', TEXT = 'Heute schon 🐰 geraucht?';
+// Man liest es auf dem Sperrbildschirm mit: Kein Text nennt, was jemand zählt. Titel und Text stehen gleich in sw.js
+const TITEL = 'Purrpose', TEXT = 'Der Kater fragt: Wie war heute?';
 const KONTAKT = 'https://snowp111.github.io/hasedb/';   // „sub“ im Ausweis: wer sendet
 type Bytes = Uint8Array<ArrayBuffer>;
 type Geraet = { adresse: string; p256dh: string; auth: string };
@@ -120,15 +121,15 @@ async function belegenUndSenden<Z extends Faellig>(funktion: string, inhalt: (z:
 }
 
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-/** Titel und Text zur Challenge, nur aus der Datenbank. Der Name kommt von einer Person: eine Zeile, höchstens 40 Zeichen. */
+/** Titel und Text zur Challenge, nur aus der Datenbank. Die Art steht erst in der App auf der Einladung. Der Name kommt von einer Person: eine Zeile, höchstens 40 Zeichen. */
 export function challengeInhalt(z: Pick<ChallengeZeile, 'art' | 'name' | 'beginn' | 'dauer' | 'ab_heute'>): Inhalt {
-  if (z.art === 'ende') return { titel: TITEL, text: 'Die Challenge ist vorbei! Schau in HaseBau, wer gewonnen hat.', art: 'challenge-ende' };
+  if (z.art === 'ende') return { titel: TITEL, text: 'Die Challenge ist vorbei! Schau in Purrpose, wer gewonnen hat.', art: 'challenge-ende' };
   // Steuerzeichen für die Schreibrichtung fallen weg, sie könnten den Titel verdrehen
   const name = [...(z.name || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\s\p{Cc}]+/gu, ' ').trim()].slice(0, 40).join('').trim();
-  if (!/[\p{L}\p{N}\p{P}\p{S}]/u.test(name)) return { titel: TITEL, text: 'Es gibt eine neue Challenge. Schau in HaseBau, ob du mitmachen willst.', art: 'challenge-neu' };
+  if (!/[\p{L}\p{N}\p{P}\p{S}]/u.test(name)) return { titel: TITEL, text: 'Es gibt eine neue Challenge. Schau in Purrpose, ob du mitmachen willst.', art: 'challenge-neu' };
   const [, monat, tag] = z.beginn.split('-').map(Number);
   const ab = z.ab_heute ? 'heute' : `${tag}. ${MONATE[monat - 1]}`;
-  return { titel: name, text: `Neue Challenge: ${z.dauer} ${z.dauer === 1 ? 'Tag' : 'Tage'} rauchfrei ab ${ab}. Machst du mit?`, art: 'challenge-neu' };
+  return { titel: name, text: `Neue Challenge: ${z.dauer} ${z.dauer === 1 ? 'Tag' : 'Tage'} ab ${ab}. Machst du mit?`, art: 'challenge-neu' };
 }
 
 /** Erinnerung und Challenge laufen nebeneinander: Scheitert ein Teil (oder fehlt sein Umbau), geht der andere trotzdem raus. */

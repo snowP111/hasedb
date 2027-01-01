@@ -3,19 +3,19 @@
  * Zählen je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Gezählt werden Gras (rauchtage), Zigaretten, Bier … (zaehltage), siehe arten.js.
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, zaehltage, gewohnheiten, ziele, profile, orte, challenges, challenge_teilnahme). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=34';
-import * as W from './welt/haeuser.js?v=34';
-import { katerSvg, einmal, FREMD } from './welt/figur.js?v=34';
-import { Seiten } from './seiten.js?v=34';
-import { rege } from './symbole.js?v=34';
-import { griff } from './griff.js?v=34';
-import { gefuehl } from './gefuehl.js?v=34';
-import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=34';
-import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=34';
-import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=34';
-import { hintergrund } from './speichern.js?v=34';
-import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=34';
-import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
+import * as F from './welt/formen.js?v=35';
+import * as W from './welt/haeuser.js?v=35';
+import { katerSvg, einmal, FREMD } from './welt/figur.js?v=35';
+import { Seiten } from './seiten.js?v=35';
+import { rege } from './symbole.js?v=35';
+import { griff } from './griff.js?v=35';
+import { gefuehl } from './gefuehl.js?v=35';
+import { erinnerung, ZEITEN, SATZ } from './erinnerung.js?v=35';
+import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=35';
+import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=35';
+import { hintergrund } from './speichern.js?v=35';
+import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=35';
+import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=35';
 
 (function () {
   const C = window.HASE_CONFIG, L = window.Logik;
@@ -206,18 +206,20 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
   }
   let ladeMs = Infinity;
   /** Alles, was die Anzeige bestimmt. Kommt dasselbe noch einmal, wird nichts neu gezeichnet. */
-  const bildVon = () => JSON.stringify([Z.hases, Z.profile, Z.gruppe, Z.zubehoer, Z.challenges, Z.challengeFehlt, Z.snoopSpalte, Z.tage, Z.mehr, Z.mehrFehlt, Z.gewohnheiten, Z.ziele, Z.ohne, Z.dauert, Z.getrennt]);
+  const bildVon = () => JSON.stringify([Z.hases, Z.profile, Z.gruppe, Z.zubehoer, Z.challenges, Z.challengeFehlt, Z.alleArten, Z.snoopSpalte, Z.tage, Z.mehr, Z.mehrFehlt, Z.gewohnheiten, Z.ziele, Z.ohne, Z.dauert, Z.getrennt]);
   async function holeStand() {
     // Ohne gültige Anmeldung käme eine leere Liste statt eines Fehlers. Die darf den gemerkten Stand nicht ersetzen.
     if (!navigator.onLine || (await Promise.race([A.sitzung(), warte(15000)])) !== ich()) return null;
-    const [h, r, t, p, zb, ch, ...mehr] = await Promise.all([
+    const [h, r, t, p, zb, ch, chArt, ...mehr] = await Promise.all([
       L.alleZeilen((von, bis) => sb.from('hases').select('id,name,thc,terpene,bestrahlt', { count: 'exact' }).order('id').range(von, bis)),
       L.alleZeilen((von, bis) => sb.from('reviews').select('hase_id,user_id,text,geaendert', { count: 'exact' }).order('hase_id').order('user_id').range(von, bis)),
       L.alleZeilen((von, bis) => sb.from('rauchtage').select('user_id,datum,anzahl', { count: 'exact' }).order('user_id').order('datum').range(von, bis)),
       sb.from('profile').select('user_id,name,gruppe'),
       sb.from('profile').select('user_id,snoop'),           // Zubehör des Katers, die Spalte heißt weiter snoop – gibt es erst mit umbau-snoop.sql
       // Die zwei neuesten genügen: höchstens eine geplante oder laufende und das letzte Ergebnis. Gibt es erst mit umbau-challenge.sql
-      sb.from('challenges').select('id,ersteller,beginn,dauer,challenge_teilnahme(user_id)').order('erstellt', { ascending: false }).limit(2),
+      // Alle Spalten: art kommt erst mit umbau-alle-arten.sql dazu und darf davor nicht fehlen. Die zweite Frage klärt nur, ob es sie gibt
+      sb.from('challenges').select('*,challenge_teilnahme(user_id)').order('erstellt', { ascending: false }).limit(2),
+      sb.from('challenges').select('art').limit(1),
       // Weitere Arten: Die drei Tabellen gibt es erst mit umbau-gewohnheiten.sql
       L.alleZeilen((von, bis) => sb.from('zaehltage').select('user_id,datum,art,anzahl', { count: 'exact' }).order('user_id').order('datum').order('art').range(von, bis)),
       L.alleZeilen((von, bis) => sb.from('gewohnheiten').select('user_id,art,verfolgt,preis', { count: 'exact' }).order('user_id').order('art').range(von, bis)),
@@ -245,11 +247,12 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
       hases: h.data.map((x) => ({ ...x, reviews: (rev.get(x.id) || []).filter((y) => y.text && y.text.trim()) })), tage,
       profile: je(p.data, (x) => x.name), gruppe: je(p.data, (x) => x.gruppe), snoopSpalte: !zb.error, zubehoer: zb.error ? {} : je(zb.data, (x) => x.snoop || ''),
       challenges: ch.error ? null : ch.data, challengeFehlt: !!ch.error && /^(42P01|42501|PGRST200|PGRST205)$/.test(ch.error.code || ''),
+      alleArten: !mehrFehlt && (chArt.error && !/^(42703|42P01|42501|PGRST205)$/.test(chArt.error.code || '') ? !!Z.alleArten : !chArt.error),   // umbau-alle-arten.sql ist gelaufen. Bei einem anderen Fehler gilt, was zuletzt galt
     };
   }
   /** Stand vom Server oder aus dem Gerät anzeigen. Wartende Einträge liegen darüber, sonst spränge die Zahl zurück. */
   function uebernimm(d, zeit) {
-    for (const k of ['gruppe', 'snoopSpalte', 'challenges', 'challengeFehlt']) Z[k] = d[k];
+    for (const k of ['gruppe', 'snoopSpalte', 'challenges', 'challengeFehlt', 'alleArten']) Z[k] = d[k];
     Z.roh = d; belege(); Z.mehrFehlt = !!d.mehrFehlt;
     Z.tage = { ...d.tage, [ich()]: A.je('gras').tage() };
     Z.mehr = d.mehr ? { ...d.mehr.tage, ...Object.fromEntries(Object.entries(A.mehrTage()).map(([art, t]) => [art, { ...d.mehr.tage[art], [ich()]: t }])) } : null; Z.geladen = zeit; Z.getrennt = false;
@@ -512,7 +515,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
   function katerHaltung() {
     if (Z.getrennt) return 'schlaf';
     const k = zaehltag(), arten = meineArten().map((a) => ({ tage: tageVon(ich(), a), ziele: meineZiele(a) }));
-    return L.haltung(arten, k, new Date(), feierBis > Date.now() || (feierHeute() && arten.every((a) => a.tage[k] === 0)));
+    return L.haltung(arten, k, new Date(), feierBis > Date.now() || (meineArten().some(feierHeute) && arten.every((a) => a.tage[k] === 0)));
   }
   const zustand = (art, k) => W.zustand(tageVon(ich(), art)[k], L.grenzeAm(meineZiele(art), k));
   const fensterAm = (k, arten) => arten.map((art) => ({ art, z: zustand(art, k) }));
@@ -600,7 +603,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
     if (Math.abs(ende() - reihenWeg - strasse.scrollLeft) > 1 && !finger && rolltSelbst < Date.now()) strasse.scrollTo({ left: ende() - reihenWeg, behavior: 'instant' });
     $('#ansicht-start').style.setProperty('--dock-hoehe', dock + 'px');
     if (vorab) return;
-    if (feierJetzt) { const f = feierJetzt; feierJetzt = null; freude = false; feierMeldung(f); window.Kater.feiern(katerStart, $('#ansicht-start')); }
+    if (feiern.length) { freude = false; if (zeigeFeier()) window.Kater.feiern(katerStart, $('#ansicht-start')); }
     if (freude) { freude = false; window.Kater.hopp(katerStart); }
   }
   let groesse = '';
@@ -878,22 +881,22 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
 
   // ------------------------------------------------------------------ Zählen
   // Die Zahl springt sofort um, gespeichert wird dahinter (ablage.js). Ohne Netz wartet der Eintrag auf dem Gerät.
-  const vorher = new Map();   // Tag → Serie und Rekord vor dem Tipp, für die Feier
+  const vorher = new Map();   // Art und Tag → Serie und Rekord vor dem Tipp, für die Feier
   /** tat: { schritt: ±1 } oder { wert: 0 | null } (null = Eintrag entfernen) */
   /** Liefert die Funktion zum Zurücknehmen, sonst undefined (nichts geändert). still = ohne Meldung (im Blatt nicht antippbar). */
   function speichereTag(art, k, tat, still) {
-    const a = A.je(art), alt = a.tage()[k], r = art === 'gras' && L.rauch(Z.tage[ich()] || {}, L.heute());   // gefeiert wird bisher nur Gras
-    if (r && !vorher.has(k)) vorher.set(k, { serie: r.serie, rekord: r.rekord, alt, vorlaeufig: Z.laedt });
-    if (imTipp(() => a.eintragen(k, tat)) === 'frage') { if (r) vorher.delete(k); freude = false; zeigeKlaerung(); return; }
+    const a = A.je(art), alt = a.tage()[k], r = L.rauch(tageVon(ich(), art), L.heute()), vk = art + '|' + k;
+    if (!vorher.has(vk)) vorher.set(vk, { serie: r.serie, rekord: r.rekord, alt, vorlaeufig: Z.laedt });
+    if (imTipp(() => a.eintragen(k, tat)) === 'frage') { vorher.delete(vk); freude = false; zeigeKlaerung(); return; }
     freude = false;
     const neu = a.tage()[k];
     if (neu === alt) return;
     if (neu === 0 && k === zaehltag()) { feierBis = Date.now() + 2600; setTimeout(() => { if (Z.ansicht === 'start') zeichneKater(); }, 2650); zeichneKater(); }   // ein neuer freier Tag, in jeder Art
     const zuruecknehmen = () => {
-      letzteRuecknahme = null;
+      ruecknahmen.delete(art); gefeiert.liste = gefeiert.liste.filter((f) => f.zu !== art);
       const gegen = L.gegenTat(tat, alt, neu, a.tage()[k]);
       if (!gegen) { meldung('Inzwischen geändert, nichts zurückgenommen', 4000); return; }
-      if (r) vorher.delete(k);
+      vorher.delete(vk);
       if (imTipp(() => a.eintragen(k, gegen)) === 'frage') zeigeKlaerung(); else if (!still) meldung(mitArt(art, 'Zurückgenommen'));
     };
     if (!still) meldeTag(art, k, neu, zuruecknehmen);
@@ -901,33 +904,30 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
   }
   /** Was jetzt für den Tag gilt, mit „Rückgängig“. */
   function meldeTag(art, k, n, rueck) {
-    letzteRuecknahme = { bis: Date.now() + ZURUECK_MS, f: rueck };
+    ruecknahmen.set(art, { bis: Date.now() + ZURUECK_MS, f: rueck });
     const was = n === undefined ? 'entfernt' : wertText(n, art);
     meldung(`${tagWort(k)}: ${nurGras() || n === 0 ? was : `${ARTEN[art].name} ${was}`}`, ZURUECK_MS, rueck);
   }
   const ZURUECK_MS = 5000;
-  let letzteRuecknahme = null;
-  /** Eine Feier-Meldung darf „Rückgängig“ nicht verdrängen. */
-  const feierMeldung = (f) => meldung(feierText(f), ZURUECK_MS, letzteRuecknahme && letzteRuecknahme.bis > Date.now() ? letzteRuecknahme.f : null);
+  const ruecknahmen = new Map();   // Art → letzte Rücknahme: Eine Feier-Meldung darf „Rückgängig“ nicht verdrängen
   /** Sicher auf dem Server oder auf dem Gerät: Jetzt darf der Kater feiern, je Tipp nur einmal. */
   function tagErledigt(k, wert, art) {
-    if (art !== 'gras') return;
-    const v = vorher.get(k); vorher.delete(k);
+    const vk = art + '|' + k, v = vorher.get(vk); vorher.delete(vk);
     if (v && wert === 0) {
       // Beim Tipp galt noch der gemerkte Stand: Seine Serie kann überholt sein, gerechnet wird mit dem frischen
-      if (v.vorlaeufig) { spaeter.set(k, v.alt); if (Z.laedt) return; spaeteFeier(); } else pruefeFeier(v);
-      if (feierJetzt && Z.ansicht === 'start') zeichne();
+      if (v.vorlaeufig) { spaeter.set(vk, v.alt); if (Z.laedt) return; spaeteFeier(); } else pruefeFeier(art, v);
+      if (feiern.length && Z.ansicht === 'start') zeichne();
     }
   }
-  const spaeter = new Map();   // Tag → Wert vor dem Tipp
+  const spaeter = new Map();   // Art und Tag → Wert vor dem Tipp
   /** Der frische Stand ist da: Feiern nachholen, die auf ihn gewartet haben. */
   function spaeteFeier() {
-    for (const [k, alt] of spaeter) {
-      const t = { ...(Z.tage[ich()] || {}) }; if (t[k] !== 0) continue;
+    for (const [vk, alt] of spaeter) {
+      const [art, k] = vk.split('|'), t = { ...tageVon(ich(), art) }; if (t[k] !== 0) continue;
       if (alt === undefined) delete t[k]; else t[k] = alt;
-      pruefeFeier(L.rauch(t, L.heute())); if (feierJetzt) neuesBild = true;
+      pruefeFeier(art, L.rauch(t, L.heute()), true); if (feiern.length) neuesBild = true;
     }
-    spaeter.clear();
+    spaeter.clear(); if (Z.ansicht !== 'start') zeigeFeier();
   }
   let tippt = false;
   const imTipp = (f) => { tippt = true; try { return f(); } finally { tippt = false; } };
@@ -938,40 +938,58 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
       if (tippt) { zeichne(); klaere(); } else { neuesBild = true; leise(); } } });
     A.sitzung = verbindung(sb, ich()).sitzung;
   }
-  // Meilenstein oder neuer Rekord: Der Kater feiert – einmal pro Tag und Person (gemerkt im Browser)
-  const FEIER_KEY = () => 'hasezaehler.feier.' + ich();
-  function feierHeute() {
-    try { const f = JSON.parse(localStorage.getItem(FEIER_KEY()) || 'null'); return f && f.datum === L.iso(L.heute()) ? f : null; } catch (e) { return null; }
+  // Meilenstein oder neuer Rekord: Der Kater feiert – je Art einmal pro Tag und Person (gemerkt im Browser). Gras behält seinen Schlüssel
+  const FEIER_KEY = (art) => 'hasezaehler.feier.' + ich() + (art === 'gras' ? '' : '.' + art);
+  function feierHeute(art) {
+    try { const f = JSON.parse(localStorage.getItem(FEIER_KEY(art)) || 'null'); return f && f.datum === L.iso(L.heute()) ? f : null; } catch (e) { return null; }
   }
-  let feierJetzt = null;
-  function pruefeFeier(vorher) {
-    const nachher = L.rauch(Z.tage[ich()] || {}, L.heute());
+  const feiern = [];                         // was noch zu zeigen ist, je Art höchstens eins: { zu: Art, art: 'rekord' | 'meilenstein', tage }
+  let gefeiert = { bis: 0, liste: [] };      // was gerade dasteht
+  /** sammeln = noch nicht zeigen, es kommt vielleicht gleich noch eine Art dazu */
+  function pruefeFeier(art, vorher, sammeln) {
+    const nachher = L.rauch(tageVon(ich(), art), L.heute());
     const f = L.feier(vorher.serie, nachher.serie, vorher.rekord);
-    const schon = feierHeute();
+    const schon = feierHeute(art);
     if (!f || (schon && schon.tage >= f.tage)) return;
-    try { localStorage.setItem(FEIER_KEY(), JSON.stringify({ ...f, datum: L.iso(L.heute()) })); } catch (e) { /* egal */ }
-    feierJetzt = f; frisch.clear();
-    if (Z.ansicht !== 'start') { feierJetzt = null; feierMeldung(f); }
+    try { localStorage.setItem(FEIER_KEY(art), JSON.stringify({ ...f, datum: L.iso(L.heute()) })); } catch (e) { /* egal */ }
+    feiern.push({ ...f, zu: art }); frisch.clear();
+    if (!sammeln && Z.ansicht !== 'start') zeigeFeier();
   }
-  const feierText = (f) => (f.art === 'rekord' ? `Neuer Rekord: ${f.tage} ${f.tage === 1 ? 'Tag' : 'Tage'} rauchfrei` : `${f.tage} Tage rauchfrei`);
+  /** Alles Neue in einer Meldung. Steht noch eine da, kommt es dazu: eine gemeinsame Feier statt zweier. true = der Kater soll feiern */
+  function zeigeFeier() {
+    const neu = feiern.splice(0), dazu = gefeiert.bis > Date.now(); if (!neu.length) return false;
+    const liste = [...(dazu ? gefeiert.liste : []), ...neu].filter((f, i, l) => !l.slice(i + 1).some((g) => g.zu === f.zu)).sort((a, b) => ALLE.indexOf(a.zu) - ALLE.indexOf(b.zu));
+    gefeiert = { bis: Date.now() + ZURUECK_MS, liste };
+    const rueck = liste.map((f) => ruecknahmen.get(f.zu)).filter((x) => x && (dazu || x.bis > Date.now()));   // gilt für alles, was in der Meldung steht. Fragt das Blatt gerade nach der nächsten Art, steht es dort
+    meldung(feierText(liste), ZURUECK_MS, rueck.length && !$('#blatt-inhalt').dataset.erinnert ? () => { gefeiert.bis = 0; for (const x of rueck) x.f(); } : null);
+    return !dazu;
+  }
+  function feierText(liste) {
+    const satz = (art) => liste.filter((f) => f.art === art).map((f) => `${tageWort(f.tage)} ${freiWort(f.zu)}`), m = satz('meilenstein'), r = satz('rekord'), rekord = r.length && `${r.length > 1 ? 'neue Rekorde' : 'neuer Rekord'}: ${undListe(r)}`;
+    return !r.length ? undListe(m) : m.length ? `${undListe(m)}, dazu ${rekord}` : gross(rekord);
+  }
   $('#kal-zurueck').addEventListener('click', () => { Z.monat = new Date(Z.monat.getFullYear(), Z.monat.getMonth() - 1, 1); zeichneKalender(); });
   $('#kal-vor').addEventListener('click', () => { Z.monat = new Date(Z.monat.getFullYear(), Z.monat.getMonth() + 1, 1); zeichneKalender(); });
 
   // Rückblick: Das Bild entsteht beim Öffnen, damit „Teilen“ direkt auf den Tipp folgt (sonst lehnt iOS das Teilen ab)
   let rueckblickUrl = '';
-  async function zeigeRueckblick() {
-    const d = L.rueckblick(Z.tage[ich()] || {}, Z.monat.getFullYear(), Z.monat.getMonth(), L.heute()), t = texte(d);
-    blatt('Rückblick', `<img class="rueckblick-bild" id="rueckblick-bild" width="${BREITE}" height="${HOEHE}" alt="${esc(t.alt)}">
+  const rueckblickVon = (art) => L.rueckblick(tageVon(ich(), art), Z.monat.getFullYear(), Z.monat.getMonth(), L.heute());
+  /** Immer nur eine Art: Das Bild wird geteilt, darum steht nichts von den anderen darauf. Zeigt der Kalender mehrere, wählt man hier. */
+  async function zeigeRueckblick(gewaehlt) {
+    const arten = gezeigt().filter((a) => !rueckblickVon(a).leer), art = arten.includes(gewaehlt) ? gewaehlt : arten[0]; if (!art) return;
+    const d = rueckblickVon(art), o = { art, allein: nurGras() }, t = texte(d, o);
+    blatt('Rückblick', `${arten.length > 1 ? `<div class="wahl rueckblick-wahl" role="group" aria-label="Art">${arten.map((a) => `<button data-rb-art="${a}" aria-label="${ARTEN[a].name}" aria-pressed="${a === art}">${einmal(F.zeichenSvg(a, a === art))}</button>`).join('')}</div>` : ''}<img class="rueckblick-bild" id="rueckblick-bild" width="${BREITE}" height="${HOEHE}" alt="${esc(t.alt)}">
       <p class="fehler" id="rueckblick-fehler" role="alert"></p><div class="knopfreihe"><button class="knopf voll" id="rueckblick-teilen" disabled>Teilen</button></div>`);
+    $('#blatt-inhalt').onclick = (e) => { const b = e.target.closest('[data-rb-art]'); if (!b || b.dataset.rbArt === art) return; Gefuehl.tipp(8); mitFokus(() => zeigeRueckblick(b.dataset.rbArt)); };
     const img = $('#rueckblick-bild'), knopf = $('#rueckblick-teilen');
     try {
-      const blob = await bildAlsPng(d, zubehoerVon(ich()));
-      if (!img.isConnected) return;                                            // inzwischen zu oder ein anderer Monat
+      const blob = await bildAlsPng(d, zubehoerVon(ich()), o);
+      if (!img.isConnected) return;                                            // inzwischen zu, ein anderer Monat oder eine andere Art
       URL.revokeObjectURL(rueckblickUrl); img.src = rueckblickUrl = URL.createObjectURL(blob);
       knopf.disabled = false; knopf.onclick = () => teile(blob, t.datei, meldung);
     } catch (e) { if (img.isConnected) $('#rueckblick-fehler').textContent = 'Das Bild ließ sich nicht zeichnen. Schließ das Fenster und versuch es noch einmal.'; }
   }
-  $('#kal-rueckblick').addEventListener('click', zeigeRueckblick);
+  $('#kal-rueckblick').addEventListener('click', () => zeigeRueckblick());
 
   // ------------------------------------------------------------------ Kalender
   /** Arten, die der Kalender gerade zeigt. */
@@ -1003,7 +1021,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
     szene.style.minHeight = sz + 'px'; const h = Math.max(sz, szene.offsetHeight) + 40;
     setz($('#kalender-himmel'), W.himmel(B, h, lichter().slice(0, 60), { unten: h - 250, mond: [B * 0.84, 64, 34], frei: 20 }));
     const a0 = fensterAm(hIso, arten)[0].art; setz($('#kal-legende'), LEGENDE.filter(([z]) => z === 'frei' || z === 'offen' || (z === 'zu' ? zu : ziele)).map(([z, t], i) => `<span><svg width="20" height="26" viewBox="0 0 20 26" aria-hidden="true">${W.fenster(a0, z, 20, 26, { k: i })}</svg>${z === 'frei' && nurGras() ? 'rauchfrei' : z === 'zu' && !ziele ? 'gezählt' : t}</span>`).join(''));
-    $('#kal-rueckblick').hidden = !arten.includes('gras') || L.rueckblick(tageVon(ich(), 'gras'), j, mo, heute).leer;
+    $('#kal-rueckblick').hidden = arten.every((a) => rueckblickVon(a).leer);
     zeichneBilanz(arten, heute);
   }
   /** Je Art: Ziel, Serie, Rekord, freie Tage, Schnitt, Ausgaben. Verläufe nur für eine einzelne Art. */
@@ -1089,17 +1107,22 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
   });
 
   // ------------------------------------------------------------------ Erinnerung angetippt: genau diesen Tag beantworten. Trägt nie von selbst etwas ein
-  function zeigeErinnert(k) {
-    const h = L.iso(L.heute()), i = $('#blatt-inhalt'); if (k > h) k = h;      // Gerät in einer anderen Zeitzone
-    const G = A.je('gras'); if (G.konflikte().some((x) => x.tag === k)) { zeigeKlaerung(); return; }   // erinnert wird bisher nur an Gras
-    const d = L.ausIso(k), da = G.tage()[k]; let anzahl = 1;
-    blatt(mitArt('gras', `${k === h ? 'Heute' : k === L.plusIso(h, -1) ? 'Gestern' : WT[d.getDay()]}, ${d.getDate()}. ${MONATE[d.getMonth()]}`),
-      da === undefined ? durchWahl(1, 'gras') : `<div class="zahlen erinnert"><div><b>${wertText(da, 'gras')}</b>schon eingetragen</div></div><div class="knopfreihe"><button class="knopf" data-nach="zu">Schließen</button></div>`);
-    if (da === undefined) i.dataset.erinnert = k;
+  /** Die erste offene Art des Tages. Fehlen mehrere, geht es im selben Blatt weiter. letzter = { f, text } zum Zurücknehmen, folgt = gerade weitergegangen */
+  function zeigeErinnert(k, letzter = null, folgt = false) {
+    const h = L.iso(L.heute()), i = $('#blatt-inhalt'), seit = Date.now(); if (k > h) k = h;      // Gerät in einer anderen Zeitzone
+    const arten = meineArten(), strittig = (a) => A.je(a).konflikte().some((x) => x.tag === k), offen = arten.filter((a) => A.je(a).tage()[k] === undefined && !strittig(a)), art = offen[0];
+    if (!art && arten.some(strittig)) { zeigeKlaerung(); return; }
+    const d = L.ausIso(k), datum = `${k === h ? 'Heute' : k === L.plusIso(h, -1) ? 'Gestern' : WT[d.getDay()]}, ${d.getDate()}. ${MONATE[d.getMonth()]}`; let anzahl = 1;
+    const schon = (a) => `<div><b>${wertText(A.je(a).tage()[k], a)}</b>${arten.length > 1 ? ARTEN[a].name + ', ' : ''}schon eingetragen</div>`;
+    blatt(art ? mitArt(art, datum) : datum, (letzter ? `<div class="entwurf"><span>${esc(letzter.text)}</span><button class="verlinkt" data-nach="zurueck">Rückgängig</button></div>` : '')
+      + (art ? durchWahl(1, art) : `<div class="zahlen erinnert">${arten.map(schon).join('')}</div><div class="knopfreihe"><button class="knopf" data-nach="zu">Schließen</button></div>`));
+    if (art) { i.dataset.erinnert = k; i.dataset.erinnertArt = art; }
     i.onclick = (e) => {
       const b = e.target.closest('[data-nach]'); if (!b || b.disabled) return;
       const taste = b.dataset.nach; if (taste === 'zu') { blattZu(); return; }
+      if (folgt && Date.now() - seit < 350) return;                            // Doppeltipp: Der zweite galt noch der Art davor
       Gefuehl.tipp(12);
+      if (taste === 'zurueck') { letzter.f(); mitFokus(() => zeigeErinnert(k)); return; }
       if (taste === 'plus' || taste === 'minus') {
         anzahl = Math.max(1, Math.min(200, anzahl + (taste === 'plus' ? 1 : -1)));
         i.querySelector('output').textContent = anzahl; i.querySelector('[data-nach="minus"]').disabled = anzahl < 2; i.querySelector('[data-nach="zahl"]').textContent = `${anzahl}× eintragen`;
@@ -1107,14 +1130,16 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
       }
       if (i.dataset.erinnert !== k) return;                                    // zweiter Tipp, während das Blatt zugeht
       delete i.dataset.erinnert; freude = k === h;
-      speichereTag('gras', k, { wert: taste === 'frei' ? 0 : anzahl });
-      if (i.querySelector('[data-nach]')) blattZu();                           // sonst steht dort jetzt die Rückfrage
+      const n = taste === 'frei' ? 0 : anzahl, weiter = offen.length > 1, f = speichereTag(art, k, { wert: n }, weiter);
+      if (!i.querySelector('[data-nach]')) return;                             // stattdessen steht dort jetzt die Rückfrage
+      if (weiter && f) ruecknahmen.set(art, { bis: Date.now() + ZURUECK_MS, f });
+      if (weiter) mitFokus(() => zeigeErinnert(k, f ? { f, text: n ? mitArt(art, wertText(n, art)) : gross(freiWort(art)) } : null, true)); else blattZu();
     };
   }
   /** Frischer Stand: Hat ein anderes Gerät den Tag schon eingetragen, zeigt das offene Blatt nur noch den Stand. Nie unter dem Finger. */
   function erinnertNeu() {
-    const k = $('#blatt-inhalt').dataset.erinnert; if (!k || !$('#blatt').open || (A.je('gras').tage()[k] === undefined && !A.je('gras').konflikte().some((x) => x.tag === k))) return;
-    if (finger) setTimeout(erinnertNeu, 250); else zeigeErinnert(k);
+    const { erinnert: k, erinnertArt: art } = $('#blatt-inhalt').dataset; if (!k || !$('#blatt').open || (A.je(art).tage()[k] === undefined && !A.je(art).konflikte().some((x) => x.tag === k))) return;
+    if (finger) setTimeout(erinnertNeu, 250); else zeigeErinnert(k, null, true);
   }
 
   // ------------------------------------------------------------------ Meine Daten sichern: nur Eigenes und die eigene Sortenliste
@@ -1145,16 +1170,20 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
   }
   $('#daten-sichern').addEventListener('click', datenSichern);
 
-  // ------------------------------------------------------------------ Challenge (Rechnung: logik.js, Rechte: supabase/umbau-challenge.sql)
+  // ------------------------------------------------------------------ Challenge (Rechnung: logik.js, Rechte: supabase/umbau-challenge.sql und umbau-alle-arten.sql)
   const undListe = (n) => (n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' und ' + n[n.length - 1]);
   const tageWort = (n) => `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
   /** Mit Stand versehen: aktuell = geplant, laufend oder in Auswertung, letzte = jüngstes Ergebnis. */
   function challengeStand() {
-    const alle = (Z.challenges || []).map((c) => ({ ...c, stand: L.challenge(c, c.challenge_teilnahme.map((t) => ({ id: t.user_id, name: name(t.user_id), tage: Z.tage[t.user_id] || {} })), new Date()) }));
+    const alle = (Z.challenges || []).map((x) => ({ ...x, art: ARTEN[x.art] ? x.art : 'gras' })).map((c) => ({ ...c, stand: L.challenge(c, c.challenge_teilnahme.map((t) => ({ id: t.user_id, name: name(t.user_id), tage: tageVon(t.user_id, c.art) })), new Date()) }));
     // Aus einem Stand von vor dem Ende lässt sich kein Ergebnis ablesen: Einträge der anderen fehlen vielleicht
     for (const c of alle) if (c.stand.phase === 'beendet' && Z.laedt) c.kommt = true; else if (c.stand.phase === 'beendet' && L.challenge(c, [], new Date(Z.geladen)).phase !== 'beendet') { c.stand.phase = 'auswertung'; c.stand.gewinner = []; c.ohneErgebnis = true; }
     return { aktuell: alle.find((c) => c.stand.phase !== 'beendet'), letzte: alle.find((c) => c.stand.phase === 'beendet') };
   }
+  // Ohne umbau-alle-arten.sql geht es nur um Gras und alles liest sich wie bis v34
+  const chName = (art) => (Z.alleArten ? `${ARTEN[art].name}-Challenge` : 'Challenge');
+  const chTitel = (art, davor = '') => `<h2>${Z.alleArten ? einmal(F.zeichenSvg(art, false, 26)) : ''}<span>${davor}${chName(art)}</span></h2>`;
+  const chFrei = (art) => (Z.alleArten ? freiWort(art) : 'rauchfrei');
   function wann(iso, heute) {
     if (iso === heute) return 'heute'; if (iso === L.plusIso(heute, 1)) return 'morgen';
     const d = L.ausIso(iso); return `am ${WT[d.getDay()]}, ${d.getDate()}.\u00a0${MONATE[d.getMonth()]}`;
@@ -1163,18 +1192,18 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
     if (!s.reihe.length) return 'Niemand hat mitgemacht.';
     const g = s.gewinner; return `${undListe(g.map((r) => name(r.id)))} ${g.length === 1 ? 'hat' : 'haben'} gewonnen`;
   };
-  const chTabelle = (s) => (!s.reihe.length ? '' : `<table class="vgl-tabelle rangliste ch-tabelle"><thead><tr><th>Platz</th><th>Rauch&shy;frei</th><th>Fehlt noch</th></tr></thead><tbody>${s.reihe.map((r) =>
+  const chTabelle = (s, art) => (!s.reihe.length ? '' : `<table class="vgl-tabelle rangliste ch-tabelle"><thead><tr><th>Platz</th><th>${chFrei(art) === 'rauchfrei' ? 'Rauch&shy;frei' : 'Frei'}</th><th>Fehlt noch</th></tr></thead><tbody>${s.reihe.map((r) =>
     `<tr class="${r.id === ich() ? 'ich' : ''}"><td><span class="platz">${r.platz}</span>${esc(name(r.id))}</td><td>${r.frei}</td><td>${r.fehlt}</td></tr>`).join('')}</tbody></table>`);
   /** Der Kater mit einem Satz: der eigene Stand oder das Ergebnis. */
   const chStand = (haltung, haupt, text) => `<div class="ch-stand"><div class="kater-figur" data-h="${haltung}" aria-hidden="true">${einmal(katerSvg(haltung, { zeug: zubehoerVon(ich()) }))}</div><p>${haupt ? `<b>${esc(haupt)}</b>` : ''}<span class="leise">${esc(text)}</span></p></div>`;
 
   function zeichneChallenge() {
     const el = $('#challenge'); if (el.querySelector('[aria-busy="true"]')) { neuesBild = true; return; }   // ein Knopf darin wartet noch
-    if (!Z.challenges) { el.hidden = aktArt() !== 'gras'; el.innerHTML = `<h2>Challenge</h2><p class="hinweis">${Z.challengeFehlt ? 'Noch nicht eingerichtet. Dafür fehlt supabase/umbau-challenge.sql.' : 'Gerade nicht geladen.'}</p>`; return; }
+    if (!Z.challenges) { el.hidden = !Z.alleArten && aktArt() !== 'gras'; el.innerHTML = `<h2>Challenge</h2><p class="hinweis">${Z.challengeFehlt ? 'Noch nicht eingerichtet. Dafür fehlt supabase/umbau-challenge.sql.' : 'Gerade nicht geladen.'}</p>`; return; }
     const { aktuell, letzte } = challengeStand(), dabei = (c) => !!c && c.stand.reihe.some((x) => x.id === ich());
-    el.hidden = meineArten().includes('gras') ? aktArt() !== 'gras' : !aktuell && !dabei(letzte);   // zählt nur Gras. Ist Gras ausgeschaltet, bleibt eine laufende sichtbar
+    el.hidden = !Z.alleArten && (meineArten().includes('gras') ? aktArt() !== 'gras' : !aktuell && !dabei(letzte));   // Es gibt nur eine zur gleichen Zeit und mitmachen kann jeder, darum steht sie bei jeder Art
     el.innerHTML = (aktuell ? chAktuell(aktuell) : '') + (letzte && (!aktuell || aktuell.stand.phase === 'geplant') ? chErgebnis(letzte, !!aktuell) : '')
-      + (aktuell || (letzte && letzte.kommt) ? '' : `${letzte ? '' : '<h2>Challenge</h2><p class="hinweis">Wer schafft die meisten rauchfreien Tage? Alle können mitmachen.</p>'}<div class="knopfreihe"><button class="knopf" data-ch="neu">Challenge starten</button></div>`);
+      + (aktuell || (letzte && letzte.kommt) ? '' : `${letzte ? '' : `<h2>Challenge</h2><p class="hinweis">Wer schafft die meisten ${Z.alleArten ? 'freien' : 'rauchfreien'} Tage? Alle können mitmachen.</p>`}<div class="knopfreihe"><button class="knopf" data-ch="neu">Challenge starten</button></div>`);
   }
   function chAktuell(c) {
     const s = c.stand, ichR = s.reihe.find((r) => r.id === ich()), geplant = s.phase === 'geplant', auswertung = s.phase === 'auswertung';
@@ -1182,54 +1211,74 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
     let stand = '';
     if (geplant) stand = chStand('fragt', `Startet ${wann(c.beginn, s.heute)}`, s.reihe.length ? `Dabei: ${undListe(s.reihe.map((r) => name(r.id)))}` : 'Noch macht niemand mit.');
     else if (ichR) stand = chStand(ichR.heuteOffen ? 'fragt' : 'fit', `Platz ${ichR.platz}${s.reihe.filter((r) => r.platz === ichR.platz).length > 1 ? ', geteilt' : ''}`,
-      `${ichR.frei} von ${s.tagNr} ${s.tagNr === 1 ? 'Tag' : 'Tagen'} rauchfrei${ichR.fehlt ? `, ${ichR.fehlt === 1 ? '1 Eintrag fehlt' : ichR.fehlt + ' Einträge fehlen'} noch` : ichR.heuteOffen ? ', heute ist noch offen' : ''}`);
+      `${ichR.frei} von ${s.tagNr} ${s.tagNr === 1 ? 'Tag' : 'Tagen'} ${chFrei(c.art)}${ichR.fehlt ? `, ${ichR.fehlt === 1 ? '1 Eintrag fehlt' : ichR.fehlt + ' Einträge fehlen'} noch` : ichR.heuteOffen ? ', heute ist noch offen' : ''}`);
     else if (!s.reihe.length) stand = chStand('fragt', '', 'Gerade macht niemand mit.');
     const knopf = [!ichR && s.mitmachen && '<button class="knopf" data-ch="mit">Mitmachen</button>', ichR && '<button class="knopf" data-ch="raus">Verlassen</button>',
       c.ersteller === ich() && '<button class="knopf gefahr" data-ch="weg">Löschen</button>'].filter(Boolean).join('');
-    return `<div class="box-kopf"><h2>Challenge</h2><span class="leise">${kopf}</span></div>${stand}${geplant ? '' : chTabelle(s)}
+    return `<div class="box-kopf">${chTitel(c.art)}<span class="leise">${kopf}</span></div>${stand}${geplant ? '' : chTabelle(s, c.art)}
       ${!ichR && s.mitmachen && !geplant ? '<p class="hinweis">Mitmachen geht nur noch heute.</p>' : ''}${auswertung && !c.ohneErgebnis ? '<p class="hinweis">Fehlende Tage lassen sich noch bis 12:00 nachtragen.</p>' : ''}
-      ${!geplant && s.reihe.length > 1 ? '<p class="hinweis">Bei Gleichstand zählen weniger fehlende Einträge, dann weniger geraucht.</p>' : ''}
+      ${!geplant && s.reihe.length > 1 ? '<p class="hinweis">Bei Gleichstand zählen weniger fehlende Einträge, dann weniger ' + ARTEN[c.art].getan + '.</p>' : ''}
       ${knopf ? `<div class="knopfreihe">${knopf}</div>` : ''}`;
   }
   function chErgebnis(c, darunter) {
-    if (c.kommt) return `<div class="box-kopf${darunter ? ' ch-letzte' : ''}"><h2>${darunter ? 'Letzte Challenge' : 'Challenge'}</h2></div><p class="hinweis">Das Ergebnis kommt gleich.</p>`;
+    if (c.kommt) return `<div class="box-kopf${darunter ? ' ch-letzte' : ''}">${chTitel(c.art, darunter ? 'Letzte ' : '')}</div><p class="hinweis">Das Ergebnis kommt gleich.</p>`;
     const s = c.stand, von = L.ausIso(c.beginn), bis = L.ausIso(s.ende), t = (d) => `${d.getDate()}.${d.getMonth() + 1}.`;
-    return `<div class="box-kopf${darunter ? ' ch-letzte' : ''}"><h2>${darunter ? 'Letzte Challenge' : 'Challenge'}</h2><span class="leise">${c.dauer === 1 ? t(von) : `${t(von)} bis ${t(bis)}`}</span></div>
-      ${chStand(s.gewinner.some((r) => r.id === ich()) ? 'feiert' : 'fit', siegText(s), s.gewinner.length ? `${s.gewinner[0].frei} von ${s.dauer} ${s.dauer === 1 ? 'Tag' : 'Tagen'} rauchfrei` : 'Die Challenge ist vorbei.')}${chTabelle(s)}`;
+    return `<div class="box-kopf${darunter ? ' ch-letzte' : ''}">${chTitel(c.art, darunter ? 'Letzte ' : '')}<span class="leise">${c.dauer === 1 ? t(von) : `${t(von)} bis ${t(bis)}`}</span></div>
+      ${chStand(s.gewinner.some((r) => r.id === ich()) ? 'feiert' : 'fit', siegText(s), s.gewinner.length ? `${s.gewinner[0].frei} von ${s.dauer} ${s.dauer === 1 ? 'Tag' : 'Tagen'} ${chFrei(c.art)}` : 'Die Challenge ist vorbei.')}${chTabelle(s, c.art)}`;
   }
   /** Ergebnis einmal je Gerät feiern, nur wer mitgemacht hat und erst mit Einträgen, die nach der Auswertung geladen sind. */
   function feiereChallenge() {
-    if (Z.ansicht !== 'vergleich' || Z.getrennt || Z.ohne || Z.laedt || !Z.challenges || A.je('gras').anzahl()) return;   // wartende Einträge könnten das Ergebnis noch ändern
+    if (Z.ansicht !== 'vergleich' || Z.getrennt || Z.ohne || Z.laedt || !Z.challenges) return;
     const c = challengeStand().letzte, key = 'hasezaehler.challenge.' + ich();
-    if (!c || !c.stand.reihe.some((r) => r.id === ich()) || L.challenge(c, [], new Date(Z.geladen)).phase !== 'beendet') return;
+    if (!c || A.je(c.art).anzahl() || !c.stand.reihe.some((r) => r.id === ich()) || L.challenge(c, [], new Date(Z.geladen)).phase !== 'beendet') return;
     try { if (localStorage.getItem(key) === c.id) return; localStorage.setItem(key, c.id); } catch (e) { return; }   // ohne Merken lieber keine als jedes Mal
-    meldung(siegText(c.stand), 4000); window.Kater.feiern($('#challenge .kater-figur'), $('#ansicht-vergleich'));
+    meldung(Z.alleArten ? `${chName(c.art)}: ${siegText(c.stand)}` : siegText(c.stand), 4000); window.Kater.feiern($('#challenge .kater-figur'), $('#ansicht-vergleich'));
   }
   // Bleibt die App offen, gelten Tageswechsel und 12:00 trotzdem (Berliner Zeit)
   const chZeit = () => { const b = L.berlin(); return b.tag + (b.stunde < 12) + L.iso(L.heute()) + L.nochGestern(new Date()); };   // dazu Mitternacht und 5 Uhr auf diesem Gerät
   let chZuletzt = chZeit();
   setInterval(() => { const z = chZeit(); if (document.hidden || !A) return; if (z !== chZuletzt) { chZuletzt = z; neuesBild = true; nachladen(); } else if (navigator.onLine && (Z.ohne || Z.getrennt || A.wartend().length)) nachholenVomNetz(); }, 20000);
 
+  /** Eine Art einschalten und abwarten. Liefert den Fehler oder null. Noch einmal schadet nicht, es bleibt eine Zeile. */
+  async function schalteEin(art) {
+    let fehler = null;
+    H.setz('an.' + art, { art, verfolgt: true }, { lege: legeWahl, schicke: schickeWahl('gewohnheiten'), schlecht: (w, f) => { fehler = f; } });
+    belege(); await H.ruhe(); belege(); neuesBild = true;
+    return fehler || (meineArten().includes(art) ? null : { message: 'Inzwischen wieder ausgeschaltet.' });
+  }
+  const chEinschalten = (art) => `${ARTEN[art].name} zählst du noch nicht. Für die Challenge wird es eingeschaltet, alle Konten sehen es.`;
   function challengeFormular() {
-    const heute = L.berlin().tag;
+    const heute = L.berlin().tag, wahl = (id, l, wert) => `<wa-radio-group id="${id}" aria-labelledby="${id}-t" orientation="horizontal" value="${wert}">${l.map(([w, t]) => `<wa-radio appearance="button" value="${w}">${t}</wa-radio>`).join('')}</wa-radio-group>`;
     blatt('Challenge starten', `<form id="ch-form">
+      ${Z.alleArten ? `<label class="beschr" id="ch-art-t">Ohne was?</label>${wahl('ch-art', ALLE.map((a) => [a, ARTEN[a].name]), aktArt())}<p class="hinweis" id="ch-rat" role="status"></p>` : ''}
       <label class="beschr" for="ch-beginn">Start</label><input class="eingabe" id="ch-beginn" type="date" required value="${L.plusIso(heute, 1)}" min="${heute}" max="${L.plusIso(heute, 30)}">
       <label class="beschr" id="ch-dauer-t">Dauer in Tagen</label>
-      <wa-radio-group id="ch-dauer" aria-labelledby="ch-dauer-t" orientation="horizontal" value="7">${[['7', '7'], ['14', '14'], ['30', '30'], ['eigene', 'Eigene']].map(([w, t]) => `<wa-radio appearance="button" value="${w}">${t}</wa-radio>`).join('')}</wa-radio-group>
+      ${wahl('ch-dauer', [['7', '7'], ['14', '14'], ['30', '30'], ['eigene', 'Eigene']], '7')}
       <input class="eingabe" id="ch-eigene" type="number" inputmode="numeric" min="1" max="100" step="1" placeholder="1 bis 100" aria-label="Eigene Dauer in Tagen" hidden disabled>
       <p class="fehler" id="ch-fehler" role="alert"></p>
       <div class="knopfreihe"><button class="knopf voll" type="submit">Starten</button></div>
       <p class="hinweis" style="margin-top:16px">Alle sehen die Challenge und können bis zum Ende des Starttags mitmachen. Du bist automatisch dabei.</p></form>`);
-    const eigene = $('#ch-eigene');
+    const eigene = $('#ch-eigene'), artWahl = $('#ch-art');
+    if (artWahl) { const rat = () => { $('#ch-rat').textContent = (ARTEN[artWahl.value] || {}).hinweis || ''; }; artWahl.addEventListener('change', rat); rat(); }
     $('#ch-dauer').addEventListener('change', (e) => { const an = e.currentTarget.value === 'eigene'; eigene.hidden = eigene.disabled = !an; eigene.required = an; if (an) eigene.focus(); });
     $('#ch-form').onsubmit = async (e) => {
       e.preventDefault();
       const w = $('#ch-dauer').value, k = e.target.querySelector('[type="submit"]'), fehler = $('#ch-fehler'); fehler.textContent = '';
-      const r = await warteAuf(k, 'Wird angelegt …', async () => { const x = await sb.rpc('challenge_starten', { p_beginn: $('#ch-beginn').value, p_dauer: +(w === 'eigene' ? eigene.value : w) }); if (!x.error || x.error.code === '23P01') await laden(); return x; });
-      if (!r) return; const { error } = r;
-      if (error && error.code !== '23P01') { fehler.textContent = chFehler(error); return; }
+      const art = artWahl ? artWahl.value : 'gras', beginn = $('#ch-beginn').value, dauer = +(w === 'eigene' ? eigene.value : w), n = ARTEN[art].name;
+      if (artWahl && !meineArten().includes(art) && !(await frage(`${n} einschalten?`, chEinschalten(art), 'Einschalten, starten'))) return;
+      // Zwei Schritte: erst einschalten, dann starten. Was geklappt hat, bleibt, ein zweiter Versuch macht dort weiter
+      let neuAn = false;
+      const r = await warteAuf(k, 'Wird angelegt …', async () => {
+        if (artWahl && !meineArten().includes(art)) { const f = await schalteEin(art); if (f) return { error: f, aus: true }; neuAn = true; }
+        const x = await sb.rpc('challenge_starten', { p_beginn: beginn, p_dauer: dauer, ...(artWahl && { p_art: art }) });
+        if (!x.error || x.error.code === '23P01' || netzFehler(x.error)) await laden();
+        // Ging nur die Antwort verloren, steht die eigene Challenge schon da
+        const da = x.error && challengeStand().aktuell; return da && da.ersteller === ich() && da.art === art && da.beginn === beginn && da.dauer === dauer ? { error: null } : x;
+      });
+      if (!r) return; const { error } = r, bleibt = neuAn ? `${n} ist eingeschaltet. ` : '';
+      if (error && error.code !== '23P01') { fehler.textContent = r.aus ? `${n} ließ sich nicht einschalten, die Challenge ist nicht gestartet. ${chFehler(error)}` : neuAn ? `${n} ist eingeschaltet, aber die Challenge ist noch nicht gestartet. ${chFehler(error)}` : chFehler(error); return; }
       if (k.isConnected) blattZu(); zeichne();
-      meldung(error ? 'Jemand war schneller: Es gibt schon eine Challenge. Hier siehst du sie.' : 'Challenge angelegt', error ? 6000 : undefined);
+      meldung(error ? bleibt + 'Jemand war schneller: Es gibt schon eine Challenge. Hier siehst du sie.' : 'Challenge angelegt', error ? 6000 : undefined);
     };
   }
   const chFehler = (f) => (!navigator.onLine || netzFehler(f) ? 'Keine Verbindung. Versuch es gleich noch einmal.'
@@ -1241,18 +1290,25 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
     const nurJetzt = !c.stand.mitmachen;
     if (b.dataset.ch === 'raus' && !(await frage('Challenge verlassen?', nurJetzt ? 'Du kannst danach nicht wieder einsteigen.' : 'Bis zum Ende des Starttags kannst du wieder einsteigen.', 'Verlassen'))) return;
     if (b.dataset.ch === 'weg' && !(await frage('Challenge löschen?', 'Sie verschwindet für alle, die mitmachen. Das lässt sich nicht rückgängig machen.'))) return;
+    // Mitmachen: erst die Art einschalten, falls nötig, dann eintragen. Was geklappt hat, bleibt, ein zweiter Versuch macht dort weiter
+    const mit = b.dataset.ch === 'mit', T = ARTEN[c.art], fehlt = Z.alleArten && !meineArten().includes(c.art); let neuAn = false;
+    if (mit && Z.alleArten && (fehlt || T.hinweis) && !(await frage(`Bei der ${chName(c.art)} mitmachen?`, [T.hinweis, fehlt && chEinschalten(c.art)].filter(Boolean).join('\n\n'), fehlt ? 'Einschalten, mitmachen' : 'Mitmachen'))) return;
     if (!b.isConnected) { const n = $(`#challenge [data-ch="${b.dataset.ch}"]`); if (n) b = n; }   // während der Rückfrage neu gezeichnet
-    const T = sb.from('challenge_teilnahme');
-    const r = await warteAuf(b, b.dataset.ch === 'mit' ? 'Wird eingetragen …' : b.dataset.ch === 'raus' ? 'Wird verlassen …' : 'Wird gelöscht …', async () => {
-      const x = await (b.dataset.ch === 'mit' ? T.insert({ challenge_id: c.id, user_id: ich() })
-        : b.dataset.ch === 'raus' ? T.delete().eq('challenge_id', c.id).eq('user_id', ich()).select('user_id') : sb.from('challenges').delete().eq('id', c.id).select('id'));
+    const tn = sb.from('challenge_teilnahme');
+    const r = await warteAuf(b, mit ? 'Wird eingetragen …' : b.dataset.ch === 'raus' ? 'Wird verlassen …' : 'Wird gelöscht …', async () => {
+      if (mit && fehlt && !meineArten().includes(c.art)) { const f = await schalteEin(c.art); if (f) return { error: f, aus: true }; neuAn = true; }
+      const x = await (mit ? tn.insert({ challenge_id: c.id, user_id: ich() })
+        : b.dataset.ch === 'raus' ? tn.delete().eq('challenge_id', c.id).eq('user_id', ich()).select('user_id') : sb.from('challenges').delete().eq('id', c.id).select('id'));
       await laden(); return x;
     });
     if (!r) return; const { data, error } = r;
     // Verboten heißt beim Löschen: keine Zeile getroffen, kein Fehler
-    const text = error ? (error.code === '23505' ? 'Du bist schon dabei' : error.code === '42501' ? 'Mitmachen geht nur bis zum Ende des Starttags.' : chFehler(error))
-      : b.dataset.ch === 'mit' ? 'Du bist dabei' : !data.length ? 'Das geht nicht mehr, der Stand hat sich geändert.' : b.dataset.ch === 'raus' ? 'Challenge verlassen' : 'Challenge gelöscht';
-    zeichne(); klaere(); meldung(text, error || (data && !data.length) ? 5000 : undefined);
+    const dabei = mit && error && (challengeStand().aktuell || { stand: { reihe: [] } }).stand.reihe.some((x) => x.id === ich());   // nur die Antwort ging verloren
+    const grund = error && (error.code === '42501' && !r.aus ? 'Mitmachen geht nur bis zum Ende des Starttags.' : chFehler(error));
+    const text = dabei ? (error.code === '23505' ? 'Du bist schon dabei' : 'Du bist dabei') : r.aus ? `${T.name} ließ sich nicht einschalten, du machst noch nicht mit. ${grund}` : error && neuAn && error.code !== '23505' ? `${T.name} ist eingeschaltet, aber du machst noch nicht mit. ${grund}`
+      : error ? (error.code === '23505' ? 'Du bist schon dabei' : grund)
+      : mit ? 'Du bist dabei' : !data.length ? 'Das geht nicht mehr, der Stand hat sich geändert.' : b.dataset.ch === 'raus' ? 'Challenge verlassen' : 'Challenge gelöscht';
+    zeichne(); klaere(); meldung(text, (error && !dabei) || (data && !data.length) ? (r.aus || neuAn ? 8000 : 5000) : undefined);
   });
 
   // ------------------------------------------------------------------ Vergleich: je Person ein Turm, je freiem Tag ein Fenster
@@ -1338,9 +1394,10 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
     setz($('#gw-ziele'), !Z.mehr ? '' : meineArten().map((art) => { const { g, preis } = zielHeute(art); return `<div class="gw" data-gw="${art}"><div><b>${ARTEN[art].name}</b><span>${[g === null ? 'Kein Ziel' : g ? `Höchstens ${g} am Tag` : 'Ganz aufhören', preis !== null && `${zahl(preis, 2)}\u00a0€`].filter(Boolean).join(' · ')}</span></div><button class="verlinkt" aria-label="Ziel und Preis für ${ARTEN[art].name} ändern">Ändern</button>${g === 0 && ARTEN[art].hinweis ? `<p class="hinweis">${ARTEN[art].hinweis}</p>` : ''}</div>`; }).join(''));
   }
   /** Eine Zeile in gewohnheiten oder ziele. feld = nur was sich ändert, damit zwei Geräte sich nicht das andere Feld überschreiben. */
+  const schickeWahl = (tabelle) => (w) => sb.from(tabelle).upsert({ user_id: ich(), ...w }, { onConflict: tabelle === 'ziele' ? 'user_id,art,ab' : 'user_id,art' });
   function speichereWahl(key, tabelle, zeile, lege) {
     H.setz(key, zeile, { lege, gut: () => nachladen(),
-      schicke: (w) => sb.from(tabelle).upsert({ user_id: ich(), ...w }, { onConflict: tabelle === 'ziele' ? 'user_id,art,ab' : 'user_id,art' }),
+      schicke: schickeWahl(tabelle),
       schlecht: (w, f) => { belege(); neuesBild = true; leise(); meldung(`${ARTEN[w.art].name} nicht gespeichert${netzFehler(f) ? ', keine Verbindung' : ': ' + f.message}`, 5000); nachladen(); } });
     belege(); zeichne();
   }
@@ -1350,13 +1407,13 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
     const el = e.target.closest('[data-gw]'); if (!el || nurMitNetz()) return;
     const art = el.dataset.gw, an = !meineArten().includes(art), n = ARTEN[art].name; Gefuehl.tipp(8);
     if (!an && meineArten().length < 2) { meldung('Eine Art bleibt immer an'); return; }
-    if (!an && art === 'gras') {
+    if (!an) {
       const c = Z.challenges && challengeStand().aktuell;
-      if (c && c.stand.reihe.some((x) => x.id === ich()) && !(await frage('Gras ausschalten?', 'Du machst bei der Challenge mit. Tage ohne Eintrag zählen dort als fehlend. Die Challenge bleibt im Vergleich sichtbar.', 'Ausschalten'))) return;
+      if (c && c.art === art && c.stand.reihe.some((x) => x.id === ich()) && !(await frage(`${n} ausschalten?`, 'Du machst bei der Challenge mit. Tage ohne Eintrag zählen dort als fehlend. Die Challenge bleibt im Vergleich sichtbar.', 'Ausschalten'))) return;
     }
     speichereWahl('an.' + art, 'gewohnheiten', { art, verfolgt: an }, legeWahl);
     meldung(an ? `${n} eingeschaltet, alle Konten sehen es` : `${n} ausgeblendet, deine Einträge bleiben`, 4000);
-    if (!an && art === 'gras' && Erinnerung.stand.an && (await frage('Erinnerung auch ausschalten?', 'Sie fragt auf diesem Gerät weiter nach Gras.', 'Ausschalten', false, 'Anlassen'))) Erinnerung.schalten(ich(), 'an', false);
+    if (!an && art === 'gras' && !Z.alleArten && Erinnerung.stand.an && (await frage('Erinnerung auch ausschalten?', 'Sie fragt auf diesem Gerät weiter nach Gras.', 'Ausschalten', false, 'Anlassen'))) Erinnerung.schalten(ich(), 'an', false);   // Mit umbau-alle-arten.sql folgt die Erinnerung den Arten von selbst
   });
   $('#gw-ziele').addEventListener('click', (e) => { const b = e.target.closest('.gw button'); if (b && !nurMitNetz()) zielFormular(b.closest('.gw').dataset.gw); });
   function zielFormular(art) {
@@ -1489,7 +1546,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=34';
   const istTag = (t) => typeof t === 'string' && /^\d{4}-\d\d-\d\d$/.test(t) && L.iso(L.ausIso(t)) === t;
   function zumZiel() {
     if (!ziel || !bereit) return;
-    if (ziel === 'smoke') { ziel = ''; Z.art = 'gras'; frisch.delete('vergleich'); blattZu(); if (Z.ansicht === 'vergleich') zeichne(); stellen.delete('vergleich'); if (Z.ansicht !== 'vergleich') zeigeAnsicht('vergleich'); $('#challenge').scrollIntoView({ block: 'nearest' }); return; }
+    if (ziel === 'smoke') { ziel = ''; const c = challengeStand(); Z.art = (c.aktuell || c.letzte || { art: 'gras' }).art; frisch.delete('vergleich'); blattZu(); if (Z.ansicht === 'vergleich') zeichne(); stellen.delete('vergleich'); if (Z.ansicht !== 'vergleich') zeigeAnsicht('vergleich'); $('#challenge').scrollIntoView({ block: 'nearest' }); return; }
     // Die Frage nach dem Tag braucht einen Stand und wartet, solange ein anderes Fenster zugeht oder jemand darin schreibt
     if (Z.getrennt || $$('wa-drawer[open], wa-dialog[open]').some((d) => d.id !== 'blatt' || d.querySelector('input, textarea') || d.shadowRoot?.querySelector('.hide'))) return;
     const k = ziel; ziel = ''; customElements.whenDefined('wa-drawer').then(() => zeigeErinnert(k));

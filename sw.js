@@ -1,6 +1,6 @@
 // Purrpose – Service Worker: App-Dateien offline verfügbar. Die Startseite kommt aus dem Netz (nach 1 s aus dem Speicher), alles andere gleich aus dem Speicher:
 // Eigene Dateien tragen ihre Version in der Adresse, und jede Version hat ihren eigenen Speicher. Wer etwas in vendor/ oder schriften/ tauscht, muss die Version hochzählen
-const V = '34', CACHE = 'hasebau-v' + V, EIGENE = ['hasedb-', 'hasenbau-', 'hasebau-'];   // andere Apps auf derselben Domain behalten ihre Caches. Der Name bleibt, damit v34 den Speicher von v33 aufräumt
+const V = '35', CACHE = 'hasebau-v' + V, EIGENE = ['hasedb-', 'hasenbau-', 'hasebau-'];   // andere Apps auf derselben Domain behalten ihre Caches. Der Name bleibt, damit v34 den Speicher von v33 aufräumt
 const DATEIEN = ['./', 'index.html', 'manifest.webmanifest?v=5', 'icons/icon.svg?v=5', 'icons/icon-192.png?v=5', 'icons/icon-512.png?v=5', 'icons/apple-touch-icon.png?v=5',
   ...['style.css', 'app.js', 'seiten.js', 'wischen.js', 'symbole.js', 'griff.js', 'gefuehl.js', 'erinnerung.js', 'ablage.js', 'arten.js', 'speichern.js', 'warten.js', 'rueckblick.js', 'kater.js', 'logik.js', 'karte.js', 'graph.js', 'config.js', 'welt/formen.js', 'welt/figur.js', 'welt/haeuser.js'].map((d) => d + '?v=' + V),
   'schriften/jost.woff2',
@@ -23,12 +23,12 @@ self.addEventListener('fetch', (e) => {
   const netz = holen(), zuLangsam = new Promise((f) => { setTimeout(f, 1000); }).then(gemerkt).then((r) => r || netz);
   e.respondWith(Promise.race([netz, zuLangsam]).catch(async (x) => (await gemerkt()) || Promise.reject(x)));
 });
-// Titel und Text kommen aus der Funktion „erinnerung“, der Ersatz hier lautet gleich. Beides heißt bis zum nächsten Auftrag noch „Snoop“ (Lucas, 01.01.2027)
+// Titel und Text kommen aus der Funktion „erinnerung“, der Ersatz hier lautet gleich. Keine Art nennen, man liest es auf dem Sperrbildschirm mit
 // Mitteilungen (Erinnerung und Challenge): Jeder Push zeigt eine Mitteilung, auch bei leerem oder kaputtem Inhalt – sonst entzieht iOS die Erlaubnis
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data.json() || {}; } catch (x) { /* dann der feste Titel und Text */ }
   const aus = (w, sonst) => (typeof w === 'string' && w ? w : sonst);
-  const titel = aus(d.titel, 'Snoop'), text = aus(d.text, 'Heute schon 🐰 geraucht?');
+  const titel = aus(d.titel, 'Purrpose'), text = aus(d.text, 'Der Kater fragt: Wie war heute?');
   const challenge = ['challenge-neu', 'challenge-ende'].includes(d.art);   // eigener tag je Art, sonst ersetzt eine Mitteilung die andere
   // Eine Erinnerung gehört zu dem Tag, an dem sie ankommt (Berliner Zeit wie beim Versand, sie verfällt um Mitternacht). Angetippt wird sie vielleicht erst danach
   let tag = ''; if (!challenge) try { tag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date()); } catch (x) { /* dann öffnet sich nur die App */ }
