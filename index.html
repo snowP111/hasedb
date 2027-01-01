@@ -3,52 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#33231b">
+<meta name="theme-color" content="#16164a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="HaseBau">
-<title>HaseBau</title>
-<link rel="manifest" href="manifest.webmanifest?v=4">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=4">
-<link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=4">
-<link rel="preload" href="schriften/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="schriften/figtree.woff2" as="font" type="font/woff2" crossorigin>
+<meta name="apple-mobile-web-app-title" content="Purrpose">
+<title>Purrpose</title>
+<link rel="manifest" href="manifest.webmanifest?v=5">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=5">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg?v=5">
+<link rel="preload" href="schriften/jost.woff2" as="font" type="font/woff2" crossorigin>
 <!-- Web Awesome (Dialog, Drawer, Schalter, Auswahl): nur Theme + Loader, lokal in vendor/ -->
 <link rel="stylesheet" href="vendor/webawesome/styles/themes/default.css">
 <script type="module" src="vendor/webawesome/webawesome.loader.js" data-webawesome="vendor/webawesome/"></script>
-<link rel="stylesheet" href="style.css?v=33">
+<link rel="stylesheet" href="style.css?v=34">
 <!-- Ohne diese Liste fände der Browser die Module erst eins nach dem anderen -->
-<link rel="modulepreload" href="snoop.js?v=33">
-<link rel="modulepreload" href="seiten.js?v=33">
-<link rel="modulepreload" href="wischen.js?v=33">
-<link rel="modulepreload" href="symbole.js?v=33">
-<link rel="modulepreload" href="griff.js?v=33">
-<link rel="modulepreload" href="gefuehl.js?v=33">
-<link rel="modulepreload" href="erinnerung.js?v=33">
-<link rel="modulepreload" href="ablage.js?v=33">
-<link rel="modulepreload" href="arten.js?v=33">
-<link rel="modulepreload" href="speichern.js?v=33">
-<link rel="modulepreload" href="warten.js?v=33">
-<link rel="modulepreload" href="rueckblick.js?v=33">
-<link rel="modulepreload" href="welt/formen.js?v=33">
-<link rel="modulepreload" href="welt/szene.js?v=33">
-<link rel="modulepreload" href="welt/welt.js?v=33">
-<link rel="modulepreload" href="welt/plan.js?v=33">
-<link rel="modulepreload" href="welt/hohl.js?v=33">
+<link rel="modulepreload" href="kater.js?v=34">
+<link rel="modulepreload" href="seiten.js?v=34">
+<link rel="modulepreload" href="wischen.js?v=34">
+<link rel="modulepreload" href="symbole.js?v=34">
+<link rel="modulepreload" href="griff.js?v=34">
+<link rel="modulepreload" href="gefuehl.js?v=34">
+<link rel="modulepreload" href="erinnerung.js?v=34">
+<link rel="modulepreload" href="ablage.js?v=34">
+<link rel="modulepreload" href="arten.js?v=34">
+<link rel="modulepreload" href="speichern.js?v=34">
+<link rel="modulepreload" href="warten.js?v=34">
+<link rel="modulepreload" href="rueckblick.js?v=34">
+<link rel="modulepreload" href="welt/formen.js?v=34">
+<link rel="modulepreload" href="welt/figur.js?v=34">
+<link rel="modulepreload" href="welt/haeuser.js?v=34">
 <!-- Homescreen-App am iPhone: WebKit meldet die Höhe dort um die Statusleiste zu klein, darunter blieb ein leerer Streifen.
      Darum die Bildschirmhöhe direkt nehmen (--hoch), noch vor dem ersten Bild. -->
 <script>if (navigator.standalone) { const setz = () => { const q = innerWidth > innerHeight, s = q ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); document.documentElement.style.setProperty('--hoch', s + 'px'); }; setz(); addEventListener('resize', setz); }</script>
 </head>
 <body>
 
-<!-- ============================== Ladebildschirm: Snoop aus dem Icon, sofort da -->
-<div class="lade" id="lade" role="status" aria-label="HaseBau lädt">
-  <div class="lade-snoop"><svg viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="lade-fell" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="500"><stop offset="0" stop-color="#fdf6ea"/><stop offset="1" stop-color="#ead8c3"/></linearGradient><linearGradient id="lade-erde" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c99c77"/><stop offset="1" stop-color="#8a6046"/></linearGradient></defs><g fill="url(#lade-fell)"><path d="M176 268C128 214 98 128 118 70c12-34 52-38 74-4 30 46 46 120 44 184z"/><path d="M336 268c48-54 78-140 58-198-12-34-52-38-74-4-30 46-46 120-44 184z"/></g><g fill="#dbb199"><path d="M184 236c-28-40-48-100-39-143 5-19 20-19 30-1 21 37 34 92 34 140z"/><path d="M328 236c28-40 48-100 39-143-5-19-20-19-30-1-21 37-34 92-34 140z"/></g><path fill="url(#lade-fell)" d="M256 204C340 204 392 250 408 316C414 340 436 362 436 396C436 452 350 478 256 478C162 478 76 452 76 396C76 362 98 340 104 316C120 250 172 204 256 204Z"/><g fill="#1a100c"><ellipse cx="184" cy="338" rx="26" ry="31"/><ellipse cx="328" cy="338" rx="26" ry="31"/></g><g fill="#fff"><circle cx="193" cy="326" r="9"/><circle cx="337" cy="326" r="9"/></g><ellipse cx="256" cy="382" rx="32" ry="24" fill="#e5483a"/><g class="lade-grube" transform="translate(0 -136)"><g class="sn-krume" fill="#96694c"><ellipse cx="96" cy="560" rx="11" ry="9.500"/><ellipse cx="142" cy="524" rx="8" ry="6.900"/><ellipse cx="404" cy="552" rx="12" ry="10.300"/><ellipse cx="366" cy="520" rx="7" ry="6"/></g><path d="M-26 752C-30 672 40 606 128 590C200 577 312 577 384 590C472 606 542 672 538 752Q256 776-26 752Z" fill="url(#lade-erde)"/><g fill="#f1e3d1"><g class="sn-pfote-l"><ellipse cx="152" cy="602" rx="40" ry="54" transform="rotate(14 152 602)"/></g><g class="sn-pfote-r"><ellipse cx="360" cy="602" rx="40" ry="54" transform="rotate(-14 360 602)"/></g></g></g></svg></div>
-</div>
+<!-- ============================== Ladebildschirm: der Kater auf dem Dach vor dem Mond, sofort da (Zeichnung aus welt/figur.js, erzeugt von werkzeug/bilder.mjs) -->
+<div class="lade" id="lade" role="status" aria-label="Purrpose lädt"><svg viewBox="0 0 300 330" aria-hidden="true"><circle cx="150" cy="130" r="124" fill="#ffd76a" opacity=".13"/><circle cx="150" cy="130" r="100" fill="#ffdf8a"/><g fill="#f7c968"><circle cx="95" cy="100" r="15"/><circle cx="212" cy="150" r="11"/><circle cx="190" cy="68" r="8"/></g><svg x="62" y="58" width="172" height="200" viewBox="0 0 200 232" overflow="visible"><g id="lade-kater" class="kater-bild"><defs><linearGradient id="lkf" x1="0" y1="0" x2="0" y2="1"><stop offset=".25" stop-color="#e4def0"/><stop offset="1" stop-color="#c5bce0"/></linearGradient><clipPath id="lkk"><path d="M46 82C46 48 70 34 100 34C130 34 154 48 154 82C154 104 146 110 149 132C153 162 170 188 168 212C167 226 156 232 141 232H59C44 232 33 226 32 212C30 188 47 162 51 132C54 110 46 104 46 82Z"/></clipPath></defs><g class="wedel eilig" style="transform-origin:145px 220px"><path d="M140 220C184 228 196 206 192 166C188 130 190 96 194 72C198 54 216 56 214 74" fill="none" stroke="#e4def0" stroke-width="19" stroke-linecap="round"/><path d="M140 220C184 228 196 206 192 166C188 130 190 96 194 72C198 54 216 56 214 74" pathLength="100" fill="none" stroke="#998bd0" stroke-width="19" stroke-dasharray="0 52 7 11 7 11 12.1 99"/></g><g transform="translate(0 0)"><path d="M50 66C43 44 42 20 50 11C58 5 80 24 92 38Z" fill="#998bd0"/><path d="M57 46C53 35 52 25 56 21C61 20 71 29 76 36Z" fill="#f0909a" opacity=".85"/><path d="M108 38C117 27 130 14 139 16C148 20 153 42 149 66Z" fill="url(#lkf)"/><path d="M118 27C128 15 141 12 149 20C158 29 159 42 153 48C142 46 127 39 118 27Z" fill="#c5bce0"/></g><path d="M46 82C46 48 70 34 100 34C130 34 154 48 154 82C154 104 146 110 149 132C153 162 170 188 168 212C167 226 156 232 141 232H59C44 232 33 226 32 212C30 188 47 162 51 132C54 110 46 104 46 82Z" fill="url(#lkf)"/><g clip-path="url(#lkk)"><ellipse cx="68" cy="64" rx="35" ry="40" fill="#998bd0"/><ellipse cx="100" cy="206" rx="36" ry="56" fill="#fff" opacity=".5"/></g><g transform="translate(0 0)"><g class="auge" style="transform-origin:77px 80px"><ellipse cx="77" cy="80" rx="7.5" ry="10" fill="#1a1845"/><circle cx="79.4" cy="76" r="2.7" fill="#fff"/></g><g class="auge" style="transform-origin:123px 80px"><ellipse cx="123" cy="80" rx="7.5" ry="10" fill="#1a1845"/><circle cx="125.4" cy="76" r="2.7" fill="#fff"/></g><path d="M93 92.5q7-4 14 0q1.5 1.5-.4 3.4l-4.6 4.2q-2 1.7-4 0l-4.6-4.2q-1.9-1.9-.4-3.4Z" fill="#f0909a"/><path d="M89 103q5.5 6 11 .5q5.5 5.5 11-.5" fill="none" stroke="#1a1845" stroke-width="3.2" stroke-linecap="round"/></g><ellipse cx="78" cy="225" rx="20" ry="12" fill="#fff" opacity=".95"/><ellipse cx="122" cy="225" rx="20" ry="12" fill="#fff" opacity=".95"/></g></svg><path d="M12 318Q6 300 24 288L66 262Q76 254 92 254H208Q224 254 234 262L276 288Q294 300 288 318Z" fill="#e0685f"/><path d="M66 262Q76 254 92 254H208Q224 254 234 262L240 266H60Z" fill="#f48a78"/></svg></div>
 
 <!-- ============================== Anmeldung -->
 <div class="login" id="login" hidden>
-  <div class="kopf"><h1>HaseBau</h1><div class="kopf-bild" id="login-bild"></div><div class="kopf-snoop" id="login-snoop" aria-hidden="true"></div></div>
+  <div class="kopf"><div class="himmel" id="login-himmel"></div><h1>Purrpose</h1><div class="login-kater" id="login-kater" aria-hidden="true"></div></div>
   <form class="platte" id="login-form">
     <label class="beschr" for="login-mail">E-Mail</label>
     <input class="eingabe" id="login-mail" type="email" autocomplete="username" required>
@@ -62,20 +57,111 @@
 <!-- ============================== App -->
 <div id="app" hidden>
 <main>
-  <!-- Start: Snoops Bau füllt den Bildschirm -->
+  <!-- Start: die Häuserreihe. Jeder Tag ein Haus, heute das große mit dem Kater -->
   <section class="ansicht" id="ansicht-start" tabindex="-1" aria-label="Start">
-    <div class="buehne" id="buehne"><div id="welt" role="img" aria-label="Snoops Bau und Wiese"></div><div id="tasten"></div></div>
-    <div class="fahne" id="fahne" role="status"></div>
-    <button class="sagt" id="start-frei" hidden>Heute rauchfrei</button>
-    <div class="kapsel" id="kapsel"><div class="kapsel-zeile"><span class="serie"><b id="serie"></b><span id="serie-t"></span><small id="serie-ziel"></small></span>
-      <div class="zaehler" id="start-zaehler" role="group" aria-label="Heute geraucht"><button data-smoke="minus" aria-label="Eins weniger">−1</button><output id="start-heute"></output><button data-smoke="plus" aria-label="Einmal geraucht">+1</button></div></div><div class="wahl" id="start-wahl" hidden></div></div>
-    <button class="stand" hidden></button>
-    <div class="kapsel" id="getrennt" hidden><span id="getrennt-t">Keine Verbindung</span><button class="knopf voll" id="erneut" data-wartet="Wird geladen …">Erneut versuchen</button></div>
+    <div class="himmel" id="start-himmel"></div>
+    <div class="strasse" id="strasse"><div class="zeile" id="zeile" role="group" aria-label="Deine Tage, heute ganz rechts"></div></div>
+    <div class="meldungen">
+      <div class="offene" id="offene-start" hidden><button class="offene-los"></button><button class="klein offene-aus" aria-label="Tage offen ausblenden" data-s="zu"></button></div>
+      <button class="stand" hidden></button>
+      <div class="getrennt-box" id="getrennt" hidden><span id="getrennt-t">Keine Verbindung</span><button class="knopf voll" id="erneut" data-wartet="Wird geladen …">Erneut versuchen</button></div>
+    </div>
+  </section>
+
+  <!-- Kalender: je Woche eine Gasse -->
+  <section class="ansicht werk" id="ansicht-kalender" tabindex="-1" aria-label="Kalender" hidden>
+    <div class="himmel" id="kalender-himmel"></div>
+    <div class="szene" id="kalender-szene">
+      <div class="meldungen"><button class="stand" hidden></button>
+        <div class="offene" id="offene" hidden><button class="offene-los" id="offene-los"></button><button class="klein offene-aus" id="offene-aus" aria-label="Tage offen ausblenden" data-s="zu"></button></div></div>
+      <div class="gassen" id="kalender"></div>
+      <div class="unten"><div class="wahl" id="kal-wahl" hidden></div>
+        <div class="monat"><button class="rund" id="kal-zurueck" aria-label="Voriger Monat" data-s="links"></button><h2 id="kal-titel" aria-live="polite"></h2><button class="rund" id="kal-vor" aria-label="Nächster Monat" data-s="rechts"></button></div></div>
+    </div>
+    <div class="platte">
+      <div class="legende" id="kal-legende"></div>
+      <div class="knopfreihe rueckblick-reihe"><button class="knopf" id="kal-rueckblick" hidden>Rückblick</button></div>
+      <div id="bilanz" class="bilanz"></div>
+      <div class="raster" id="verlauf">
+        <div class="kammer"><h2>Letzte 30 Tage</h2><div id="tage-30"></div></div>
+        <div class="kammer"><h2>Nach Wochentag</h2><div id="tage-woche"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Vergleich: ein Turm je Person, ein Fenster je freiem Tag -->
+  <section class="ansicht werk" id="ansicht-vergleich" tabindex="-1" aria-label="Vergleich" hidden>
+    <div class="himmel" id="vergleich-himmel"></div>
+    <div class="szene" id="vergleich-szene">
+      <div class="meldungen"><button class="stand" hidden></button></div>
+      <ul class="tuerme" id="tuerme"></ul>
+      <div class="unten"><div class="wahl" id="vgl-wahl" hidden></div>
+        <div class="spanne" id="vgl-n" role="group" aria-label="Frei in so vielen Tagen"><span>Frei in</span><button data-n="7">7</button><button data-n="30">30</button><button data-n="90">90</button><span>Tagen</span></div></div>
+    </div>
+    <div class="platte">
+      <div class="kammer" id="challenge"></div>
+      <div class="kammer vergleich" id="vergleich"></div>
+    </div>
+  </section>
+
+  <!-- Ich: der Dachboden. Regal = Sorten, Fernrohr = Karte, der Kater = Zubehör -->
+  <section class="ansicht werk" id="ansicht-ich" tabindex="-1" aria-label="Ich" hidden>
+    <div class="himmel" id="ich-himmel"></div>
+    <div class="szene" id="ich-szene">
+      <div class="meldungen"><button class="stand" hidden></button></div>
+      <div class="dachboden"><button class="ding" id="zu-sorten" data-geh="sorten"><span class="ding-bild" id="ich-regal"></span><span>Sorten</span></button>
+        <button class="ich-kater" id="ich-kater" aria-label="Zubehör für den Kater"></button>
+        <button class="ding" id="zu-karte" data-geh="karte"><span class="ding-bild" id="ich-fernrohr"></span><span>Karte</span></button></div>
+      <div class="arten" id="gw-liste" role="group" aria-label="Was du zählst" hidden></div>
+    </div>
+    <div class="platte">
+      <div class="raster">
+        <div class="kammer" id="gewohnheiten">
+          <h2>Was du zählst</h2>
+          <p class="hinweis" id="gw-text"></p>
+          <div id="gw-ziele"></div>
+        </div>
+        <div class="kammer">
+          <label class="beschr" for="profil-name">Dein Name</label>
+          <div class="leiste"><input class="eingabe" id="profil-name" maxlength="40" autocomplete="off"><button class="knopf voll" id="profil-speichern">Speichern</button></div>
+          <div class="entwurf" id="name-entwurf" hidden><span>Noch nicht gespeichert</span><button class="verlinkt" id="name-verwerfen">Verwerfen</button></div>
+          <p class="leise" id="profil-mail"></p>
+          <button class="knopf" id="abmelden" data-wartet="Wird abgemeldet …">Abmelden</button>
+        </div>
+        <div class="kammer">
+          <h2>Deine Daten</h2>
+          <p class="hinweis">Deine Einträge und deine Sortenliste als Datei.</p>
+          <button class="knopf" id="daten-sichern">Meine Daten sichern</button>
+        </div>
+        <div class="kammer" id="erinnerung">
+          <h2>Mitteilungen</h2>
+          <p class="hinweis">Gelten nur für dieses Gerät.</p>
+          <wa-switch id="er-an" disabled>An offene Tage erinnern</wa-switch>
+          <div class="leiste er-zeiten">
+            <div><label class="beschr" for="er-woche">Mo–Fr</label><select class="eingabe" id="er-woche"></select></div>
+            <div><label class="beschr" for="er-ende">Sa, So</label><select class="eingabe" id="er-ende"></select></div>
+          </div>
+          <wa-switch id="er-challenges" disabled>Challenges</wa-switch>
+          <button class="knopf" id="er-probe" data-wartet="Wird geschickt …" disabled>Probe schicken</button>
+          <p class="hinweis" id="er-satz" role="status" hidden></p>
+        </div>
+        <div class="kammer" id="gefuehl" hidden>
+          <h2>Bedienung</h2>
+          <wa-switch id="opt-vibration">Vibration beim Tippen</wa-switch>
+        </div>
+        <div class="kammer">
+          <h2>Karte</h2>
+          <wa-switch id="opt-3d" checked>3D-Gebäude</wa-switch>
+          <button class="knopf" id="knopf-daten">Straßendaten neu laden</button>
+          <p class="hinweis" id="daten-info"></p>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- Sorten -->
   <section class="ansicht werk" id="ansicht-sorten" tabindex="-1" aria-label="Sorten" hidden>
-    <div class="kopf"><div class="kopf-bild" id="sorten-bild"></div>
+    <div class="kopf"><div class="himmel" id="sorten-bild"></div><div class="kopf-kater" id="sorten-kater" aria-hidden="true"></div><button class="zurueck" data-geh="ich" aria-label="Zurück zu Ich"><span data-s="links"></span>Zurück</button>
       <div class="kopf-knoepfe"><button class="rund" data-geh="statistik" aria-label="Statistik" data-s="statistik"></button><button class="rund akzent" id="sorte-neu" aria-label="Neue Sorte" data-s="plus"></button></div></div>
     <div class="platte">
       <button class="stand" hidden></button>
@@ -88,7 +174,7 @@
 
   <!-- Statistik -->
   <section class="ansicht werk" id="ansicht-statistik" tabindex="-1" aria-label="Statistik" hidden>
-    <div class="kopf"><div class="kopf-bild" id="statistik-bild"></div><button class="rund zurueck" data-geh="sorten" aria-label="Zurück zu Sorten" data-s="links"></button></div>
+    <div class="kopf"><div class="himmel" id="statistik-bild"></div><div class="kopf-kater" id="statistik-kater" aria-hidden="true"></div><button class="zurueck" data-geh="sorten" aria-label="Zurück zu Sorten"><span data-s="links"></span>Zurück</button></div>
     <div class="platte">
       <button class="stand" hidden></button>
       <div class="zahlen" id="stat-kennzahlen"></div>
@@ -101,35 +187,10 @@
     </div>
   </section>
 
-  <!-- Smoke-Counter -->
-  <section class="ansicht werk" id="ansicht-smoke" tabindex="-1" aria-label="Smoke" hidden>
-    <div class="kopf"><div class="kopf-bild" id="smoke-bild"></div></div>
-    <div class="platte">
-      <button class="stand" hidden></button>
-      <div class="wahl" id="smoke-wahl" hidden></div>
-      <div class="offene" id="offene" hidden><button class="knopf" id="offene-los"></button><button class="klein" id="offene-aus" aria-label="Ausblenden" data-s="zu"></button></div>
-      <div class="raster oben">
-        <div><div id="tag-editor"></div><div class="ziel" id="smoke-ziel" hidden></div><p class="hinweis ziel-rat" id="smoke-rat" hidden></p>
-          <div class="zahlen" id="smoke-kennzahlen"></div><p class="hinweis ausgaben" id="smoke-ausgaben" hidden></p></div>
-        <div>
-          <div class="monat"><button class="rund" id="kal-zurueck" aria-label="Voriger Monat" data-s="links"></button><span id="kal-titel" aria-live="polite"></span><button class="rund" id="kal-vor" aria-label="Nächster Monat" data-s="rechts"></button></div>
-          <div class="kalender" id="kalender"></div>
-          <p class="legende" id="kal-legende" hidden></p>
-          <div class="knopfreihe rueckblick-reihe"><button class="knopf" id="kal-rueckblick" hidden>Rückblick</button></div>
-        </div>
-      </div>
-      <div class="raster">
-        <div class="kammer"><h2>Letzte 30 Tage</h2><div id="smoke-30"></div></div>
-        <div class="kammer"><h2>Nach Wochentag</h2><div id="smoke-woche"></div></div>
-      </div>
-      <div class="kammer vergleich" id="challenge"></div>
-      <div class="kammer vergleich" id="vergleich"></div>
-    </div>
-  </section>
-
   <!-- Karte (mapApp) -->
   <section class="ansicht ansicht-karte" id="ansicht-karte" tabindex="-1" aria-label="Karte" hidden>
     <div id="karte-map"></div>
+    <button class="zurueck" data-geh="ich" aria-label="Zurück zu Ich"><span data-s="links"></span>Zurück</button>
     <aside class="feld links" id="feld-links">
       <nav class="unterreiter">
         <button data-reiter="karte" class="aktiv" aria-pressed="true">Filter</button><button data-reiter="orte" aria-pressed="false">Orte</button><button data-reiter="route" aria-pressed="false">Route</button>
@@ -193,62 +254,13 @@
     </wa-dialog>
   </section>
 
-  <!-- Profil -->
-  <section class="ansicht werk" id="ansicht-einstellungen" tabindex="-1" aria-label="Profil" hidden>
-    <div class="kopf"><div class="kopf-bild" id="profil-bild"></div><div class="kopf-snoop" id="snoop-vorschau" aria-hidden="true"></div></div>
-    <div class="platte">
-      <div class="snoop-teile" id="snoop-teile" role="group" aria-label="Zubehör für Snoop"></div>
-      <div class="raster">
-        <div class="kammer">
-          <label class="beschr" for="profil-name">Dein Name</label>
-          <div class="leiste"><input class="eingabe" id="profil-name" maxlength="40" autocomplete="off"><button class="knopf voll" id="profil-speichern">Speichern</button></div>
-          <div class="entwurf" id="name-entwurf" hidden><span>Noch nicht gespeichert</span><button class="verlinkt" id="name-verwerfen">Verwerfen</button></div>
-          <p class="leise" id="profil-mail"></p>
-          <button class="knopf" id="abmelden" data-wartet="Wird abgemeldet …">Abmelden</button>
-        </div>
-        <div class="kammer" id="gewohnheiten">
-          <h2>Was du zählst</h2>
-          <p class="hinweis" id="gw-text"></p>
-          <div id="gw-liste" hidden></div>
-        </div>
-        <div class="kammer">
-          <h2>Deine Daten</h2>
-          <p class="hinweis">Deine Einträge und deine Sortenliste als Datei.</p>
-          <button class="knopf" id="daten-sichern">Meine Daten sichern</button>
-        </div>
-        <div class="kammer" id="erinnerung">
-          <h2>Mitteilungen</h2>
-          <p class="hinweis">Gelten nur für dieses Gerät.</p>
-          <wa-switch id="er-an" disabled>An offene Tage erinnern</wa-switch>
-          <div class="leiste er-zeiten">
-            <div><label class="beschr" for="er-woche">Mo–Fr</label><select class="eingabe" id="er-woche"></select></div>
-            <div><label class="beschr" for="er-ende">Sa, So</label><select class="eingabe" id="er-ende"></select></div>
-          </div>
-          <wa-switch id="er-challenges" disabled>Challenges</wa-switch>
-          <button class="knopf" id="er-probe" data-wartet="Wird geschickt …" disabled>Probe schicken</button>
-          <p class="hinweis" id="er-satz" role="status" hidden></p>
-        </div>
-        <div class="kammer" id="gefuehl" hidden>
-          <h2>Bedienung</h2>
-          <wa-switch id="opt-vibration">Vibration beim Tippen</wa-switch>
-        </div>
-        <div class="kammer">
-          <h2>Karte</h2>
-          <wa-switch id="opt-3d" checked>3D-Gebäude</wa-switch>
-          <button class="knopf" id="knopf-daten">Straßendaten neu laden</button>
-          <p class="hinweis" id="daten-info"></p>
-        </div>
-      </div>
-    </div>
-  </section>
 </main>
 <div id="oberkante"></div><div id="untergrund"></div>
 <nav class="reiter" id="reiter" aria-label="Ansichten"><i class="marke" id="marke"></i>
-  <button data-ansicht="start"><span data-s="start"></span><span>Start</span></button>
-  <button data-ansicht="sorten"><span data-s="sorten"></span><span>Sorten</span></button>
-  <button data-ansicht="smoke"><span data-s="smoke"></span><span>Smoke</span></button>
-  <button data-ansicht="karte"><span data-s="karte"></span><span>Karte</span></button>
-  <button data-ansicht="einstellungen"><span data-s="profil"></span><span>Profil</span></button>
+  <button data-ansicht="start" aria-label="Start"><span data-s="start"></span><span class="reiter-wort">Start</span></button>
+  <button data-ansicht="kalender" aria-label="Kalender"><span data-s="kalender"></span><span class="reiter-wort">Kalender</span></button>
+  <button data-ansicht="vergleich" aria-label="Vergleich"><span data-s="vergleich"></span><span class="reiter-wort">Vergleich</span></button>
+  <button data-ansicht="ich" aria-label="Ich"><span data-s="ich"></span><span class="reiter-wort">Ich</span></button>
 </nav>
 </div>
 
@@ -292,11 +304,11 @@
 
 <script src="vendor/supabase/supabase.js"></script>
 <script src="vendor/chartjs/chart.umd.min.js"></script>
-<script src="config.js?v=33"></script>
-<script src="logik.js?v=33"></script>
-<script src="graph.js?v=33"></script>
-<script src="karte.js?v=33"></script>
-<script type="module" src="snoop.js?v=33"></script>
-<script type="module" src="app.js?v=33"></script>
+<script src="config.js?v=34"></script>
+<script src="logik.js?v=34"></script>
+<script src="graph.js?v=34"></script>
+<script src="karte.js?v=34"></script>
+<script type="module" src="kater.js?v=34"></script>
+<script type="module" src="app.js?v=34"></script>
 </body>
 </html>

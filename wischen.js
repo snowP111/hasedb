@@ -1,4 +1,4 @@
-/* HaseBau – die Rechnung hinter dem Wischen (aus HamsterRad, dort erprobt), ohne Oberfläche. Tests: tests/wischen.test.mjs
+/* Purrpose – die Rechnung hinter dem Wischen (aus HamsterRad, dort erprobt), ohne Oberfläche. Tests: tests/wischen.test.mjs
  * pos zählt in Reitern, positiv = Reiter rechts daneben. Finger nach links = pos wächst, tempo hat dasselbe Vorzeichen. */
 
 /** Ab wann eine Bewegung zählt (Pixel): waagerecht = wischen, senkrecht = normal scrollen, '' = noch offen. */

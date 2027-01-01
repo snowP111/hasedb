@@ -233,7 +233,7 @@
   /** Inhalt der Sicherung. mehr = { zaehltage: { art: tage }, gewohnheiten: { art: … }, ziele: { art: […] } }, nur Eigenes. Felder einzeln gewählt, damit nie eine fremde Kennung oder ein fremdes Review hineinrutscht. */
   function sicherung({ uid, name, tage, hases, orte, stand, mehr }) {
     return {
-      app: 'HaseBau', stand, name,
+      app: 'Purrpose', stand, name,
       rauchtage: Object.keys(tage).sort().map((datum) => ({ datum, anzahl: tage[datum] })),
       ...(mehr && {
         zaehltage: Object.keys(mehr.zaehltage).flatMap((art) => Object.keys(mehr.zaehltage[art]).sort().map((datum) => ({ datum, art, anzahl: mehr.zaehltage[art][datum] }))),
@@ -295,7 +295,7 @@
     return { phase, tagNr: tage.length, dauer: c.dauer, ende, heute: tag, mitmachen: tag <= c.beginn, reihe, gewinner: phase === 'beendet' ? reihe.filter((r) => r.platz === 1) : [] };
   }
 
-  // Meilensteine für Snoop: 3, 7, 14, 30, 50, 100, danach alle 50 Tage; neuer Rekord ab 3 Tagen
+  // Meilensteine für den Kater: 3, 7, 14, 30, 50, 100, danach alle 50 Tage; neuer Rekord ab 3 Tagen
   const MEILENSTEINE = [3, 7, 14, 30, 50, 100];
   const istMeilenstein = (n) => MEILENSTEINE.includes(n) || (n > 100 && n % 50 === 0);
   /** Was ist beim Wechsel von serieVorher auf serieNachher zu feiern? null | { art: 'rekord' | 'meilenstein', tage } */
@@ -306,13 +306,28 @@
     return null;
   }
 
+  /**
+   * Haltung des Katers, aus allen gezählten Arten (Regeln: DESIGN.md). arten: [{ tage, ziele }], tag = Tag, für den gerade gezählt wird
+   * Schlafen heißt nur: Nacht (22 bis 5 Uhr) und alles eingetragen, oder gar keine Daten.
+   */
+  function haltung(arten, tag, jetzt, feiert) {
+    if (!arten.some((a) => Object.keys(a.tage).length)) return 'schlaf';
+    if (feiert) return 'feiert';
+    const h = jetzt.getHours(), voll = (k) => arten.every((a) => a.tage[k] !== undefined), heuteIso = iso(jetzt);
+    if ((h >= 22 && voll(heuteIso)) || (h < 5 && voll(plusIso(heuteIso, -1)))) return 'schlaf';
+    if (!voll(tag)) return 'fragt';
+    return arten.every((a) => a.tage[tag] === 0 || a.tage[tag] <= (grenzeAm(a.ziele, tag) || 0)) ? 'fit' : 'muede';
+  }
+  /** Im Vergleich: mehr als die Hälfte der Tage frei = fit, sonst müde. Ohne einen einzigen Eintrag schläft er. */
+  const vergleichHaltung = (frei, tage, eintraege) => (!eintraege ? 'schlaf' : frei * 2 > tage ? 'fit' : 'muede');
+
   /** Darf die App von sich aus etwas laden? Nicht bei Datensparmodus oder langsamem Netz. Safari nennt beides nicht, dann zählt, wie lange der Stand gebraucht hat (ms). */
   function darfVoraus(verbindung, ms) {
     const v = verbindung || {};
     return !v.saveData && !/^(slow-2g|2g|3g)$/.test(v.effectiveType || '') && ms < 1500;
   }
 
-  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, berlin, plusIso, challenge, feier, istMeilenstein, rueckblick, alleZeilen, stelle, offeneTage, gegenTat, rauchtageCsv, eintraegeCsv, sicherung, grenzeAm, zielTag, zielSerie, nochGestern, darfVoraus};
+  const api = { iso, ausIso, plusTage, heute, normalisiere, terpenListe, passt, hatReview, statistik, thcVerteilung, rauch, vergleich, berlin, plusIso, challenge, feier, istMeilenstein, rueckblick, alleZeilen, stelle, haltung, vergleichHaltung, offeneTage, gegenTat, rauchtageCsv, eintraegeCsv, sicherung, grenzeAm, zielTag, zielSerie, nochGestern, darfVoraus};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.Logik = api;
 })(typeof window !== 'undefined' ? window : globalThis);

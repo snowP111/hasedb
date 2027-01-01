@@ -1,9 +1,9 @@
-// HaseBau – Service Worker: App-Dateien offline verfügbar. Die Startseite kommt aus dem Netz (nach 1 s aus dem Speicher), alles andere gleich aus dem Speicher:
+// Purrpose – Service Worker: App-Dateien offline verfügbar. Die Startseite kommt aus dem Netz (nach 1 s aus dem Speicher), alles andere gleich aus dem Speicher:
 // Eigene Dateien tragen ihre Version in der Adresse, und jede Version hat ihren eigenen Speicher. Wer etwas in vendor/ oder schriften/ tauscht, muss die Version hochzählen
-const V = '33', CACHE = 'hasebau-v' + V, EIGENE = ['hasedb-', 'hasenbau-', 'hasebau-'];   // andere Apps auf derselben Domain behalten ihre Caches
-const DATEIEN = ['./', 'index.html', 'manifest.webmanifest?v=4', 'icons/icon.svg?v=4', 'icons/icon-192.png?v=4', 'icons/icon-512.png?v=4', 'icons/apple-touch-icon.png?v=4',
-  ...['style.css', 'app.js', 'seiten.js', 'wischen.js', 'symbole.js', 'griff.js', 'gefuehl.js', 'erinnerung.js', 'ablage.js', 'arten.js', 'speichern.js', 'warten.js', 'rueckblick.js', 'snoop.js', 'logik.js', 'karte.js', 'graph.js', 'config.js', 'welt/plan.js', 'welt/hohl.js', 'welt/formen.js', 'welt/szene.js', 'welt/welt.js'].map((d) => d + '?v=' + V),
-  'schriften/figtree.woff2', 'schriften/figtree-ext.woff2', 'schriften/bricolage-grotesque.woff2',
+const V = '34', CACHE = 'hasebau-v' + V, EIGENE = ['hasedb-', 'hasenbau-', 'hasebau-'];   // andere Apps auf derselben Domain behalten ihre Caches. Der Name bleibt, damit v34 den Speicher von v33 aufräumt
+const DATEIEN = ['./', 'index.html', 'manifest.webmanifest?v=5', 'icons/icon.svg?v=5', 'icons/icon-192.png?v=5', 'icons/icon-512.png?v=5', 'icons/apple-touch-icon.png?v=5',
+  ...['style.css', 'app.js', 'seiten.js', 'wischen.js', 'symbole.js', 'griff.js', 'gefuehl.js', 'erinnerung.js', 'ablage.js', 'arten.js', 'speichern.js', 'warten.js', 'rueckblick.js', 'kater.js', 'logik.js', 'karte.js', 'graph.js', 'config.js', 'welt/formen.js', 'welt/figur.js', 'welt/haeuser.js'].map((d) => d + '?v=' + V),
+  'schriften/jost.woff2',
   'vendor/supabase/supabase.js', 'vendor/maplibre/maplibre-gl.js', 'vendor/maplibre/maplibre-gl.css', 'vendor/webawesome/webawesome.loader.js', 'vendor/webawesome/styles/themes/default.css', 'vendor/chartjs/chart.umd.min.js',
   // Das Theme holt diese über @import nach. Sie halten den ganzen Aufbau der Seite auf
   ...['layers', 'color/variants', ...['default', 'base'].map((k) => 'color/palettes/' + k), ...['brand', 'neutral', 'success', 'warning', 'danger'].map((k) => 'color/variants/' + k)].map((k) => `vendor/webawesome/styles/${k}.css`),
@@ -23,6 +23,7 @@ self.addEventListener('fetch', (e) => {
   const netz = holen(), zuLangsam = new Promise((f) => { setTimeout(f, 1000); }).then(gemerkt).then((r) => r || netz);
   e.respondWith(Promise.race([netz, zuLangsam]).catch(async (x) => (await gemerkt()) || Promise.reject(x)));
 });
+// Titel und Text kommen aus der Funktion „erinnerung“, der Ersatz hier lautet gleich. Beides heißt bis zum nächsten Auftrag noch „Snoop“ (Lucas, 01.01.2027)
 // Mitteilungen (Erinnerung und Challenge): Jeder Push zeigt eine Mitteilung, auch bei leerem oder kaputtem Inhalt – sonst entzieht iOS die Erlaubnis
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data.json() || {}; } catch (x) { /* dann der feste Titel und Text */ }
@@ -31,7 +32,7 @@ self.addEventListener('push', (e) => {
   const challenge = ['challenge-neu', 'challenge-ende'].includes(d.art);   // eigener tag je Art, sonst ersetzt eine Mitteilung die andere
   // Eine Erinnerung gehört zu dem Tag, an dem sie ankommt (Berliner Zeit wie beim Versand, sie verfällt um Mitternacht). Angetippt wird sie vielleicht erst danach
   let tag = ''; if (!challenge) try { tag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date()); } catch (x) { /* dann öffnet sich nur die App */ }
-  e.waitUntil(self.registration.showNotification(titel, { body: text, icon: 'icons/icon-192.png?v=4', tag: challenge ? d.art : 'erinnerung', renotify: true, lang: 'de', data: { ansicht: challenge ? 'smoke' : '', tag } }));
+  e.waitUntil(self.registration.showNotification(titel, { body: text, icon: 'icons/icon-192.png?v=5', tag: challenge ? d.art : 'erinnerung', renotify: true, lang: 'de', data: { ansicht: challenge ? 'smoke' : '', tag } }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

@@ -73,17 +73,18 @@ export async function geraet(DB, o = {}) {
   });
   await c.addInitScript(() => {
     window.__standort = 0; for (const f of ['getCurrentPosition', 'watchPosition']) navigator.geolocation[f] = () => { window.__standort++; };
-    window.__spur = []; new MutationObserver(() => { const w = document.querySelector('.warte-snoop:not([hidden])'); if (w && !window.__snoop) window.__snoop = w.textContent; }).observe(document, { subtree: true, childList: true, attributes: true });
+    window.__spur = []; new MutationObserver(() => { const w = document.querySelector('.warte-kater:not([hidden])'); if (w && !window.__kater) window.__kater = w.textContent; }).observe(document, { subtree: true, childList: true, attributes: true });
   });
   const p = G.p = await c.newPage(); G.c = c; p.setDefaultTimeout(8000);
   p.on('pageerror', (e) => { G.fehler.push(e.message); SEITENFEHLER.push(e.message); });
   G.anmelden = async (uid = LUCAS, sek = 86400) => { await p.route('https://app.test/leer', (r) => r.fulfill({ body: '<p>', contentType: 'text/html' })); await p.goto('https://app.test/leer'); await p.evaluate(([k, v]) => localStorage.setItem(k, v), [G.sitzungKey, JSON.stringify(DB.sitzung(uid, sek))]); };
   G.los = () => p.goto('https://app.test/', { waitUntil: 'commit' });
-  G.da = () => p.waitForFunction(() => { const l = document.querySelector('#lade'), a = document.querySelector('#app'), k = document.querySelector('#serie'); return a && !a.hidden && k && k.textContent !== '' && (!l || l.classList.contains('weg')); }, null, { polling: 'raf', timeout: 60000 });
+  G.da = () => p.waitForFunction(() => { const l = document.querySelector('#lade'), a = document.querySelector('#app'), k = document.querySelector('#fenster b'); return a && !a.hidden && k && k.textContent !== '' && (!l || l.classList.contains('weg')); }, null, { polling: 'raf', timeout: 60000 });
   G.frisch = () => p.waitForFunction(() => window.__hase && window.__hase.Z.user && window.__hase.Z.geladen && !window.__hase.Z.laedt && !window.__hase.Z.ohne, null, { timeout: 60000 });
   /** Einmal mit schnellem Netz geöffnet: Der Stand ist gemerkt. */
   G.vorher = async (uid) => { const n = G.netz; G.netz = { ms: 0, kbs: 1e6 }; await G.anmelden(uid); await G.los(); await G.da(); await G.frisch(); G.netz = n; return G; };
-  G.reiter = (a) => p.click(`#reiter button[data-ansicht="${a}"]`);
+  /** Reiter antippen, Sorten und Karte über den Dachboden */
+  G.reiter = async (a) => { const t = { sorten: '#zu-sorten', karte: '#zu-karte' }[a]; await p.click(`#reiter button[data-ansicht="${t ? 'ich' : a}"]`); if (t) await p.click(t); };
   G.offline = async (an) => { G.aus = an; await c.setOffline(an); };
   G.zu = () => b.close();
   return G;

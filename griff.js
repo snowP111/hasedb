@@ -1,4 +1,4 @@
-/* HaseBau – Ein Blatt am Kopf nach unten ziehen und so schließen (nur Blätter von unten, nur mit dem Finger).
+/* Purrpose – Ein Blatt am Kopf nach unten ziehen und so schließen (nur Blätter von unten, nur mit dem Finger).
  * Der Inhalt darunter scrollt wie immer, langes Drücken auf den Titel wählt Text aus. */
 /** Schließen? weg in px, tempo in px/ms (nach unten positiv), hoehe = Höhe des Blatts. */
 export const schliesst = (weg, tempo, hoehe) => weg > 24 && tempo > -0.15 && (tempo > 0.5 || weg > Math.min(160, hoehe * 0.3));

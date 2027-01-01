@@ -1,4 +1,4 @@
-/* HaseBau – Kurze, leichte Vibration am Handy, abschaltbar im Profil.
+/* Purrpose – Kurze, leichte Vibration am Handy, abschaltbar unter „Ich“.
  * Das iPhone kann es nicht: Safari kennt navigator.vibrate nicht, und der Umweg über einen versteckten Schalter geht seit iOS 26.5 nicht mehr. */
 const KEY = 'hasebau.vibration';
 export function gefuehl(w) {
