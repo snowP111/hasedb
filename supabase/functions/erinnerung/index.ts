@@ -1,8 +1,8 @@
-// Purrpose – Funktion „erinnerung“: verschickt die Erinnerung und die Mitteilungen zur Challenge als Web-Push.
+// Purrpose – Funktion „erinnerung“: verschickt die Erinnerung, die Mitteilungen zur Challenge und Anstupser als Web-Push.
 // Ganze Datei im Supabase-Dashboard einfügen (Edge Functions, Name genau: erinnerung) und die JWT-Prüfung der
 // Plattform ausschalten: Die Funktion prüft selbst.
 //   Zeitplan: Kopfzeile x-zeitplan-geheimnis → alles Fällige, in Portionen: erst in der Datenbank belegt, dann gesendet.
-//             Läuft mit und ohne umbau-banden.sql: Fehlt es, nimmt sie die Funktionen von vorher.
+//             Läuft mit und ohne umbau-banden.sql: Fehlt es, nimmt sie die Funktionen von vorher. Ohne umbau-anstupsen.sql gibt es keine Anstupser.
 //   Probe:    Anmeldung der App + { adresse } → nur dieses eine eigene Gerät
 // Secrets: VAPID_OEFFENTLICH, VAPID_PRIVAT, ZEITPLAN_GEHEIMNIS (alle aus werkzeug/schluessel.mjs)
 // Ohne Paket, nur WebCrypto: Verschlüsselung RFC 8291, Ausweis RFC 8292.
@@ -17,6 +17,7 @@ type Geraet = { adresse: string; p256dh: string; auth: string };
 type Inhalt = { titel: string; text: string; art?: string };   // art: Der Service Worker wählt danach tag und Ziel beim Antippen
 type Faellig = Geraet & { id: string; rest_sekunden: number };
 type ChallengeZeile = Faellig & { art: string; name: string | null; beginn: string; dauer: number; ab_heute: boolean };
+type AnstupserZeile = Faellig & { name: string | null; name2: string | null; anzahl: number; spruch: number };
 type Umgebung = (name: string) => string | undefined;
 
 // ------------------------------------------------------------------ Hilfen
@@ -138,7 +139,7 @@ async function sendeAlle<Z extends Faellig>(zeilen: Z[], inhalt: (z: Z) => Inhal
 
 /**
  * Belegt und sendet in Portionen: Bricht ein Lauf ab, fehlt höchstens die letzte. Eine neue Portion beginnt nur, solange Zeit ist, sonst wäre sie belegt und nie gesendet.
- * weiter(letzte Portion) liefert die Angaben für die nächste oder null = fertig. alt = Funktion von vor umbau-banden.sql, sie belegt alles auf einmal.
+ * weiter(letzte Portion) liefert die Angaben für die nächste oder null = fertig. alt = Funktion von vor umbau-banden.sql, sie belegt alles auf einmal. Leer = vorher gab es nichts.
  * Wirft nur, wenn schon das erste Belegen scheitert.
  */
 async function inPortionen<Z extends Faellig>(funktion: string, alt: string, weiter: (p: Z[] | null) => unknown, inhalt: (z: Z) => Inhalt, env: Umgebung): Promise<Zahlen> {
@@ -146,6 +147,7 @@ async function inPortionen<Z extends Faellig>(funktion: string, alt: string, wei
   for (let angaben = weiter(null), erste = true; angaben && (erste || (z.faellig < HOECHSTENS && Date.now() - start < BEGINNT_BIS)); erste = false) {
     const los = Date.now(); let zeilen: Z[], war = funktion;
     try { zeilen = await belegen<Z>(funktion, angaben, env, kopf); } catch (e) {
+      if (erste && e instanceof Fehlt && !alt) return z;
       if (erste && e instanceof Fehlt) { zeilen = await belegen<Z>(alt, {}, env, kopf); war = alt; } else if (erste) throw e; else { z.fehler++; console.error('Belegen fehlgeschlagen', String(e).slice(0, 300)); break; }
     }
     await sendeAlle(zeilen, inhalt, los, z, env, kopf);
@@ -155,30 +157,47 @@ async function inPortionen<Z extends Faellig>(funktion: string, alt: string, wei
 }
 /** Nächste Geräte: hinter der höchsten id der vorigen Portion. Weniger als eine volle Portion heißt: durch */
 const naechsteGeraete = (p: Faellig[] | null) => (!p ? { p_menge: PORTION } : p.length < PORTION ? null : { p_menge: PORTION, p_nach: p.map((g) => g.id).sort().at(-1) });
+/** Je Portion bis zu 50 Personen mit allen ihren Geräten */
+const naechsteAnstupser = (p: unknown[] | null) => (!p || p.length ? { p_menge: 50 } : null);
 const naechsteChallenges = (p: unknown[] | null) => (!p || p.length ? { p_menge: 3 } : null);
 
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+/** Ein Name als Titel: eine Zeile, höchstens 40 Zeichen. Leer, wenn nichts Lesbares übrig bleibt. Steuerzeichen für die Schreibrichtung fallen weg, sie könnten den Titel verdrehen */
+function sauber(roh: string | null): string {
+  const name = [...(roh || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\s\p{Cc}]+/gu, ' ').trim()].slice(0, 40).join('').trim();
+  return /[\p{L}\p{N}\p{P}\p{S}]/u.test(name) ? name : '';
+}
+/** Die vier Sprüche, Nummer 1 bis 4. Die App schickt nur die Nummer, der Text entsteht hier. Dieselben stehen auf den Knöpfen (bande.js, ein Test vergleicht) */
+export const SPRUECHE = ['Du schaffst das!', 'Stark, weiter so!', 'Denk an dich!', 'Ich glaub an dich!'];
+/** Einer: Name und Spruch. Mehrere zusammen: „Mira und Jonas“ oder „Mira und 2 weitere“ feuern dich an. Nie eine Art, nie fremder Text außer dem Namen */
+export function anstupserInhalt(z: Pick<AnstupserZeile, 'name' | 'name2' | 'anzahl' | 'spruch'>): Inhalt {
+  const name = sauber(z.name) || 'Jemand aus deiner Bande', art = 'anstupser';
+  if (!(z.anzahl > 1)) return { titel: name, text: SPRUECHE[z.spruch - 1] || SPRUECHE[0], art };
+  const zweiter = z.anzahl === 2 ? sauber(z.name2) : '';
+  return { titel: `${name} und ${zweiter || (z.anzahl === 2 ? 'noch jemand' : `${z.anzahl - 1} weitere`)}`, text: 'feuern dich an', art };
+}
 /** Titel und Text zur Challenge, nur aus der Datenbank. Die Art steht erst in der App auf der Einladung. Der Name kommt von einer Person: eine Zeile, höchstens 40 Zeichen. */
 export function challengeInhalt(z: Pick<ChallengeZeile, 'art' | 'name' | 'beginn' | 'dauer' | 'ab_heute'>): Inhalt {
   if (z.art === 'ende') return { titel: TITEL, text: 'Die Challenge ist vorbei! Schau in Purrpose, wer gewonnen hat.', art: 'challenge-ende' };
-  // Steuerzeichen für die Schreibrichtung fallen weg, sie könnten den Titel verdrehen
-  const name = [...(z.name || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\s\p{Cc}]+/gu, ' ').trim()].slice(0, 40).join('').trim();
-  if (!/[\p{L}\p{N}\p{P}\p{S}]/u.test(name)) return { titel: TITEL, text: 'Es gibt eine neue Challenge. Schau in Purrpose, ob du mitmachen willst.', art: 'challenge-neu' };
+  const name = sauber(z.name);
+  if (!name) return { titel: TITEL, text: 'Es gibt eine neue Challenge. Schau in Purrpose, ob du mitmachen willst.', art: 'challenge-neu' };
   const [, monat, tag] = z.beginn.split('-').map(Number);
   const ab = z.ab_heute ? 'heute' : `${tag}. ${MONATE[monat - 1]}`;
   return { titel: name, text: `Neue Challenge: ${z.dauer} ${z.dauer === 1 ? 'Tag' : 'Tage'} ab ${ab}. Machst du mit?`, art: 'challenge-neu' };
 }
 
-/** Erinnerung und Challenge laufen nebeneinander: Scheitert ein Teil (oder fehlt sein Umbau), geht der andere trotzdem raus. */
+/** Erinnerung, Challenge und Anstupser laufen nebeneinander: Scheitert ein Teil (oder fehlt sein Umbau), geht der andere trotzdem raus. */
 async function zeitplan(env: Umgebung): Promise<Response> {
-  const [e, c] = await Promise.allSettled([
+  const [e, c, a] = await Promise.allSettled([
     inPortionen<Faellig>('geraete_portion', 'geraete_belegen', naechsteGeraete, () => ({ titel: TITEL, text: TEXT }), env),
     inPortionen<ChallengeZeile>('challenge_portion', 'challenge_belegen', naechsteChallenges, challengeInhalt, env),
+    inPortionen<AnstupserZeile>('anstupser_portion', '', naechsteAnstupser, anstupserInhalt, env),
   ]);
   if (e.status === 'rejected') console.error('Erinnerung: Belegen fehlgeschlagen', String(e.reason));
   if (c.status === 'rejected') console.error('Challenge: Belegen fehlgeschlagen (umbau-challenge-mitteilungen.sql ausgeführt?)', String(c.reason));
-  const challenge = c.status === 'fulfilled' ? c.value : { fehler: 'datenbank' };
-  return e.status === 'fulfilled' ? antwort(200, { ...e.value, challenge }) : antwort(502, { fehler: 'datenbank', challenge });
+  if (a.status === 'rejected') console.error('Anstupser: Belegen fehlgeschlagen', String(a.reason));
+  const challenge = c.status === 'fulfilled' ? c.value : { fehler: 'datenbank' }, anstupser = a.status === 'fulfilled' ? a.value : { fehler: 'datenbank' };
+  return e.status === 'fulfilled' ? antwort(200, { ...e.value, challenge, anstupser }) : antwort(502, { fehler: 'datenbank', challenge, anstupser });
 }
 
 /** Probe: Die Datenbank wird mit der Anmeldung der Person gefragt, die Regeln (RLS) zeigen nur eigene Geräte. */

@@ -14,7 +14,7 @@ import { erinnerung, SATZ } from './erinnerung.js?v=41';
 import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=41';
 import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=41';
 import { ausTabellen, ausStand, kennt, ortSichtbar } from './laden.js?v=41';
-import { MOTIVE, motivName, motivSvg, zeigeCode, codeLink, codeAus, STATUS } from './bande.js?v=41';
+import { MOTIVE, motivName, motivSvg, zeigeCode, codeLink, codeAus, STATUS, SPRUECHE } from './bande.js?v=41';
 import * as V from './vergleich.js?v=41';
 import { GESEHEN, wasZeigen, gesehenAus } from './neues.js?v=41';
 import { Buehne, rundgang, hilfe } from './rundgang.js?v=41';
@@ -46,7 +46,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     laedt: false, dauert: false, roh: null,   // laedt = der gemerkte steht da, der frische ist unterwegs. dauert = ein Laden braucht über 3 s. roh = Serverstand ohne Ungespeichertes
     filter: { name: '', thcMin: null, thcMax: null, terpene: [], bestrahlt: null, mitReview: null },
     art: 'gras', nacht: '', alle: true, mehr: null, mehrFehlt: false, gewohnheiten: {}, ziele: {},   // art = gewählt in Kalender und Vergleich, alle = der Kalender zeigt alle Arten. nacht = gestern, solange nachts dafür gezählt wird. mehr = Tage je weiterer Art und Person, null = gibt es nicht
-    monat: null, vglTage: 30, vglAlle: false, vor: {}, praegt: {},   // vor, praegt = was vor den geladenen 90 Tagen der anderen lag (laden.js)
+    monat: null, vglTage: 30, vglAlle: false, vor: {}, praegt: {}, stups: null,   // stups = Anstupser: { tag, heute = von mir heute, neu = für mich, id → { von, spruch } }, null = gibt es nicht. vor, praegt = was vor den geladenen 90 Tagen der anderen lag (laden.js)
   };
 
   let meldungT = 0;
@@ -205,7 +205,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     const vor = bildVon(), lud = Z.laedt;
     if (nr === ladeNr) Z.dauert = false;
     if (!d) { if (nr === ladeNr) { Z.ohne = true; Z.laedt = false; } } else if (A.neuerStand(d, seit)) {        // sonst war ein jüngeres Laden schneller
-      H.geladen(hier); uebernimm(d, Date.now()); Z.ohne = Z.laedt = false; ladeMs = performance.now() - t0;
+      H.geladen(hier); uebernimm(d, Date.now()); Z.ohne = Z.laedt = false; ladeMs = performance.now() - t0; holeStups();
     }
     if (vor !== bildVon()) neuesBild = true;
     if (lud && !Z.laedt) { neuesBild = true; spaeteFeier(); }   // „Tage offen“ und Ergebnisse warten auf den frischen Stand
@@ -444,7 +444,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     const werk = $('#ansicht-' + a).querySelector('.platte'), leer = Z.getrennt && ['sorten', 'statistik', 'kalender', 'vergleich'].includes(a);
     if (werk) { werk.classList.toggle('getrennt', leer); if (leer && !werk.querySelector('.ruhe')) werk.append(ruheBlock()); }
     ({ start: zeichneStart, kalender: zeichneKalender, vergleich: zeichneVergleich, ich: zeichneIch, sorten: zeichneSorten, statistik: zeichneStatistik })[a]?.();
-    vorab = false; if (!still) { bereiteVor(); feiere(); }
+    vorab = false; if (!still) { bereiteVor(); feiere(); gruesse(); }
   }
 
   // ------------------------------------------------------------------ Wischen zwischen den Reitern (Rechnung: wischen.js, Finger und Trackpad: seiten.js)
@@ -506,7 +506,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
       if (alt !== neu) { setzeAnsicht(ziel); if (neu.hidden) { neu.hidden = false; roll(ziel, stelle(ziel)); } } else markiere(REITER.indexOf(wurzel(ziel)));
       nurDiese(neu);
       kante.style.transition = 'none'; rollt(); void kante.offsetWidth; kante.style.transition = '';   // nicht über der neuen Seite ausblenden
-      if (frisch.get(Z.ansicht) !== stand()) zeichneAnsicht(Z.ansicht); else { bereiteVor(); feiere(); }
+      if (frisch.get(Z.ansicht) !== stand()) zeichneAnsicht(Z.ansicht); else { bereiteVor(); feiere(); gruesse(); }
       if (alt === neu) return;
       Gefuehl.tipp(8); rege($(`#reiter [data-ansicht="${wurzel(ziel)}"]`));                          // erst jetzt, nach dem Einrasten
       if (fokus) neu.focus({ preventScroll: true });
@@ -1353,7 +1353,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   /** Alle, die man sieht, mit ihrem Stand in einer Art */
   function leuteFuer(art) {
     const nr = new Map([...new Set([...Object.keys(Z.profile), ...Object.keys(Z.tage), ich()])].sort().map((p, i) => [p, i]));   // feste Farbe je Person
-    return personen().map((p) => ({ id: p, name: name(p), du: p === ich(), zaehlt: verfolgt(p, art), tage: tageVon(p, art), vor: (Z.vor[p] || {})[art], ziele: (Z.ziele[p] || {})[art] || [], nr: nr.get(p) }));
+    return personen().map((p) => ({ id: p, name: name(p), du: p === ich(), zaehlt: verfolgt(p, art), tage: tageVon(p, art), vor: (Z.vor[p] || {})[art], ziele: (Z.ziele[p] || {})[art] || [], nr: nr.get(p), pfote: p === ich() ? stupsText() : '' }));
   }
   // Je Person bleibt die Figur stehen, so fließen auch hier die Wechsel
   const vglKater = new Map(), figurVon = (wo, p) => $(`${wo} [data-kater="${CSS.escape(p)}"] .kater-figur`);
@@ -1403,7 +1403,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   new ResizeObserver(() => { const h = $('#v-mein').offsetHeight; if (mein.an && h && Math.abs(h - mein.hoch) > 1) { mein.hoch = h; pruefeMein(); } }).observe($('#v-mein'));   // große Schrift, langer Text
   document.addEventListener('click', (e) => {
     const t = e.target.closest('#ansicht-vergleich [data-person], [data-vgl]'); if (!t) return; Gefuehl.tipp(8);
-    if (t.dataset.person === ich()) { window.Kater.antworte(figurVon('#ansicht-vergleich', ich())); return; }   // kein Vergleich mit sich selbst
+    if (t.dataset.person === ich()) { window.Kater.antworte(figurVon('#ansicht-vergleich', ich())); if (stupsText()) meldung(stupsText(), 4000); return; }   // kein Vergleich mit sich selbst
     if (t.dataset.person) { zeigeDuell(t.dataset.person); return; }
     if (t.dataset.vgl === 'alle') { const i = $$('#vergleich .v-zeile').length; Z.vglAlle = true; zeichneVergleich(); ($$('#vergleich .v-zeile')[Math.min(5, i - 1)] || $('#vergleich')).focus({ preventScroll: true }); }
     if (t.dataset.vgl === 'zu-mir') { const z = $('#vergleich .v-zeile.du'); if (z) { z.scrollIntoView({ block: 'center', behavior: ruhig() ? 'instant' : 'smooth' }); z.focus({ preventScroll: true }); } }
@@ -1412,7 +1412,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   /** Zweiervergleich: Häuser, Namen, Zeilen, Verlauf. Die Kater antworten hier, über das Aussehen der anderen steht kein Text */
   function zeigeDuell(p) {
     const art = aktArt(), r = V.rangfolge(L, leuteFuer(art), Z.vglTage, L.heute()), x = [...r.mit, ...r.leer].find((q) => q.id === p); if (!x || !r.ich) return;
-    blatt(`${ARTEN[art].name}, ${Z.vglTage} Tage`, `<div class="duell" id="duell">${einmal(V.duell(r.ich, x, art))}</div>`);
+    blatt(`${ARTEN[art].name}, ${Z.vglTage} Tage`, `<div class="duell" id="duell">${einmal(V.duell(r.ich, x, art, '<div id="stups"></div>'))}</div>`); zeichneStups(p);
     const d = $('#duell'), h = document.createElement('button'); h.type = 'button'; h.slot = 'header-actions'; h.className = 'blatt-hilfe'; h.setAttribute('aria-label', 'Hilfe zum Zweiervergleich'); h.innerHTML = F.SYMBOL.frage; $('#blatt').append(h);
     h.onclick = (e) => { Gefuehl.tipp(8); const k = $('#blatt').shadowRoot.querySelector('[part="body"]'), y = k.scrollTop; Fuehrung.zeige(hilfe.duell({ fenster: [...r.ich.tag, ...x.tag].map((t) => t.z), fehlt: r.ich.luecke || x.luecke }).filter((s) => Fuehrung.stelle(s)), { aus: 'Schließen', taste: !e.detail, fertig: () => { k.scrollTop = y; h.focus({ preventScroll: true }); } }); };
     for (const q of [r.ich, x]) {
@@ -1422,6 +1422,50 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     V.ablesen(d, r.ich, x);
     const el = $('#vgl-tag'); let alt = 0; new ResizeObserver(() => { const w = el.clientWidth; if (w && w !== alt) { alt = w; V.verlauf(el, r.ich, x); } }).observe(el);   // erst aufgeklappt hat es eine Breite
   }
+
+  // ------------------------------------------------------------------ Anstupsen (supabase/umbau-anstupsen.sql). Die App schickt nur die Nummer des Spruchs
+  const berlin = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date()), inBande = (p) => !!Z.bande && Z.bande.mitglieder.includes(p);
+  let stupsOhneBis = 0;
+  /** Nach jedem Laden: wen habe ich heute schon angestupst, was ist für mich da. Kennt die Datenbank es noch nicht, fragt die App erst nach fünf Minuten wieder */
+  async function holeStups() {
+    if (!Z.bande || Z.bande.mitglieder.length < 2) { if (Z.stups) { Z.stups = null; frisch.delete('vergleich'); } return; }
+    if (Date.now() < stupsOhneBis) return; const wer = ich(), { data, error } = await sb.rpc('anstupser_laden');
+    if (error) { if (error.code === 'PGRST202') { stupsOhneBis = Date.now() + 300000; Z.stups = null; } return; } if (!data || wer !== ich()) return;
+    // Was einmal da war, bleibt bis zum nächsten Öffnen stehen, auch wenn es jetzt als gesehen gilt. Wer die Bande verlassen hat, fällt sofort weg
+    const war = stupsText(); Z.stups = { tag: data.tag, heute: new Set([...data.heute, ...(Z.stups && Z.stups.tag === data.tag ? Z.stups.heute : [])]), neu: new Map([...(Z.stups ? Z.stups.neu : []), ...data.neu.map((x) => [x.id, x])]) };
+    if (war !== stupsText()) { frisch.delete('vergleich'); if (Z.ansicht === 'vergleich') { neuesBild = true; leise(); } } if ($('#stups')) zeichneStups($('#stups').dataset.wer); gruesse();
+  }
+  /** „Mira: Du schaffst das!“ oder „Mira und 2 weitere feuern dich an“. Leer = nichts da */
+  function stupsText() {
+    const l = Z.stups ? [...Z.stups.neu.values()].filter((x) => inBande(x.von)) : [], wer = [...new Set(l.map((x) => x.von))]; if (!l.length) return '';
+    return wer.length === 1 ? `${name(wer[0])}: ${SPRUECHE[l[0].spruch - 1]}` : `${name(wer[0])} und ${wer.length === 2 ? name(wer[1]) : `${wer.length - 1} weitere`} feuern dich an`;
+  }
+  const GRUSS_KEY = () => 'hasezaehler.anstupser.' + ich(); let grussT = 0;
+  /** Boris freut sich einmal je Anstupser und Gerät, auf Start oder im Vergleich. Gesehen ist es erst, wenn der Pfotenabdruck im Vergleich zu sehen war */
+  function gruesse() {
+    clearTimeout(grussT); if (!Z.stups || document.hidden || geht || !['start', 'vergleich'].includes(Z.ansicht) || !stupsText()) return;
+    if (!$('#meldung').hidden || ziel || beschaeftigt()) { grussT = setTimeout(gruesse, 500); return; }
+    const ids = [...Z.stups.neu.keys()]; let alt = []; try { alt = JSON.parse(localStorage.getItem(GRUSS_KEY())) || []; } catch (e) { /* dann noch einmal */ }
+    if (Z.ansicht === 'vergleich' && $('#ansicht-vergleich .v-pfote') && ids.some((i) => !Z.stups.neu.get(i).gesehen)) { for (const i of ids) Z.stups.neu.get(i).gesehen = true; sb.rpc('anstupser_gesehen', { p_ids: ids }).then(() => {}, () => {}); }
+    if (ids.every((i) => alt.includes(i))) return; try { localStorage.setItem(GRUSS_KEY(), JSON.stringify(ids)); } catch (e) { return; }
+    const bild = $('#ansicht-' + Z.ansicht); meldung(stupsText(), 4500); window.Kater.feiern(Z.ansicht === 'start' ? katerStart : figurVon('#ansicht-vergleich', ich()), bild);
+  }
+  /** Der Knopf im Zweiervergleich: Anstupsen, dann vier Sprüche, dann ruhig „für heute erledigt“. Ohne Netz gesperrt, gemerkt wird nichts */
+  function zeichneStups(p, wahl, fokus) {
+    const el = $('#stups'); if (!el || el.querySelector('[aria-busy="true"]')) return; el.dataset.wer = p; if (wahl === undefined) wahl = !!el.querySelector('.stups-wahl') && !ohneNetz();
+    const fertig = !!Z.stups && Z.stups.tag === berlin() && Z.stups.heute.has(p), pfote = motivSvg('pfote');
+    setz(el, !Z.stups || !inBande(p) ? '' : fertig ? `<p class="knopf stups fertig" tabindex="-1" role="status">${pfote}Heute angestupst</p>` : ohneNetz() ? `<button type="button" class="knopf stups" disabled>${pfote}Anstupsen geht nur mit Netz</button>`
+      : wahl ? `<div class="stups-wahl" role="group" aria-label="${esc(name(p))} anfeuern">${SPRUECHE.map((t, i) => `<button type="button" class="knopf voll" data-stups="${i + 1}">${t}</button>`).join('')}</div>` : `<button type="button" class="knopf voll stups" data-stups="auf">${pfote}Anstupsen</button>`);
+    if (fokus) el.querySelector('button:not(:disabled), [tabindex]')?.focus({ preventScroll: true });
+  }
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('#stups [data-stups]'); if (!b) return; const p = $('#stups').dataset.wer; Gefuehl.tipp(8); if (b.dataset.stups === 'auf') { zeichneStups(p, true, true); return; }
+    if (ohneNetz()) { zeichneStups(p, false, true); return; } if ($('#stups [aria-busy="true"]')) return;
+    const r = await warteAuf(b, 'Wird geschickt …', () => sb.rpc('anstupsen', { p_an: p, p_spruch: +b.dataset.stups }).then((x) => x, (x) => ({ error: x }))); if (!r) return; const da = $('#stups') && $('#stups').dataset.wer === p;
+    if (r.error) { const weg = r.error.code === 'P0002'; meldung(weg ? 'Diese Person ist nicht mehr in deiner Bande.' : 'Nicht verschickt. Versuch es noch einmal.', 5000); if (da) zeichneStups(p, false, true); if (weg) { blattZu(); neuZeichnen(); } return; }
+    if (Z.stups) { const t = berlin(); if (Z.stups.tag !== t) { Z.stups.tag = t; Z.stups.heute = new Set(); } Z.stups.heute.add(p); } if (da) zeichneStups(p, false, true);
+  });
+  for (const n of ['online', 'offline']) window.addEventListener(n, () => { if ($('#stups')) setTimeout(() => zeichneStups($('#stups').dataset.wer)); });
 
   /** Nie zwei Feiern zugleich */
   const feiere = () => { if (feiereChallenge()) setTimeout(feiereZiel, 4200); else feiereZiel(); };
@@ -1685,17 +1729,18 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     });
   });
 
-  // ------------------------------------------------------------------ Mitteilungen (Push auf diesem Gerät): Erinnerung und Challenges
+  // ------------------------------------------------------------------ Mitteilungen (Push auf diesem Gerät): Erinnerung, Challenges und Anstupser
   function zeigeErinnerung(s) {
     $('#er-an').checked = s.an; $('#er-an').disabled = !s.bereit;
     $('#er-challenges').checked = s.challenges; $('#er-challenges').disabled = !(s.bereit && s.mitChallenges);
-    $('#er-probe').hidden = !(s.an || s.challenges); $('#er-probe').disabled = !s.bereit;
+    $('#er-anstupser').checked = s.anstupser; $('#er-anstupser').disabled = !s.bereit; $('#er-anstupser').hidden = !s.mitAnstupser;
+    $('#er-probe').hidden = !(s.an || s.challenges || s.anstupser); $('#er-probe').disabled = !s.bereit;
     const satz = s.satz || (s.bereit && !s.mitChallenges ? SATZ.challenges : '');
     $('#er-satz').textContent = satz; $('#er-satz').hidden = !satz;
   }
   const Erinnerung = erinnerung({ sb, schluessel: C.pushSchluessel || '', fenster: window, wechsel: zeigeErinnerung });
   zeigeErinnerung(Erinnerung.stand);
-  for (const [id, art] of [['#er-an', 'an'], ['#er-challenges', 'challenges']]) $(id).addEventListener('change', (e) => { const wert = e.target.checked; $('#er-an').disabled = $('#er-challenges').disabled = true; Erinnerung.schalten(ich(), art, wert); });
+  for (const [id, art] of [['#er-an', 'an'], ['#er-challenges', 'challenges'], ['#er-anstupser', 'anstupser']]) $(id).addEventListener('change', (e) => { const wert = e.target.checked; $('#er-an').disabled = $('#er-challenges').disabled = $('#er-anstupser').disabled = true; Erinnerung.schalten(ich(), art, wert); });
   $('#er-probe').addEventListener('click', async (e) => { const t = await warteAuf(e.currentTarget, 'Wird geschickt …', () => Erinnerung.probe(ich())); if (t) meldung(t, 5000); zeigeErinnerung(Erinnerung.stand); });
 
   $('#opt-3d').addEventListener('change', (e) => { if (!window.Karte.gestartet()) try { localStorage.setItem('hasedb.karte.3d', JSON.stringify(e.target.checked)); } catch (err) { /* egal */ } });
@@ -1795,11 +1840,12 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   window.addEventListener('offline', () => { if (A && !Z.getrennt) { neuesBild = true; leise(); } });
   window.addEventListener('online', () => { if (A) nachholenVomNetz(); });
   window.addEventListener('storage', (e) => { if (A) A.andererTab(e.key); });
-  // Mitteilung angetippt: sw.js schickt der offenen App eine Nachricht oder öffnet sie mit „#smoke“ (Challenge, steht jetzt im Vergleich) oder „#tag=JJJJ-MM-TT“ (Erinnerung). „#bande=CODE“ ist der Link, mit dem eine Bande einlädt
+  // Mitteilung angetippt: sw.js schickt der offenen App eine Nachricht oder öffnet sie mit „#smoke“ (Challenge, steht jetzt im Vergleich), „#vergleich“ (Anstupser) oder „#tag=JJJJ-MM-TT“ (Erinnerung). „#bande=CODE“ ist der Link, mit dem eine Bande einlädt
   let ziel = '', bereit = false;   // erst nach dem Laden wechseln, bis dahin bleibt das Ziel gemerkt
   const istTag = (t) => typeof t === 'string' && /^\d{4}-\d\d-\d\d$/.test(t) && L.iso(L.ausIso(t)) === t;
   function zumZiel() {
     if (!ziel || !bereit) return;
+    if (ziel === 'vergleich') { ziel = ''; blattZu(); if (Z.ansicht !== 'vergleich') zeigeAnsicht('vergleich'); else gruesse(); return; }   // Anstupser
     if (ziel === 'smoke') { ziel = ''; const c = challengeStand(); Z.art = (c.aktuell || c.letzte || { art: 'gras' }).art; frisch.delete('vergleich'); blattZu(); if (Z.ansicht === 'vergleich') zeichne(); stellen.delete('vergleich'); if (Z.ansicht !== 'vergleich') zeigeAnsicht('vergleich'); $('#challenge').scrollIntoView({ block: 'nearest' }); if (c.aktuell) customElements.whenDefined('wa-drawer').then(zeigeChallenge); return; }
     // Die Frage nach dem Tag braucht einen Stand und wartet, solange ein anderes Fenster zugeht oder jemand darin schreibt
     if (Z.getrennt || $$('wa-drawer[open], wa-dialog[open]').some((d) => d.id !== 'blatt' || d.querySelector('input, textarea') || d.shadowRoot?.querySelector('.hide'))) return;
@@ -1807,8 +1853,8 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     const k = ziel; ziel = ''; customElements.whenDefined('wa-drawer').then(() => zeigeErinnert(k));
   }
   document.addEventListener('wa-after-hide', () => setTimeout(zumZiel));
-  function setzeZiel(d) { const z = d.ansicht === 'smoke' ? 'smoke' : istTag(d.tag) ? d.tag : ''; if (z) { ziel = z; machPlatz(); zumZiel(); } }
-  function ausAdresse() { const t = location.hash.match(/^#(smoke|tag=(.+)|bande=(.+))$/); if (!t) return; history.replaceState(null, '', location.pathname + location.search); if (t[3]) { ziel = 'bande=' + codeAus(t[3]); machPlatz(); zumZiel(); } else setzeZiel({ ansicht: t[1], tag: t[2] }); }
+  function setzeZiel(d) { const z = ['smoke', 'vergleich'].includes(d.ansicht) ? d.ansicht : istTag(d.tag) ? d.tag : ''; if (z) { ziel = z; machPlatz(); zumZiel(); } }
+  function ausAdresse() { const t = location.hash.match(/^#(smoke|vergleich|tag=(.+)|bande=(.+))$/); if (!t) return; history.replaceState(null, '', location.pathname + location.search); if (t[3]) { ziel = 'bande=' + codeAus(t[3]); machPlatz(); zumZiel(); } else setzeZiel({ ansicht: t[1], tag: t[2] }); }
   ausAdresse(); window.addEventListener('hashchange', ausAdresse);
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data) setzeZiel(e.data); });
   async function starten(user) {

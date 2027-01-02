@@ -3,6 +3,7 @@
 import { n as r1, licht, zeichenSvg, SYMBOL, DACH, WAND } from './welt/formen.js?v=41';
 import { turm, dach, fenster, zustand, zielMond, fahne } from './welt/haeuser.js?v=41';
 import { ARTEN } from './arten.js?v=41';
+import { motivSvg } from './bande.js?v=41';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'], WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -67,11 +68,13 @@ export function feierPruefen(g, alt, bekannt) {
 }
 
 // ------------------------------------------------------------------ Teile
+/** Jemand hat dich angestupst */
+const abdruck = `<span class="v-pfote">${motivSvg('pfote')}</span>`;
 const katerPlatz = (p) => `<span class="v-kater" data-kater="${esc(p.id)}"></span>`;
 /** Die ruhige Zeile: Blitz = Serie ab 2, Stift = vergangene Tage fehlen. Die genauen Zahlen stehen im Zweiervergleich und in der Ansage. Auf dem Turm bleibt sie auch leer stehen, damit alle gleich hoch sind */
 const meta = (p) => `<span class="v-meta">${p.da ? `${p.serie > 1 ? `<span class="v-da v-serie">${SYMBOL.blitz}${p.serie}</span>` : ''}${p.luecke ? `<span class="v-da v-fehlt">${SYMBOL.stift}</span>` : ''}` : '<span>Noch nichts eingetragen</span>'}</span>`;
 const platzSchild = (p) => (zeigtPlatz(p) ? `<em${p.platz === 1 ? ' class="eins"' : ''}>${p.platz}</em>` : '');
-export const ansage = (p, tun = true) => `${p.du ? 'Du' : p.name}: ${[zeigtPlatz(p) && platzText(p), p.da ? freiText(p.frei) : 'noch nichts eingetragen', p.serie > 1 && `Serie ${p.serie}`, p.da && p.luecke && `${p.da} von ${p.n} Tagen eingetragen`].filter(Boolean).join(', ')}.${!tun ? '' : p.du ? ' Boris antippen' : ' Mit dir vergleichen'}`;
+export const ansage = (p, tun = true) => `${p.du ? 'Du' : p.name}: ${[zeigtPlatz(p) && platzText(p), p.da ? freiText(p.frei) : 'noch nichts eingetragen', p.serie > 1 && `Serie ${p.serie}`, p.da && p.luecke && `${p.da} von ${p.n} Tagen eingetragen`].filter(Boolean).join(', ')}.${p.pfote ? ` ${p.pfote}.` : ''}${!tun ? '' : p.du ? ' Boris antippen' : ' Mit dir vergleichen'}`;
 
 /** Kleines Fenster in den Zeilen, dieselbe Sprache wie auf Start: frei = helles Fenster mit Kreuz, in der Grenze = Vorhang halb zu, nicht frei = Vorhang zu, offen = nur der Umriss.
  * Alle Fenster eines Zustands sind zusammen eine Form, sonst wären es bei 50 Personen 1500 einzelne */
@@ -104,7 +107,7 @@ export function streifen(p, art) {
 }
 const knopf = (p, klasse, innen) => `<button type="button" class="${klasse}${p.du ? ' du' : ''}" data-person="${esc(p.id)}" aria-label="${esc(ansage(p))}">${innen}</button>`;
 const wer = (p) => (p.du ? 'Du' : p.name);
-export const zeile = (p, art) => `<li>${knopf(p, 'v-zeile', `${katerPlatz(p)}<span class="v-wer"><b><span>${esc(wer(p))}</span>${platzSchild(p)}</b>${p.da ? streifen(p, art) : ''}${meta(p)}</span>${p.da ? `<strong>${p.frei}</strong>` : ''}`)}</li>`;
+export const zeile = (p, art) => `<li>${knopf(p, 'v-zeile', `${katerPlatz(p)}<span class="v-wer"><b><span>${esc(wer(p))}</span>${platzSchild(p)}${p.pfote ? abdruck : ''}</b>${p.da ? streifen(p, art) : ''}${meta(p)}</span>${p.da ? `<strong>${p.frei}</strong>` : ''}`)}</li>`;
 const LUECKE = '<li class="v-luecke" aria-hidden="true"><i></i><i></i><i></i></li>';
 
 /** Unter den Türmen: erst alle mit Platz, dann wer noch nichts eingetragen hat, am Ende ruhig die anderen */
@@ -117,12 +120,12 @@ export function liste(r, art, alle) {
 /** Die ersten drei: zweiter, erster, dritter. Bei Gleichstand sind die Türme gleich hoch und tragen dieselbe Zahl. max = Platz für einen Turm */
 export function tuerme(r, art, { b, max, kb }) {
   const oben = r.mit.slice(0, aufTuermen(r.mit)), [x, y, z, q] = oben, n = r.ich ? r.ich.n : 30, sp = n > 30 ? Math.floor((b - 12) / 11) : n > 7 ? (b > 84 ? 4 : 3) : 2, stufe = Math.max(4, Math.min(34, (max - 76) / Math.ceil(n / sp)));
-  return [y, x, z, q].filter(Boolean).map((p) => `<li style="width:${b + 14}px">${knopf(p, 'v-turm', `<span class="v-bau"><span class="v-oben${p.platz === 1 ? ' vorn' : ''}" style="width:${b}px">${p.platz === 1 ? fahne(Math.round(kb * 1.16) + 34) : ''}<span class="v-kater" data-kater="${esc(p.id)}" style="width:${kb}px"></span></span>${turm(art, p.frei, p.nr, { b, sp, stufe, platz: zeigtPlatz(p) ? p.platz : 0 })}</span><span class="schrift"><strong>${p.frei}</strong><b>${esc(wer(p))}</b>${p.da ? meta(p) : '<span class="v-meta"></span>'}</span>`)}</li>`).join('');
+  return [y, x, z, q].filter(Boolean).map((p) => `<li style="width:${b + 14}px">${knopf(p, 'v-turm', `<span class="v-bau"><span class="v-oben${p.platz === 1 ? ' vorn' : ''}" style="width:${b}px">${p.platz === 1 ? fahne(Math.round(kb * 1.16) + 34) : ''}<span class="v-kater" data-kater="${esc(p.id)}" style="width:${kb}px"></span></span>${turm(art, p.frei, p.nr, { b, sp, stufe, platz: zeigtPlatz(p) ? p.platz : 0, pfote: !!p.pfote })}</span><span class="schrift"><strong>${p.frei}</strong><b>${esc(wer(p))}</b>${p.da ? meta(p) : '<span class="v-meta"></span>'}</span>`)}</li>`).join('');
 }
 /** Noch niemand daneben: zwei dunkle Dächer, auf denen Platz ist */
 export const freierTurm = (b, h) => `<li class="v-frei" aria-hidden="true" style="width:${b + 14}px"><svg width="${b + 12}" height="${h}" viewBox="-6 0 ${b + 12} ${h}"><rect y="8" width="${b}" height="${h}" fill="#221f5c"/><rect x="-6" width="${b + 12}" height="18" rx="7" fill="#4a4199"/></svg></li>`;
 /** Der eigene Platz in einer Zeile */
-export const meinPlatz = (p, bild) => `<span class="v-kater">${bild}</span><b>${!p.da ? 'Noch nichts eingetragen' : p.platz ? `Platz ${p.platz}` : 'Noch ohne Platz'}</b>${p.da ? `<span>${freiText(p.frei)}</span>` : ''}`;
+export const meinPlatz = (p, bild) => `<span class="v-kater">${bild}</span><b>${!p.da ? 'Noch nichts eingetragen' : p.platz ? `Platz ${p.platz}` : 'Noch ohne Platz'}${p.pfote ? abdruck : ''}</b>${p.da ? `<span>${freiText(p.frei)}</span>` : ''}`;
 export const zielKarte = (g, leitung) => { const innen = `${zielMond(g.summe / g.ziel, 44, false)}<span><b>${g.summe} von ${g.ziel}</b><small>zusammen ${ARTEN[g.art].ohne} im ${monatName(g.monat)}${g.vorschlag ? ', Vorschlag' : g.geschafft ? ', geschafft' : ''}</small></span>`; return leitung ? `<button type="button" class="v-karte" data-bande="ziel">${innen}${SYMBOL.rechts}</button>` : `<div class="v-karte">${innen}</div>`; };
 
 // ------------------------------------------------------------------ Zweiervergleich: zwei Häuser, darin ein Fenster je Tag

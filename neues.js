@@ -4,6 +4,7 @@
 export const NEUES = {
   41: [
     { rang: 1, text: 'Im Vergleich zu zweit siehst du sofort, wer wo vorn liegt.', ansicht: 'vergleich', ziel: '#tuerme .v-turm:not(.du)', dort: 'Tippe jemanden an, um euch zu vergleichen.' },
+    { rang: 1, text: 'Du kannst jemanden aus deiner Bande anstupsen.', ansicht: 'vergleich', ziel: '#tuerme .v-turm:not(.du)', dort: 'Tippe jemanden an und dann auf „Anstupsen“.' },
   ],
   40: [
     { rang: 2, text: 'Unter den Türmen stehen nur noch Zahl, Name und kleine Zeichen.', ansicht: 'vergleich', ziel: '#tuerme .v-turm .schrift', dort: 'Das Schild am Turm ist der Platz, der Blitz zählt freie Tage in Folge.' },

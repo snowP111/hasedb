@@ -1,0 +1,24 @@
+// Gleichzeitige Zugriffe auf supabase/umbau-anstupsen.sql mit echtem PostgreSQL und vielen Verbindungen. PGlite hat nur eine und kann das nicht zeigen, in der Sandbox von Claude Code startet PostgreSQL nicht.
+//   npm install --prefix "$TMPDIR/echt" pg@8 embedded-postgres@17.12.0-beta.19 && ECHT="$TMPDIR/echt" node tests/gleichzeitig-anstupsen-sql.test.mjs
+// Legt eine eigene Datenbank an und löscht sie wieder. Nur localhost.
+import { HEUTE, BANDEN, konto, lies } from './banden-grundlage.mjs';
+import { oeffne } from './echt.mjs';
+if (!process.env.ECHT) { console.log('ÜBERSPRUNGEN: ECHT nicht gesetzt (siehe Kopf der Datei). Gleichzeitiges ist damit nicht geprüft.'); process.exit(0); }
+const db = await oeffne(); let gut = 0, schlecht = 0; const ok = (n, b, x = '') => { if (b) gut++; else { schlecht++; console.log('FEHLER:', n, JSON.stringify(x)); } };
+const q = async (s) => (await db.query(s)).rows, eins = async (s) => Object.values((await q(s))[0])[0], [A, B, C, D] = [1, 2, 3, 4].map(konto);
+try {
+  for (const [i, s] of HEUTE.entries()) { await db.exec(s); if (!i) await db.exec(`insert into auth.users select ('00000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid from generate_series(1, 4) i`); }
+  await db.exec(BANDEN); await db.exec(lies('umbau-anstupsen')); const leitungen = await Promise.all(Array.from({ length: 12 }, () => db.neu()));
+  const als = async (c, wer, sql, rolle = 'authenticated', vorEnde) => { await c.exec('begin'); try { await c.exec(`set local role ${rolle}`); await c.query("select set_config('request.jwt.claim.sub', $1, true)", [wer]); const r = (await c.query(sql)).rows; if (vorEnde) await vorEnde(); await c.exec('commit'); return r; } catch (e) { await c.exec('rollback'); return { fehler: e.code, text: e.message }; } };
+  const zugleich = (l) => Promise.all(l.map((a, i) => als(leitungen[i], ...a))), warte = (ms) => new Promise((f) => setTimeout(f, ms)), stups = (an, n = 1) => `select public.anstupsen('${an}', ${n}) ->> 'status' s`;
+  for (let i = 0; i < 20; i++) { await q('delete from public.anstupser'); const r = await zugleich(Array.from({ length: 12 }, (_, k) => [A, stups(B, k % 4 + 1)])); ok('zwölf Tipps zugleich: einer zählt, die anderen hören „schon“', r.filter((x) => x[0]?.s === 'ok').length === 1 && r.filter((x) => x[0]?.s === 'schon').length === 11 && await eins('select count(*)::int from public.anstupser') === 1, r); }
+  for (let i = 0; i < 10; i++) { await q('delete from public.anstupser'); const r = await zugleich([[A, stups(B)], [B, stups(A)], [C, stups(A)], [A, stups(C)]]); ok('gegenseitig zugleich: kein Deadlock', r.every((x) => x[0]?.s === 'ok'), r); }
+  for (let i = 0; i < 20; i++) { await q('delete from public.anstupser'); const r = await zugleich([[A, stups(B)], [C, stups(B)], [D, stups(B)], [B, stups(A)], [B, 'select public.bande_verlassen()'], ['', 'select * from public.anstupser_portion()', 'service_role']]); ok('Anstupsen, Austritt und Versand zugleich: kein Deadlock', !r.some((x) => x.fehler === '40P01'), r); ok('nach dem Austritt ist nichts mehr offen', await eins(`select count(*)::int from public.anstupser where gesehen is null and '${B}' in (von, an)`) === 0);
+    await q(`insert into public.bande_mitglieder (bande, user_id) select bande, '${B}' from public.bande_mitglieder where user_id = '${A}' on conflict do nothing`); }
+  // Mitten im Anstupsen tritt die andere Person aus: Sie wartet, danach ist der Eintrag hinfällig
+  await q('delete from public.anstupser'); let raus; await als(leitungen[0], A, stups(B), 'authenticated', async () => { raus = als(leitungen[1], B, 'select public.bande_verlassen()'); await warte(300); }); ok('Austritt geht durch', !(await raus).fehler); ok('und der Anstupser ist hinfällig', await eins('select bool_and(gesehen is not null) from public.anstupser'));
+  await q(`insert into public.bande_mitglieder (bande, user_id) select bande, '${B}' from public.bande_mitglieder where user_id = '${A}'`);
+  await q(`insert into public.geraete (user_id, adresse, p256dh, auth, anstupser) values ('${D}', 'https://web.push.apple.com/d', '${'a'.repeat(87)}', '${'b'.repeat(22)}', true)`);
+  for (let i = 0; i < 20; i++) { await q('delete from public.anstupser'); await q(`insert into public.anstupser (von, an, bande, spruch, tag, erstellt) select v, '${D}', (select bande from public.bande_mitglieder where user_id = '${D}'), 1, '2027-02-04', '2027-02-04 07:00+01' from unnest(array['${A}', '${B}', '${C}']::uuid[]) v`); const r = (await zugleich(Array.from({ length: 6 }, () => ['', "select * from public.anstupser_portion(50, '2027-02-04 08:00+01')", 'service_role']))).flat(); ok('sechs Läufe zugleich: eine einzige Mitteilung mit allen dreien', r.length === 1 && r[0].anzahl === 3, r); }
+} catch (e) { schlecht++; console.log('ABBRUCH:', e.message); } finally { await db.zu(); }
+console.log(`${gut} bestanden, ${schlecht} fehlgeschlagen`); process.exit(schlecht ? 1 : 0);

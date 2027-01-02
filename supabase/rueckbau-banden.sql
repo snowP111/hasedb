@@ -8,6 +8,7 @@ begin;
 set local lock_timeout = '15s';
 do $$ begin
   if to_regclass('public.banden') is null then raise exception 'umbau-banden.sql ist nicht aktiv. Es wurde nichts geändert.'; end if;
+  if to_regclass('public.anstupser') is not null then raise exception 'Bitte zuerst supabase/rueckbau-anstupsen.sql ausführen. Es wurde nichts geändert.'; end if;
   lock table public.banden, public.bande_mitglieder, public.challenges in share row exclusive mode;
   if (select count(*) from public.banden) <> 1 or exists (select 1 from auth.users u where not exists (select 1 from public.bande_mitglieder m where m.user_id = u.id)) then
     raise exception 'Abgebrochen: Es gibt mehrere Banden oder Konten ohne Bande. Danach sähen alle wieder alles. Es wurde nichts geändert.';

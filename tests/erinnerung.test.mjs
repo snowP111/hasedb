@@ -3,9 +3,10 @@
 // Alle Schlüssel hier sind Wegwerf-Schlüssel oder stammen aus dem RFC.
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { verschluesseln, ausweis, erlaubt, gleich, bearbeiten, ausB64, b64, challengeInhalt } from '../supabase/functions/erinnerung/index.ts';
+import { verschluesseln, ausweis, erlaubt, gleich, bearbeiten, ausB64, b64, challengeInhalt, anstupserInhalt, SPRUECHE } from '../supabase/functions/erinnerung/index.ts';
 import { erzeuge } from '../werkzeug/schluessel.mjs';
 import { erinnerung, SATZ } from '../erinnerung.js';
+import { SPRUECHE as KNOEPFE } from '../bande.js';
 let gut = 0, schlecht = 0;
 const ok = (n, b, x = '') => { if (b) gut++; else { schlecht++; console.log('FEHLER:', n, x); } };
 const lies = (d) => fs.readFileSync(new URL('../' + d, import.meta.url), 'utf8');
@@ -63,12 +64,13 @@ const APPLE = 'https://web.push.apple.com/geraet1', ENV = { SUPABASE_URL: 'https
 const zeile = (o) => ({ id: 'id1', adresse: APPLE, p256dh: R.geraet, auth: R.auth, rest_sekunden: 21600, ...o });
 const JWT = 'Bearer aaa.bbb.ccc';
 let SQL = 'neu';   // alt = umbau-banden.sql ist noch nicht gelaufen, dann kennt die Datenbank die Portionen nicht
-async function funktion({ sql = SQL, warte = 0, kopf = {}, body = {}, faellig = [], push = () => 201, eigene = [], env = ENV, methode = 'POST', dbStatus = 200, challenge = [], chStatus = 200 }) {
+async function funktion({ sql = SQL, warte = 0, kopf = {}, body = {}, faellig = [], push = () => 201, eigene = [], env = ENV, methode = 'POST', dbStatus = 200, challenge = [], chStatus = 200, anstupser = [], ohneStups = false }) {
   const rufe = [], altF = globalThis.fetch, altE = console.error, altD = Date.now; let uhr = 0; console.error = () => {}; Date.now = () => altD() + uhr;
   globalThis.fetch = async (u, o = {}) => {
     u = String(u); rufe.push({ u, m: o.method || 'GET', ...o });
     const was = (u.match(/\/rpc\/(\w+)$/) || [])[1], a = was ? JSON.parse(o.body) : {};
     if (sql === 'alt' && /_portion$/.test(was)) return new Response('{"code":"PGRST202","message":"Could not find the function"}', { status: 404 });
+    if (was === 'anstupser_portion') return ohneStups ? new Response('{"code":"PGRST202"}', { status: 404 }) : new Response(JSON.stringify(anstupser.splice(0, a.p_menge)), { status: 200 });
     if (/^challenge_/.test(was)) { if (chStatus instanceof Error) throw chStatus; const teil = was === 'challenge_portion' ? challenge.splice(0, a.p_menge * 2) : challenge; return new Response(JSON.stringify(teil), { status: chStatus }); }
     if (was === 'geraete_portion') { if (warte) uhr += warte; const teil = faellig.filter((z) => !a.p_nach || z.id > a.p_nach).slice(0, a.p_menge); return new Response(JSON.stringify(teil), { status: typeof dbStatus === 'function' ? dbStatus(a) : dbStatus }); }
     if (u.startsWith('https://db.test/')) return o.method === 'DELETE' ? new Response(null, { status: 204 }) : new Response(JSON.stringify(u.includes('/rpc/') ? faellig : eigene), { status: dbStatus });
@@ -189,7 +191,7 @@ ok('keine Zahl am App-Icon', !['app.js', 'sw.js', 'erinnerung.js'].some((d) => /
 const KEY = V.oeffentlich;
 /** Ein Gerät mit eigenem Speicher; mehrere Starts der App teilen es sich. */
 function geraet(o = {}) {
-  const g = { erlaubnis: 'default', antwortet: 'granted', gefragt: 0, abo: null, nr: 0, lager: {}, netz: true, tabelle: true, umbau: true, zeilen: [], abmeldungen: 0, ich: 'lucas', kannBeenden: true, ...o };
+  const g = { erlaubnis: 'default', antwortet: 'granted', gefragt: 0, abo: null, nr: 0, lager: {}, netz: true, tabelle: true, umbau: true, stups: false, zeilen: [], abmeldungen: 0, ich: 'lucas', kannBeenden: true, ...o };
   g.neuesAbo = (key = KEY) => { const url = 'https://web.push.apple.com/a' + (++g.nr); return { endpoint: url, options: { applicationServerKey: ausB64(key).buffer }, toJSON: () => ({ endpoint: url, keys: { p256dh: R.geraet, auth: R.auth } }), unsubscribe: async () => { if (!g.kannBeenden) return false; g.abmeldungen++; g.abo = null; return true; } }; };
   const pm = { getSubscription: async () => g.abo, subscribe: async (x) => { if (g.erlaubnis !== 'granted') throw new Error('subscribe ohne Erlaubnis'); if (!x.userVisibleOnly) throw new Error(); return (g.abo = g.neuesAbo(b64(x.applicationServerKey))); } };
   const w = { localStorage: { getItem: (k) => g.lager[k] ?? null, setItem: (k, v) => { g.lager[k] = v; }, removeItem: (k) => { delete g.lager[k]; } }, PushManager: 1,
@@ -198,12 +200,14 @@ function geraet(o = {}) {
   if (o.ohnePush) delete w.PushManager;
   const frage = (tu) => { const b = { filter: {}, eq(k, v) { b.filter[k] = v; return b; }, select() { return b; }, maybeSingle() { b.eins = true; return b; },
     then(ja, nein) { return Promise.resolve().then(() => { if (!g.netz) return { data: null, error: { message: 'TypeError: Load failed' } }; if (!g.tabelle) return { data: null, error: { message: "Could not find the table 'public.geraete' in the schema cache" } };
+      if (!g.stups && /,anstupser/.test(b.spalten || '')) return { data: null, error: { code: '42703', message: 'column geraete.anstupser does not exist' } };
       if (!g.umbau && /erinnerung,/.test(b.spalten || '')) return { data: null, error: { code: '42703', message: 'column geraete.erinnerung does not exist' } };
       const l = g.zeilen.filter((z) => z.user_id === g.ich && z.adresse === b.filter.adresse); tu(l); return { data: b.eins ? l[0] || null : l, error: null }; }).then(ja, nein); } }; return b; };
   g.sb = { from: () => ({ select: (s) => Object.assign(frage(() => {}), { spalten: s }), delete: () => frage((l) => { g.zeilen = g.zeilen.filter((z) => !l.includes(z)); }), update: (x) => frage((l) => l.forEach((z) => Object.assign(z, x))) }),
     rpc: async (n, p) => { if (!g.netz) return { error: { message: 'Load failed' } }; if (!g.tabelle) return { error: { message: 'Could not find the function public.geraet_anmelden' } };
+      if (n === 'geraet_schalter' && (!g.stups || g.stupsKaputt)) return { error: { message: 'geht nicht' } };
       if (n === 'geraet_eintragen' && !g.umbau) throw new Error('neue Funktion ohne Umbau'); g.rpc = n; const war = g.zeilen.find((z) => z.user_id === g.ich && (z.adresse === p.p_adresse || z.adresse === p.p_alt)) || { erinnerung: true, challenges: false };
-      g.letzte = p; g.zeilen = g.zeilen.filter((z) => z.adresse !== p.p_adresse && z.adresse !== p.p_alt); g.zeilen.push({ user_id: g.ich, adresse: p.p_adresse, zeit_woche: p.p_zeit_woche + ':00', zeit_ende: p.p_zeit_ende + ':00', zuletzt_erinnert: p.p_zuletzt, erinnerung: p.p_erinnerung ?? war.erinnerung, challenges: p.p_challenges ?? war.challenges }); return { error: null }; },
+      g.letzte = p; g.zeilen = g.zeilen.filter((z) => z.adresse !== p.p_adresse && z.adresse !== p.p_alt); g.zeilen.push({ user_id: g.ich, adresse: p.p_adresse, zeit_woche: p.p_zeit_woche + ':00', zeit_ende: p.p_zeit_ende + ':00', zuletzt_erinnert: p.p_zuletzt, erinnerung: p.p_erinnerung ?? war.erinnerung, challenges: p.p_challenges ?? war.challenges , ...(g.stups ? { anstupser: p.p_anstupser ?? war.anstupser ?? null } : {}) }); return { error: null }; },
     functions: { invoke: async (n, x) => { g.geprobt = x.body.adresse; return g.probe || { error: null }; } } };
   g.w = w; g.start = () => (g.app = erinnerung({ sb: g.sb, schluessel: o.schluessel ?? KEY, fenster: w, wechsel: () => {} }));
   g.start(); return g;
@@ -282,5 +286,24 @@ ok('nach dem Umbau, Gerät aus v26: beide an, Abo bleibt', stehen(g) === '11' &&
 const C = vm.runInNewContext('window = {};' + lies('config.js') + ';window.HASE_CONFIG', {});
 ok('config.js: Schlüssel leer oder gültig', C.pushSchluessel === '' || (/^[\w-]{87}$/.test(C.pushSchluessel) && await S.importKey('raw', ausB64(C.pushSchluessel), EC, true, []).then(() => true, () => false)));
 if (!C.pushSchluessel) console.log('Hinweis: pushSchluessel in config.js ist noch leer.');
+
+// Anstupser: nach dem Update an, wo Mitteilungen schon an sind, sonst aus
+{ g = await an(); ok('ohne umbau-anstupsen.sql: kein Schalter, alte Funktion', !g.app.stand.mitAnstupser && g.rpc === 'geraet_eintragen' && !('p_anstupser' in g.letzte)); g.stups = true; g.start(); await g.app.pruefe('lucas'); ok('Umbau gelaufen, Erinnerung war an: Anstupser an, ohne Frage', g.app.stand.mitAnstupser && g.app.stand.anstupser && g.app.stand.an && g.zeilen[0].anstupser === true && g.gefragt === 1 && g.abmeldungen === 0);
+  await g.app.schalten('lucas', 'anstupser', false); g.start(); await g.app.pruefe('lucas'); ok('ausgeschaltet bleibt aus', !g.app.stand.anstupser && g.app.stand.an && g.zeilen[0].anstupser === false); g.netz = false; g.start(); await g.app.pruefe('lucas'); ok('ohne Netz: der gemerkte Stand', g.app.stand.an && !g.app.stand.anstupser);
+  g = geraet({ stups: true }); await g.app.pruefe('lucas'); ok('ohne Mitteilungen: aus', !g.app.stand.anstupser && !g.zeilen.length); await g.app.schalten('lucas', 'an', true); g.start(); await g.app.pruefe('lucas'); ok('neu eingeschaltete Erinnerung schaltet Anstupser nicht mit ein', g.app.stand.an && !g.app.stand.anstupser && g.zeilen[0].anstupser === false);
+  await g.app.schalten('lucas', 'anstupser', true); await g.app.schalten('lucas', 'an', false); ok('nur Anstupser: Gerät bleibt angemeldet', g.app.stand.anstupser && !g.app.stand.an && g.zeilen.length === 1 && g.zeilen[0].erinnerung === false && !!g.abo); g.start(); await g.app.pruefe('lucas'); ok('auch beim nächsten Start', g.app.stand.anstupser && !g.app.stand.an); await g.app.schalten('lucas', 'anstupser', false); ok('der letzte aus: abgemeldet', !g.abo && !g.zeilen.length);
+  g = await an({ stups: true }); g.zeilen[0].anstupser = null; g.stupsKaputt = true; g.start(); await g.app.pruefe('lucas'); ok('neuer Schalter lässt sich nicht setzen: die Erinnerung bleibt an', g.app.stand.an && !g.app.stand.anstupser && g.app.stand.satz === ''); g.stupsKaputt = false; g.start(); await g.app.pruefe('lucas'); ok('beim nächsten Start klappt es', g.app.stand.anstupser); }
+
+// Anstupser: Funktion und Service Worker
+{ const az = (o) => zeile({ name: 'Mira', name2: null, anzahl: 1, spruch: 1, rest_sekunden: 3600, ...o }), in_ = (o) => anstupserInhalt(az(o)), lauf = (l, o = {}) => funktion({ kopf: plan, anstupser: l, ...o });
+  ok('dieselben Sprüche in App und Funktion', JSON.stringify(SPRUECHE) === JSON.stringify(KNOEPFE) && SPRUECHE.length === 4); ok('kein Vorwurf, keine Art', !SPRUECHE.some((t) => /gras|zigarett|bier|rauch|trink|nicht|schon wieder|solltest/i.test(t)));
+  f = await lauf([az({ spruch: 2 })]); ok('Titel der Name, darunter der Spruch zur Nummer', auf(f.push[0].body) === '{"titel":"Mira","text":"Stark, weiter so!","art":"anstupser"}', f.push[0] && auf(f.push[0].body)); ok('eigener Zähler', f.o.anstupser.gesendet === 1 && f.o.gesendet === 0);
+  ok('TTL: nie länger, als die Datenbank sagt (22 Uhr)', +f.push[0].headers.TTL <= 3600 && +f.push[0].headers.TTL > 3590); f = await lauf([az({ rest_sekunden: 0 })]); ok('22 Uhr vorbei: nichts gesendet', !f.push.length);
+  ok('Text aus der Datenbank kommt nie in die Mitteilung', !/Böses/.test(JSON.stringify(in_({ spruch: 3, text: 'Böses', titel: 'Böses' })))); for (const s of [0, 5, null, 'x']) ok('unbekannte Nummer: trotzdem ein Spruch aus der Liste', SPRUECHE.includes(in_({ spruch: s }).text));
+  ok('zwei: beide Namen', JSON.stringify(in_({ anzahl: 2, name2: 'Jonas' })) === '{"titel":"Mira und Jonas","text":"feuern dich an","art":"anstupser"}'); ok('drei: „Mira und 2 weitere“', in_({ anzahl: 3, name2: 'Jonas' }).titel === 'Mira und 2 weitere' && in_({ anzahl: 3 }).text === 'feuern dich an'); ok('Namen fehlen oder sind leer', in_({ name: null }).titel === 'Jemand aus deiner Bande' && in_({ anzahl: 2, name2: ' \n' }).titel === 'Mira und noch jemand'); ok('Name: eine Zeile, höchstens 40 Zeichen', in_({ name: 'a\u202e\n' + 'b'.repeat(60) }).titel === 'a ' + 'b'.repeat(38));
+  f = await lauf(Array.from({ length: 130 }, (_, i) => az({ id: 'i' + i, adresse: APPLE + '/s' + i }))); ok('Portionen: jedes Gerät genau einmal', f.o.anstupser.gesendet === 130 && new Set(f.push.map((x) => x.u)).size === 130 && rufeAn(f, 'anstupser_portion').length === 4, rufeAn(f, 'anstupser_portion').length);
+  f = await lauf([az()], { ohneStups: true, faellig: [zeile()] }); ok('neue Funktion, altes SQL: Erinnerung kommt, kein Fehler', f.status === 200 && f.o.gesendet === 1 && f.push.length === 1 && f.o.anstupser.fehler === 0); f = await lauf([az()], { dbStatus: 500 }); ok('Erinnerung gescheitert: Anstupser kommt trotzdem', f.status === 502 && f.o.anstupser.gesendet === 1);
+  f = await lauf([az()], { push: () => 410 }); ok('410 entfernt das Gerät', f.weg.length === 1 && f.o.anstupser.entfernt === 1); f = await funktion({ kopf: { 'x-zeitplan-geheimnis': 'x' }, anstupser: [az()] }); ok('falsches Geheimnis: nichts', f.status === 401 && !f.rufe.length);
+  gezeigt.length = 0; for (const t of ['Mira', 'Jonas']) await ruf('push', daten(JSON.stringify({ titel: t, text: 'Du schaffst das!', art: 'anstupser' }))); ok('sw.js: nebeneinander, ersetzt keine Erinnerung, führt in den Vergleich', gezeigt.map((x) => x[1].tag).join() === 'anstupser-Mira,anstupser-Jonas' && gezeigt.every((x) => x[1].data.ansicht === 'vergleich' && !x[1].data.tag)); }
 
 console.log(`${gut} bestanden, ${schlecht} fehlgeschlagen`); process.exit(schlecht ? 1 : 0);

@@ -100,10 +100,12 @@ export function kalenderHaus(fenstern, nr, zb, hh, { zu = false, heute = false, 
 }
 
 /** Turm im Vergleich: anzahl Fenster in Reihen zu sp, jedes stufe hoch */
-export function turm(art, anzahl, nr, { b, sp, stufe, platz = 0 }) {
+export function turm(art, anzahl, nr, { b, sp, stufe, platz = 0, pfote = false }) {
   const h = 76 + Math.ceil(anzahl / sp) * stufe, schritt = Math.min(21, (b - 12) / sp), fb = schritt * 0.67, fh = Math.max(3.5, Math.min(20, stufe - Math.max(2.5, stufe * 0.28))), rx = (b - sp * schritt + schritt - fb) / 2;
-  return `<svg class="turm" width="${n(b + 12)}" height="${n(h + 16)}" viewBox="-6 -16 ${n(b + 12)} ${n(h + 16)}" aria-hidden="true"><rect width="${n(b)}" height="${n(h)}" fill="${WAND[nr % 5]}"/><rect x="-6" y="-12" width="${n(b + 12)}" height="18" rx="7" fill="${DACH[nr % 5]}"/>${Array.from({ length: anzahl }, (_, q) => `<rect x="${n(rx + q % sp * schritt)}" y="${n(h - 26 - Math.floor(q / sp) * stufe - fh / 2)}" width="${n(fb)}" height="${n(fh)}" rx="${n(Math.min(4, fh / 2.5))}" fill="${licht(art)[1]}"/>`).join('')}${platz ? platzSchild(b / 2, 13, platz) : ''}</svg>`;
+  return `<svg class="turm" width="${n(b + 12)}" height="${n(h + 16)}" viewBox="-6 -16 ${n(b + 12)} ${n(h + 16)}" aria-hidden="true"><rect width="${n(b)}" height="${n(h)}" fill="${WAND[nr % 5]}"/><rect x="-6" y="-12" width="${n(b + 12)}" height="18" rx="7" fill="${DACH[nr % 5]}"/>${Array.from({ length: anzahl }, (_, q) => `<rect x="${n(rx + q % sp * schritt)}" y="${n(h - 26 - Math.floor(q / sp) * stufe - fh / 2)}" width="${n(fb)}" height="${n(fh)}" rx="${n(Math.min(4, fh / 2.5))}" fill="${licht(art)[1]}"/>`).join('')}${platz ? platzSchild(b / 2, 13, platz) : ''}${pfote ? pfotenabdruck(b - (b - 30) / 4, 26, Math.min(23, (b - 30) / 2 - 3)) : ''}</svg>`;
 }
+/** Jemand hat dich angestupst: ein Abdruck an der Wand neben dem Schild */
+const pfotenabdruck = (x, y, g) => `<g class="v-pfote" fill="#ffdf8a" transform="translate(${n(x)} ${n(y)}) rotate(14) scale(${n(g / 24)}) translate(-12 -12)"><ellipse cx="12" cy="16" rx="5.4" ry="4.6"/><circle cx="5.2" cy="10.6" r="2.3"/><circle cx="9.3" cy="6.2" r="2.4"/><circle cx="14.7" cy="6.2" r="2.4"/><circle cx="18.8" cy="10.6" r="2.3"/></g>`;
 /** Der Platz hängt als Schild unter dem Dach, Platz 1 in Gold. Zwei gleiche Zahlen heißen: geteilt */
 const platzSchild = (x, y, platz) => { const w = platz > 9 ? 40 : 30; return `<rect x="${n(x - w / 2)}" y="${y}" width="${w}" height="25" rx="8" fill="${platz === 1 ? '#ffcf4a' : '#e6e0fb'}"/><text x="${n(x)}" y="${y + 18.5}" text-anchor="middle" font-size="18" font-weight="700" fill="${platz === 1 ? '#4a2a13' : '#1b1950'}">${platz}</text>`; };
 
