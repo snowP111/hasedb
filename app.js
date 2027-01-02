@@ -289,7 +289,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     clearTimeout(leiseT);
     if (geht || !bereit || Z.getrennt) return;
     if (beschaeftigt()) { leiseT = setTimeout(leise, 250); return; }
-    if (neuesBild) zieheNach(); else { zeichneHinweis(); bereiteVor(); }
+    if (neuesBild) zieheNach(); else { halte(zeichneHinweis); bereiteVor(); }
     klaere();
     if (namenFragen && !$('wa-drawer[open], wa-dialog[open]')) { namenFragen = false; fragNachName(); }
   }
@@ -303,23 +303,28 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   function mitFokus(f) { const m = merkmal(document.activeElement); f(); if (m && document.activeElement === document.body) $(m)?.focus({ preventScroll: true }); }
   function zieheNach() {
     const s = $('#ansicht-' + Z.ansicht), f = document.activeElement, fokus = f && s.contains(f) && f !== s ? merkmal(f) : '';
-    // Was oben im Bild steht, bleibt dort stehen, auch wenn darüber etwas dazukommt
-    const o = s.getBoundingClientRect().top, halt = !s.classList.contains('werk') ? [] : [...s.querySelectorAll('.platte [id], .szene [id], .platte [data-hase], .gasse [data-tag]')].filter((x) => !x.closest('.stand, .offene, svg') && !x.matches('.himmel, .szene'))
+    halte(() => { stumm = true; zeichne(); stumm = false; });
+    if (fokus && document.activeElement !== f) { const x = $(fokus); if (x) x.focus({ preventScroll: true }); }
+  }
+  /** Ändert etwas an der offenen Seite: Was oben im Bild steht, bleibt dort stehen, auch wenn darüber etwas dazukommt oder wegfällt */
+  function halte(tu) {
+    const s = $('#ansicht-' + Z.ansicht), o = s.getBoundingClientRect().top, halt = !s.classList.contains('werk') ? [] : [...s.querySelectorAll('.platte [id], .szene [id], .platte [data-hase], .gasse [data-tag]')].filter((x) => !x.closest('.stand, .offene, svg') && !x.matches('.himmel, .szene'))
       .map((x) => [merkmal(x), x.getBoundingClientRect()]).filter(([m, r]) => m && r.height && r.top >= o).slice(0, 40).map(([m, r]) => [m, r.top]);
-    s.style.overflowAnchor = 'none'; stumm = true; zeichne(); stumm = false;
+    s.style.overflowAnchor = 'none'; tu();
     for (const [m, y] of halt) { const x = $(m), r = x && x.getBoundingClientRect(); if (r && r.height) { if (Math.abs(r.top - y) > 0.5) s.scrollTop += r.top - y; break; } }
     s.style.overflowAnchor = '';
-    if (fokus && document.activeElement !== f) { const x = $(fokus); if (x) x.focus({ preventScroll: true }); }
   }
 
   // ------------------------------------------------------------------ Hinweis auf Stand und wartende Einträge, Rückfrage bei Widerspruch
   const uhrzeit = (d) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
   function standText(ms) { const d = new Date(ms), t = L.iso(d), h = L.iso(L.heute()); return `${t === h ? 'heute' : t === L.plusIso(h, -1) ? 'gestern' : `${d.getDate()}.${d.getMonth() + 1}.`}, ${uhrzeit(d)}`; }
   const wartetText = (n) => `${n} ${n === 1 ? 'Eintrag wartet' : 'Einträge warten'}`;
+  /** Im Voraus gezeichnet wird nur der Nachbar. Die offene Seite zieht danach selbst nach (leise), sonst spränge sie */
+  const ruht = (el) => vorab && $('#ansicht-' + Z.ansicht).contains(el);
   function zeichneHinweis() {
     const w = A.wartend().length, q = A.konflikte().length;
     const text = [(ohneNetz() || Z.dauert) && Z.geladen && 'Stand: ' + standText(Z.geladen), w && wartetText(w), q && (q === 1 ? '1 Tag klären' : q + ' Tage klären')].filter(Boolean).join(' · ');
-    for (const b of $$('.stand')) { b.hidden = !text || Z.getrennt; if (b.textContent !== text) b.textContent = text; b.classList.toggle('klaeren', !!q); }
+    for (const b of $$('.stand')) { if (ruht(b)) continue; b.hidden = !text || Z.getrennt; if (b.textContent !== text) b.textContent = text; b.classList.toggle('klaeren', !!q); }
   }
   document.addEventListener('click', (e) => { const b = e.target.closest('.stand'); if (!b) return; if (A.konflikte().length) zeigeKlaerung(); else { A.senden(); erneut(b); } });
   const gefragt = new Set(), wertText = (n, art) => (n === null ? 'kein Eintrag' : n === 0 ? freiWort(art) : n + '×');
@@ -1073,7 +1078,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   /** Die Zeile steht am Himmel über den Häusern (alle Arten) und im Kalender (was er gerade zeigt). Gezählt werden Tage. */
   function zeichneOffene() {
     for (const [id, arten] of [['#offene-start', meineArten()], ['#offene', gezeigt()]]) {
-      const liste = offeneListe(arten), n = new Set(liste.map((x) => x.tag)).size, aus = new Map(arten.map((a) => [a, new Set(ausgeblendeteTage(a))]));
+      if (ruht($(id))) continue; const liste = offeneListe(arten), n = new Set(liste.map((x) => x.tag)).size, aus = new Map(arten.map((a) => [a, new Set(ausgeblendeteTage(a))]));
       $(id).hidden = Z.laedt || Z.getrennt || liste.every((x) => aus.get(x.art).has(x.tag)); $(id + ' .offene-los').textContent = `${n} ${n === 1 ? 'Tag' : 'Tage'} offen`;
     }
   }
