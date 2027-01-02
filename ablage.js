@@ -16,7 +16,7 @@
  *   ohneNetz ohne Netz entstanden oder hängen geblieben: Bei Widerspruch wird gefragt statt gerechnet
  *   konflikt { server } wartet auf die Antwort der Person */
 const ENTWURF = 'hasebau.entwurf.';
-const STAND = 'hasebau.stand.', WARTET = 'hasebau.wartet.', ARTSTAND = 'hasebau.artstand.', ARTWARTET = 'hasebau.artwartet.', WAHL = 'hasebau.wahl.', ORTE = 'hasedb.karte.orte-', FEIER = 'hasezaehler.feier.';
+const STAND = 'hasebau.stand.', WARTET = 'hasebau.wartet.', ARTSTAND = 'hasebau.artstand.', ARTWARTET = 'hasebau.artwartet.', WAHL = 'hasebau.wahl.', ORTE = 'hasedb.karte.orte-', FEIER = 'hasezaehler.feier.', ZIEL = 'hasezaehler.ziel.';
 const NETZ = /fetch|network|load failed|timeout|timed out|abort|connection/i;
 export const netzFehler = (fehler) => NETZ.test(`${(fehler && fehler.name) || ''} ${(fehler && fehler.message) || ''}`);
 
@@ -39,7 +39,7 @@ export function verwirfFremde(fenster, uid) { const s = speicher(fenster); fremd
 /** Alles Gemerkte außer den wartenden Einträgen löschen. ausser = Konto, dessen Daten bleiben. */
 export function vergissStaende(fenster, ausser) {
   const s = speicher(fenster);
-  for (const a of [STAND, ARTSTAND, WAHL, ORTE, FEIER]) s.namen(a).filter((k) => !ausser || (k !== a + ausser && !k.startsWith(a + ausser + '.'))).forEach(s.weg);
+  for (const a of [STAND, ARTSTAND, WAHL, ORTE, FEIER, ZIEL]) s.namen(a).filter((k) => !ausser || (k !== a + ausser && !k.startsWith(a + ausser + '.'))).forEach(s.weg);
 }
 
 /** Angefangene Texte. art: 'sorte' oder 'review.<Sorte>'. Ist der Speicher gesperrt, bleiben sie bis zum Schließen der App. */

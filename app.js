@@ -3,21 +3,22 @@
  * Zählen je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Gezählt werden Gras (rauchtage), Zigaretten, Bier … (zaehltage), siehe arten.js.
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, zaehltage, gewohnheiten, ziele, profile, orte, challenges, challenge_teilnahme). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=38';
-import * as W from './welt/haeuser.js?v=38';
-import { katerSvg, einmal, FREMD } from './welt/figur.js?v=38';
-import { Seiten } from './seiten.js?v=38';
-import { rege } from './symbole.js?v=38';
-import { griff } from './griff.js?v=38';
-import { gefuehl } from './gefuehl.js?v=38';
-import { erinnerung, SATZ } from './erinnerung.js?v=38';
-import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=38';
-import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=38';
-import { ausTabellen, ausStand, kennt, ortSichtbar } from './laden.js?v=38';
-import { MOTIVE, motivName, motivSvg, zeigeCode, codeLink, codeAus, STATUS } from './bande.js?v=38';
-import { hintergrund } from './speichern.js?v=38';
-import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=38';
-import { bildAlsPng, teile, teileText, texte, BREITE, HOEHE } from './rueckblick.js?v=38';
+import * as F from './welt/formen.js?v=39';
+import * as W from './welt/haeuser.js?v=39';
+import { katerSvg, einmal, FREMD } from './welt/figur.js?v=39';
+import { Seiten } from './seiten.js?v=39';
+import { rege } from './symbole.js?v=39';
+import { griff } from './griff.js?v=39';
+import { gefuehl } from './gefuehl.js?v=39';
+import { erinnerung, SATZ } from './erinnerung.js?v=39';
+import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=39';
+import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=39';
+import { ausTabellen, ausStand, kennt, ortSichtbar } from './laden.js?v=39';
+import { MOTIVE, motivName, motivSvg, zeigeCode, codeLink, codeAus, STATUS } from './bande.js?v=39';
+import * as V from './vergleich.js?v=39';
+import { hintergrund } from './speichern.js?v=39';
+import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=39';
+import { bildAlsPng, teile, teileText, texte, BREITE, HOEHE } from './rueckblick.js?v=39';
 
 const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht in „Ich“ ganz unten, damit man sieht, ob ein Gerät schon neu ist
 
@@ -43,7 +44,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     laedt: false, dauert: false, roh: null,   // laedt = der gemerkte steht da, der frische ist unterwegs. dauert = ein Laden braucht über 3 s. roh = Serverstand ohne Ungespeichertes
     filter: { name: '', thcMin: null, thcMax: null, terpene: [], bestrahlt: null, mitReview: null },
     art: 'gras', nacht: '', alle: true, mehr: null, mehrFehlt: false, gewohnheiten: {}, ziele: {},   // art = gewählt in Kalender und Vergleich, alle = der Kalender zeigt alle Arten. nacht = gestern, solange nachts dafür gezählt wird. mehr = Tage je weiterer Art und Person, null = gibt es nicht
-    monat: null, vglTage: 30, vglSort: 'serie', vglMit: null, vor: {}, praegt: {},   // vor, praegt = was vor den geladenen 90 Tagen der anderen lag (laden.js)
+    monat: null, vglTage: 30, vglAlle: false, vor: {}, praegt: {},   // vor, praegt = was vor den geladenen 90 Tagen der anderen lag (laden.js)
   };
 
   let meldungT = 0;
@@ -261,6 +262,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   function uebernimm(d, zeit) {
     for (const k of ['gruppe', 'snoopSpalte', 'challenges', 'challengeFehlt', 'alleArten', 'bande', 'orteVon']) Z[k] = d[k];
     Z.vor = d.vor || {}; Z.praegt = d.praegt || {};                            // ein gemerkter Stand von v37 kennt beides nicht
+    if (d.bande !== undefined) vergissZiel();
     Z.roh = d; belege(); Z.mehrFehlt = !!d.mehrFehlt;
     Z.tage = { ...d.tage, [ich()]: A.je('gras').tage() };
     Z.mehr = d.mehr ? { ...d.mehr.tage, ...Object.fromEntries(Object.entries(A.mehrTage()).map(([art, t]) => [art, { ...d.mehr.tage[art], [ich()]: t }])) } : null; Z.geladen = zeit; Z.getrennt = false;
@@ -289,7 +291,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     clearTimeout(leiseT);
     if (geht || !bereit || Z.getrennt) return;
     if (beschaeftigt()) { leiseT = setTimeout(leise, 250); return; }
-    if (neuesBild) zieheNach(); else { zeichneHinweis(); bereiteVor(); }
+    if (neuesBild) zieheNach(); else { halte(zeichneHinweis); bereiteVor(); }
     klaere();
     if (namenFragen && !$('wa-drawer[open], wa-dialog[open]')) { namenFragen = false; fragNachName(); }
   }
@@ -303,23 +305,28 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   function mitFokus(f) { const m = merkmal(document.activeElement); f(); if (m && document.activeElement === document.body) $(m)?.focus({ preventScroll: true }); }
   function zieheNach() {
     const s = $('#ansicht-' + Z.ansicht), f = document.activeElement, fokus = f && s.contains(f) && f !== s ? merkmal(f) : '';
-    // Was oben im Bild steht, bleibt dort stehen, auch wenn darüber etwas dazukommt
-    const o = s.getBoundingClientRect().top, halt = !s.classList.contains('werk') ? [] : [...s.querySelectorAll('.platte [id], .szene [id], .platte [data-hase], .gasse [data-tag]')].filter((x) => !x.closest('.stand, .offene, svg') && !x.matches('.himmel, .szene'))
+    halte(() => { stumm = true; zeichne(); stumm = false; });
+    if (fokus && document.activeElement !== f) { const x = $(fokus); if (x) x.focus({ preventScroll: true }); }
+  }
+  /** Ändert etwas an der offenen Seite: Was oben im Bild steht, bleibt dort stehen, auch wenn darüber etwas dazukommt oder wegfällt */
+  function halte(tu) {
+    const s = $('#ansicht-' + Z.ansicht), o = s.getBoundingClientRect().top, halt = !s.classList.contains('werk') ? [] : [...s.querySelectorAll('.platte [id], .szene [id], .platte [data-hase], .gasse [data-tag]')].filter((x) => !x.closest('.stand, .offene, svg') && !x.matches('.himmel, .szene'))
       .map((x) => [merkmal(x), x.getBoundingClientRect()]).filter(([m, r]) => m && r.height && r.top >= o).slice(0, 40).map(([m, r]) => [m, r.top]);
-    s.style.overflowAnchor = 'none'; stumm = true; zeichne(); stumm = false;
+    s.style.overflowAnchor = 'none'; tu();
     for (const [m, y] of halt) { const x = $(m), r = x && x.getBoundingClientRect(); if (r && r.height) { if (Math.abs(r.top - y) > 0.5) s.scrollTop += r.top - y; break; } }
     s.style.overflowAnchor = '';
-    if (fokus && document.activeElement !== f) { const x = $(fokus); if (x) x.focus({ preventScroll: true }); }
   }
 
   // ------------------------------------------------------------------ Hinweis auf Stand und wartende Einträge, Rückfrage bei Widerspruch
   const uhrzeit = (d) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
   function standText(ms) { const d = new Date(ms), t = L.iso(d), h = L.iso(L.heute()); return `${t === h ? 'heute' : t === L.plusIso(h, -1) ? 'gestern' : `${d.getDate()}.${d.getMonth() + 1}.`}, ${uhrzeit(d)}`; }
   const wartetText = (n) => `${n} ${n === 1 ? 'Eintrag wartet' : 'Einträge warten'}`;
+  /** Im Voraus gezeichnet wird nur der Nachbar. Die offene Seite zieht danach selbst nach (leise), sonst spränge sie */
+  const ruht = (el) => vorab && $('#ansicht-' + Z.ansicht).contains(el);
   function zeichneHinweis() {
     const w = A.wartend().length, q = A.konflikte().length;
     const text = [(ohneNetz() || Z.dauert) && Z.geladen && 'Stand: ' + standText(Z.geladen), w && wartetText(w), q && (q === 1 ? '1 Tag klären' : q + ' Tage klären')].filter(Boolean).join(' · ');
-    for (const b of $$('.stand')) { b.hidden = !text || Z.getrennt; if (b.textContent !== text) b.textContent = text; b.classList.toggle('klaeren', !!q); }
+    for (const b of $$('.stand')) { if (ruht(b)) continue; b.hidden = !text || Z.getrennt; if (b.textContent !== text) b.textContent = text; b.classList.toggle('klaeren', !!q); }
   }
   document.addEventListener('click', (e) => { const b = e.target.closest('.stand'); if (!b) return; if (A.konflikte().length) zeigeKlaerung(); else { A.senden(); erneut(b); } });
   const gefragt = new Set(), wertText = (n, art) => (n === null ? 'kein Eintrag' : n === 0 ? freiWort(art) : n + '×');
@@ -433,7 +440,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     const werk = $('#ansicht-' + a).querySelector('.platte'), leer = Z.getrennt && ['sorten', 'statistik', 'kalender', 'vergleich'].includes(a);
     if (werk) { werk.classList.toggle('getrennt', leer); if (leer && !werk.querySelector('.ruhe')) werk.append(ruheBlock()); }
     ({ start: zeichneStart, kalender: zeichneKalender, vergleich: zeichneVergleich, ich: zeichneIch, sorten: zeichneSorten, statistik: zeichneStatistik })[a]?.();
-    vorab = false; if (!still) { bereiteVor(); feiereChallenge(); }
+    vorab = false; if (!still) { bereiteVor(); feiere(); }
   }
 
   // ------------------------------------------------------------------ Wischen zwischen den Reitern (Rechnung: wischen.js, Finger und Trackpad: seiten.js)
@@ -495,7 +502,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
       if (alt !== neu) { setzeAnsicht(ziel); if (neu.hidden) { neu.hidden = false; roll(ziel, stelle(ziel)); } } else markiere(REITER.indexOf(wurzel(ziel)));
       nurDiese(neu);
       kante.style.transition = 'none'; rollt(); void kante.offsetWidth; kante.style.transition = '';   // nicht über der neuen Seite ausblenden
-      if (frisch.get(Z.ansicht) !== stand()) zeichneAnsicht(Z.ansicht); else { bereiteVor(); feiereChallenge(); }
+      if (frisch.get(Z.ansicht) !== stand()) zeichneAnsicht(Z.ansicht); else { bereiteVor(); feiere(); }
       if (alt === neu) return;
       Gefuehl.tipp(8); rege($(`#reiter [data-ansicht="${wurzel(ziel)}"]`));                          // erst jetzt, nach dem Einrasten
       if (fokus) neu.focus({ preventScroll: true });
@@ -1073,7 +1080,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   /** Die Zeile steht am Himmel über den Häusern (alle Arten) und im Kalender (was er gerade zeigt). Gezählt werden Tage. */
   function zeichneOffene() {
     for (const [id, arten] of [['#offene-start', meineArten()], ['#offene', gezeigt()]]) {
-      const liste = offeneListe(arten), n = new Set(liste.map((x) => x.tag)).size, aus = new Map(arten.map((a) => [a, new Set(ausgeblendeteTage(a))]));
+      if (ruht($(id))) continue; const liste = offeneListe(arten), n = new Set(liste.map((x) => x.tag)).size, aus = new Map(arten.map((a) => [a, new Set(ausgeblendeteTage(a))]));
       $(id).hidden = Z.laedt || Z.getrennt || liste.every((x) => aus.get(x.art).has(x.tag)); $(id + ' .offene-los').textContent = `${n} ${n === 1 ? 'Tag' : 'Tage'} offen`;
     }
   }
@@ -1207,18 +1214,30 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     const g = s.gewinner; return `${undListe(g.map((r) => name(r.id)))} ${g.length === 1 ? 'hat' : 'haben'} gewonnen`;
   };
   const chTabelle = (s, art) => (!s.reihe.length ? '' : `<table class="vgl-tabelle rangliste ch-tabelle"><thead><tr><th>Platz</th><th>${chFrei(art) === 'rauchfrei' ? 'Rauch&shy;frei' : 'Frei'}</th><th>Fehlt noch</th></tr></thead><tbody>${s.reihe.map((r) =>
-    `<tr class="${r.id === ich() ? 'ich' : ''}"><td><span class="platz">${r.platz}</span>${esc(name(r.id))}</td><td>${r.frei}</td><td>${r.fehlt}</td></tr>`).join('')}</tbody></table>`);
+    `<tr class="${r.id === ich() ? 'ich' : ''}"><td><span class="platz">${r.platz <= 3 || r.id === ich() ? r.platz : ''}</span>${r.platz === 1 && r.frei ? F.SYMBOL.fahne : ''}${esc(name(r.id))}</td><td>${r.frei}</td><td>${r.fehlt}</td></tr>`).join('')}</tbody></table>`);
   /** Der Kater mit einem Satz: der eigene Stand oder das Ergebnis. */
   const chStand = (haltung, haupt, text) => `<div class="ch-stand"><div class="kater-figur" data-h="${haltung}" aria-hidden="true">${einmal(katerSvg(haltung, { zeug: zubehoerVon(ich()) }))}</div><p>${haupt ? `<b>${esc(haupt)}</b>` : ''}<span class="leise">${esc(text)}</span></p></div>`;
 
+  /** Im Vergleich steht eine Karte. Antippen öffnet das Blatt mit allem, was man dort tun kann */
   function zeichneChallenge() {
-    const el = $('#challenge'); if (el.querySelector('[aria-busy="true"]')) { neuesBild = true; return; }   // ein Knopf darin wartet noch
-    if (!Z.challenges) { el.hidden = !Z.alleArten && aktArt() !== 'gras'; el.innerHTML = `<h2>Challenge</h2><p class="hinweis">${Z.challengeFehlt ? 'Noch nicht eingerichtet. Dafür fehlt supabase/umbau-challenge.sql.' : 'Gerade nicht geladen.'}</p>`; return; }
+    const el = $('#challenge'), offen = $('#ch-blatt'); if ([el, offen].some((x) => x && x.querySelector('[aria-busy="true"]'))) { neuesBild = true; return; }   // ein Knopf darin wartet noch
+    if (!Z.challenges) { el.hidden = !Z.alleArten && aktArt() !== 'gras'; setz(el, `<div class="v-karte"><span><b>Challenge</b><small>${Z.challengeFehlt ? 'Noch nicht eingerichtet. Dafür fehlt supabase/umbau-challenge.sql.' : 'Gerade nicht geladen.'}</small></span></div>`); return; }
     const { aktuell, letzte } = challengeStand(), dabei = (c) => !!c && c.stand.reihe.some((x) => x.id === ich());
     el.hidden = !Z.alleArten && (meineArten().includes('gras') ? aktArt() !== 'gras' : !aktuell && !dabei(letzte));   // Es gibt nur eine zur gleichen Zeit und mitmachen kann jeder, darum steht sie bei jeder Art
-    el.innerHTML = (aktuell ? chAktuell(aktuell) : '') + (letzte && (!aktuell || aktuell.stand.phase === 'geplant') ? chErgebnis(letzte, !!aktuell) : '')
-      + (aktuell || (letzte && letzte.kommt) ? '' : `${letzte ? '' : `<h2>Challenge</h2><p class="hinweis">Wer schafft die meisten ${Z.alleArten ? 'freien' : 'rauchfreien'} Tage? Alle können mitmachen.</p>`}<div class="knopfreihe"><button class="knopf" data-ch="neu">Challenge starten</button></div>`);
+    setz(el, aktuell ? chKarte(aktuell) : letzte ? V.challengeKarte({ art: letzte.art, titel: chName(letzte.art), fahne: !letzte.kommt && letzte.stand.gewinner.length, text: letzte.kommt ? 'Das Ergebnis kommt gleich' : siegText(letzte.stand) })
+      : `<button type="button" class="v-karte" data-ch="neu">${F.zeichenSvg(aktArt(), false, 34)}<span><b>Challenge starten</b><small>Wer schafft die meisten ${Z.alleArten ? 'freien' : 'rauchfreien'} Tage?</small></span>${F.SYMBOL.rechts}</button>`);
+    if (!offen) return; if (!aktuell && !letzte) { blattZu(); return; }
+    const m = offen.contains(document.activeElement) ? merkmal(document.activeElement) : ''; offen.innerHTML = chInnen(aktuell, letzte); if (m && document.activeElement === document.body) ($(m) || offen.querySelector('button'))?.focus({ preventScroll: true });
   }
+  function chKarte(c) {
+    const s = c.stand, r = s.reihe.find((x) => x.id === ich()), geplant = s.phase === 'geplant', teilt = r && s.reihe.filter((x) => x.platz === r.platz).length > 1;
+    const text = geplant ? `Startet ${wann(c.beginn, s.heute)}, ${r ? 'du bist dabei' : 'mach mit'}` : s.phase === 'auswertung' ? (c.ohneErgebnis ? 'Ergebnis gibt es mit Netz' : 'Auswertung ab 12:00') : r ? `Platz ${r.platz}${teilt ? ', geteilt' : ''}, ${r.frei} von ${s.tagNr} ${s.tagNr === 1 ? 'Tag' : 'Tagen'} frei`
+      : s.mitmachen ? 'Mitmachen geht nur noch heute' : s.reihe.length ? `${V.mz(s.reihe.length, 'Person ist', 'Personen sind')} dabei` : 'Gerade macht niemand mit';
+    return V.challengeKarte({ art: c.art, titel: chName(c.art), text, fahne: s.phase === 'laeuft' && r && r.platz === 1, tagNr: geplant ? 0 : s.tagNr, dauer: s.dauer });
+  }
+  const chInnen = (aktuell, letzte) => (aktuell ? chAktuell(aktuell) : '') + (letzte && (!aktuell || aktuell.stand.phase === 'geplant') ? chErgebnis(letzte, !!aktuell) : '')
+      + (aktuell || (letzte && letzte.kommt) ? '' : '<div class="knopfreihe"><button class="knopf" data-ch="neu">Challenge starten</button></div>');
+  function zeigeChallenge() { const { aktuell, letzte } = challengeStand(); if (aktuell || letzte) blatt('Challenge', `<div id="ch-blatt">${chInnen(aktuell, letzte)}</div>`); }
   function chAktuell(c) {
     const s = c.stand, ichR = s.reihe.find((r) => r.id === ich()), geplant = s.phase === 'geplant', auswertung = s.phase === 'auswertung';
     const kopf = geplant ? tageWort(s.dauer) : auswertung ? (c.ohneErgebnis ? 'Ergebnis gibt es mit Netz' : 'Auswertung ab 12:00') : `Tag ${s.tagNr} von ${s.dauer}`;
@@ -1246,7 +1265,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     const c = challengeStand().letzte, key = 'hasezaehler.challenge.' + ich();
     if (!c || A.je(c.art).anzahl() || !c.stand.reihe.some((r) => r.id === ich()) || L.challenge(c, [], new Date(Z.geladen)).phase !== 'beendet') return;
     try { if (localStorage.getItem(key) === c.id) return; localStorage.setItem(key, c.id); } catch (e) { return; }   // ohne Merken lieber keine als jedes Mal
-    meldung(Z.alleArten ? `${chName(c.art)}: ${siegText(c.stand)}` : siegText(c.stand), 4000); window.Kater.feiern($('#challenge .kater-figur'), $('#ansicht-vergleich'));
+    meldung(Z.alleArten ? `${chName(c.art)}: ${siegText(c.stand)}` : siegText(c.stand), 4000); window.Kater.feiern(figurVon('#ansicht-vergleich', ich()), $('#ansicht-vergleich')); return true;
   }
   // Bleibt die App offen, gelten Tageswechsel und 12:00 trotzdem (Berliner Zeit)
   const chZeit = () => { const b = L.berlin(); return b.tag + (b.stunde < 12) + L.iso(L.heute()) + L.nochGestern(new Date()); };   // dazu Mitternacht und 5 Uhr auf diesem Gerät
@@ -1297,8 +1316,8 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   }
   const chFehler = (f) => (!navigator.onLine || netzFehler(f) ? 'Keine Verbindung. Versuch es gleich noch einmal.'
     : f.code === '22023' ? f.message : f.code === '23503' ? 'Diese Challenge gibt es nicht mehr.' : 'Das hat nicht geklappt: ' + f.message);
-  $('#challenge').addEventListener('click', async (e) => {
-    let b = e.target.closest('[data-ch]'); if (!b || nurMitNetz()) return;
+  document.addEventListener('click', async (e) => {
+    let b = e.target.closest('#challenge [data-ch], #ch-blatt [data-ch]'); if (!b) return; if (b.dataset.ch === 'auf') { Gefuehl.tipp(8); zeigeChallenge(); return; } if (nurMitNetz()) return;
     if (b.dataset.ch === 'neu') { challengeFormular(); return; }
     const c = challengeStand().aktuell; if (!c) { zeichne(); return; }
     const nurJetzt = !c.stand.mitmachen;
@@ -1307,7 +1326,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     // Mitmachen: erst die Art einschalten, falls nötig, dann eintragen. Was geklappt hat, bleibt, ein zweiter Versuch macht dort weiter
     const mit = b.dataset.ch === 'mit', T = ARTEN[c.art], fehlt = Z.alleArten && !meineArten().includes(c.art); let neuAn = false;
     if (mit && Z.alleArten && (fehlt || T.hinweis) && !(await frage(`Bei der ${chName(c.art)} mitmachen?`, [T.hinweis, fehlt && chEinschalten(c.art)].filter(Boolean).join('\n\n'), fehlt ? 'Einschalten, mitmachen' : 'Mitmachen'))) return;
-    if (!b.isConnected) { const n = $(`#challenge [data-ch="${b.dataset.ch}"]`); if (n) b = n; }   // während der Rückfrage neu gezeichnet
+    if (!b.isConnected) { const n = $(`#ch-blatt [data-ch="${b.dataset.ch}"]`); if (n) b = n; }   // während der Rückfrage neu gezeichnet
     const tn = sb.from('challenge_teilnahme');
     const r = await warteAuf(b, mit ? 'Wird eingetragen …' : b.dataset.ch === 'raus' ? 'Wird verlassen …' : 'Wird gelöscht …', async () => {
       if (mit && fehlt && !meineArten().includes(c.art)) { const f = await schalteEin(c.art); if (f) return { error: f, aus: true }; neuAn = true; }
@@ -1325,67 +1344,98 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     zeichne(); klaere(); meldung(text, (error && !dabei) || (data && !data.length) ? (r.aus || neuAn ? 8000 : 5000) : undefined);
   });
 
-  // ------------------------------------------------------------------ Vergleich: je Person ein Turm, je freiem Tag ein Fenster
+  // ------------------------------------------------------------------ Vergleich: oben die Siegertreppe unter dem Mond, darunter Zeilen (Rechnung und Zeichnung: vergleich.js)
   const fellVon = (p) => { const i = [...new Set([...Object.keys(Z.profile), ...Object.keys(Z.tage)])].filter((x) => x !== ich()).sort().indexOf(p); return p === ich() ? undefined : FREMD[Math.max(0, i) % FREMD.length]; };
-  // Je Person bleibt die Figur stehen, so fließen auch hier die Wechsel. Antippen: nur eine Antwort, kein Wort darüber, woher das Aussehen kommt
-  const vglKater = new Map();
-  function vergleichKater(p, h, breite) {
-    const fell = fellVon(p), key = p + (fell ? fell.fell : ''); let b = vglKater.get(key); if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'kater-tipp'; b.append(window.Kater.erzeuge({ fell })); b.onclick = () => { Gefuehl.tipp(8); window.Kater.antworte(b.firstChild); }; vglKater.set(key, b); }
-    const a = aussehenVon(p); b.style.width = breite + 'px'; b.setAttribute('aria-label', window.Kater.beschreibe(h, a, p === ich() ? 'Boris' : `Der Kater von ${name(p)}`)); window.Kater.zeige(b.firstChild, { haltung: h, zeug: zubehoerVon(p), aussehen: a }); return b;
+  /** Alle, die man sieht, mit ihrem Stand in einer Art */
+  function leuteFuer(art) {
+    const nr = new Map([...new Set([...Object.keys(Z.profile), ...Object.keys(Z.tage), ich()])].sort().map((p, i) => [p, i]));   // feste Farbe je Person
+    return personen().map((p) => ({ id: p, name: name(p), du: p === ich(), zaehlt: verfolgt(p, art), tage: tageVon(p, art), vor: (Z.vor[p] || {})[art], ziele: (Z.ziele[p] || {})[art] || [], nr: nr.get(p) }));
   }
+  // Je Person bleibt die Figur stehen, so fließen auch hier die Wechsel
+  const vglKater = new Map(), figurVon = (wo, p) => $(`${wo} [data-kater="${CSS.escape(p)}"] .kater-figur`);
+  function vergleichKater(x) {
+    const fell = fellVon(x.id), key = x.id + (fell ? fell.fell : ''); let k = vglKater.get(key); if (!k) vglKater.set(key, k = window.Kater.erzeuge({ fell }));
+    window.Kater.zeige(k, { haltung: L.vergleichHaltung(x.frei, x.n, x.da), zeug: zubehoerVon(x.id), aussehen: aussehenVon(x.id) }); return k;
+  }
+  const jetztMonat = () => L.iso(L.heute()).slice(0, 7);
+  /** Gemeinsam geht erst zu zweit */
+  const zielVon = (art, leute = leuteFuer(art), m = jetztMonat()) => (Z.bande && Z.bande.mitglieder.length > 1 ? V.gemeinsam(leute, Z.bande.ziele, art, m, L.iso(L.heute())) : null);
+
   function zeichneVergleich() {
-    const art = aktArt(), ps = personen().filter((p) => verfolgt(p, art)), B = $('#app').clientWidth, n = Z.vglTage, sz = szenenHoehe(); if (!B) return;   // nur wer diese Art auch zählt
-    zeichneWahl($('#vgl-wahl'));
-    for (const b of $$('#vgl-n [data-n]')) b.setAttribute('aria-pressed', String(+b.dataset.n === n));
-    const von = L.plusIso(L.iso(L.heute()), 1 - n), h = L.iso(L.heute()), stand = ps.map((p) => { const t = Object.entries(tageVon(p, art)).filter(([k]) => k >= von && k <= h); return { p, frei: t.filter(([, x]) => x === 0).length, da: t.length }; });
-    const szene = $('#vergleich-szene'), rest = [...szene.children].filter((x) => x.id !== 'tuerme').reduce((a, x) => a + x.offsetHeight, 0) + parseFloat(getComputedStyle(szene).paddingTop);
-    const b = Math.round(Math.max(56, Math.min(breit() ? 130 : 78, (B - 24 - ps.length * 18) / ps.length))), sp = n > 30 ? Math.floor((b - 12) / 11) : breit() ? 5 : 3, kh = b * 0.92 * 1.16, max = Math.max(120, sz - rest - kh - 82), stufe = Math.min(36, (max - 50) / Math.ceil(n / sp));
-    const el = $('#tuerme'); el.setAttribute('aria-label', `${ARTEN[art].name}: freie Tage in ${n} Tagen`);
-    const fokus = document.activeElement;
-    setz(el, stand.map(({ p, frei, da }, i) => `<li data-person="${esc(p)}" style="width:${b + 12}px">${W.turm(art, frei, i, { b, sp, stufe })}<div class="schrift"><b>${frei}</b><span>${esc(p === ich() ? 'Du' : name(p))}</span></div></li>`).join(''));
-    [...el.children].forEach((li, i) => { const { p, frei, da } = stand[i], k = vergleichKater(p, L.vergleichHaltung(frei, n, da), Math.round(b * 0.92)); if (li.firstChild !== k) li.prepend(k); }); if (fokus?.matches('.kater-tipp') && fokus !== document.activeElement) fokus.focus({ preventScroll: true });
+    const art = aktArt(), W0 = $('#app').clientWidth, n = Z.vglTage; if (!W0) return;
+    const seite = $('#ansicht-vergleich'), f = document.activeElement, war = seite.contains(f) ? merkmal(f) : '', wen = f && f.dataset && f.dataset.person;
+    zeichneWahl($('#vgl-wahl')); for (const b of $$('#vgl-n [data-n]')) b.setAttribute('aria-pressed', String(+b.dataset.n === n));
+    const leute = leuteFuer(art), b = Z.bande, r0 = V.rangfolge(L, leute, n, L.heute()), g = zielVon(art, leute);
+    // Hat noch niemand etwas eingetragen, steht man selbst auf einem leeren Turm
+    const r = r0.mit.length ? r0 : { ...r0, mit: [r0.ich], leer: r0.leer.filter((p) => !p.du) }, oben = V.aufTuermen(r.mit), drin = r.mit.slice(0, oben).some((p) => p.du), rest = r.mit.length > oben || r.leer.length > 0 || r.fern.length > 0, zwei = breit() && rest, allein = leute.length === 1;
+    const knapp = !breit() && (W0 < 374 || $('#app').clientHeight < 720); seite.classList.toggle('zwei', zwei); seite.classList.toggle('knapp', knapp);
+    setz($('#v-kopf'), b ? `<span class="bande-zeichen">${motivSvg(b.zeichen)}</span><span><b>${esc(b.name)}</b><small>${V.mz(b.mitglieder.length, 'Mitglied', 'Mitglieder')}</small></span>${F.SYMBOL.rechts}` : ''); $('#v-kopf').hidden = !b;
+    setz($('#v-mond'), g ? W.zielMond(g.summe / g.ziel, zwei ? 116 : breit() ? 150 : knapp ? 78 : 104) : ''); $('#v-mond').classList.toggle('voll', !!g && g.geschafft);
+    // Der eigene Platz, solange man nicht auf einem Turm steht: am Mac fest unter den Türmen, am iPhone als Leiste, sobald die eigene Zeile nicht zu sehen ist
+    const platz = !drin && !!r.ich, fest = platz && zwei; for (const [el, da] of [[$('#v-mein-fest'), fest], [$('#v-mein'), platz && !breit()]]) { setz(el, da ? V.meinPlatz(r.ich, katerSvg('fit', { zeug: zubehoerVon(ich()), fell: fellVon(ich()) })) : ''); el.setAttribute('aria-label', platz ? `${V.ansage(r.ich, false)} Zu deiner Zeile` : ''); }
+    $('#v-mein-fest').hidden = !fest; mein = { an: platz && !breit(), hoch: 0 }; if (mein.an) { $('#v-mein').hidden = false; mein.hoch = $('#v-mein').offsetHeight; }
+    const szene = $('#vergleich-szene'), B = zwei ? Math.round(W0 / 2) : W0, sz = zwei ? $('#app').clientHeight : szenenHoehe() - (mein.an ? mein.hoch + 8 : breit() ? 70 : 0), zahl = allein ? 3 : Math.max(oben, 1);
+    const tb = Math.round(Math.min(breit() ? 128 : allein ? 88 : 96, (B - 20 - zahl * 14) / zahl)), frueher = [...szene.children].filter((x) => x.id !== 'tuerme' && x.id !== 'v-mond').reduce((a, x) => a + x.offsetHeight, 0) + parseFloat(getComputedStyle(szene).paddingTop);
+    const frei = sz - frueher - (zwei ? 206 : 184), kb = Math.round(Math.max(56, Math.min(breit() ? 108 : 100, tb * 0.9, frei * 0.4))), max = Math.max(knapp ? 62 : 90, frei - kb * 1.16), t = V.tuerme(r, art, { b: tb, max, kb });
+    const el = $('#tuerme'); el.setAttribute('aria-label', `${ARTEN[art].name}: vorn in ${n} Tagen`); el.classList.toggle('eng', tb < 74); setz(el, allein ? V.freierTurm(tb, 128) + t + V.freierTurm(tb, 96) : t);
     szene.style.minHeight = sz + 'px'; const hh = Math.max(sz, szene.offsetHeight) + 40;
-    setz($('#vergleich-himmel'), W.himmel(B, hh, lichter().slice(0, 60), { unten: 200, mond: [B * 0.5, 96, 46], frei: 40 }));
-    zeichneChallenge(); zeichneRangliste();
+    setz($('#vergleich-himmel'), W.himmel(B, hh, lichter().slice(0, 60), { unten: 200, mond: g ? undefined : knapp ? [B - 46, 52, 32] : [B * 0.84, 92, 46], frei: 40 }));
+    const ohne = $('#v-ohne'); ohne.hidden = b === undefined || (!!b && b.mitglieder.length > 1); setz(ohne, ohne.hidden ? '' : b ? einladen(b) : OHNE_BANDE);
+    setz($('#v-ziel'), g ? V.zielKarte(g, leitung()) : ''); $('#v-ziel').hidden = !g; zeichneChallenge(); setz($('#vergleich'), rest ? V.liste(r, art, Z.vglAlle) : ''); $('#vergleich').hidden = !rest;
+    const da = new Map([...r.mit, ...r.leer].map((p) => [p.id, p])); for (const x of seite.querySelectorAll('[data-kater]')) { const k = vergleichKater(da.get(x.dataset.kater)); if (x.firstChild !== k) x.append(k); }
+    const ids = new Set(leute.map((p) => p.id)); for (const k of vglKater.keys()) if (![...ids].some((p) => k.startsWith(p))) vglKater.delete(k);
+    if (war && !f.isConnected) { const x = $(war) || (wen && seite.querySelector(`[data-person="${CSS.escape(wen)}"]`)); if (x) x.focus({ preventScroll: true }); }
+    pruefeMein();
   }
+  // Die Leiste mit dem eigenen Platz liegt nie über etwas: Solange sie da ist, endet die Seite über ihr (--voll = Platz dafür, --weg = was davon gerade fehlt). Der Scrollweg bleibt dabei gleich lang
+  let mein = { an: false, hoch: 0 };
+  function pruefeMein() {
+    const s = $('#ansicht-vergleich'), el = $('#v-mein'), H = $('#app').clientHeight; if (Z.ansicht !== 'vergleich' && !s.classList.contains('wartet') && s.hidden) return;
+    if (!mein.an) { el.hidden = true; s.style.setProperty('--voll', '0px'); s.style.setProperty('--weg', '0px'); return; }
+    const voll = mein.hoch + H - $('#reiter').offsetTop + 16, z = s.querySelector('#vergleich .v-zeile.du'), q = z && z.getBoundingClientRect(), o = $('#app').getBoundingClientRect().top, zuSehen = !!q && q.top < o + H - voll - q.height * 0.6 && q.bottom > o + q.height * 0.6;
+    el.hidden = zuSehen; s.style.setProperty('--voll', voll + 'px'); s.style.setProperty('--weg', zuSehen ? '0px' : voll + 'px');
+  }
+  $('#ansicht-vergleich').addEventListener('scroll', () => { if (mein.an && !wisch.aktiv) pruefeMein(); }, { passive: true });
+  new ResizeObserver(() => { const h = $('#v-mein').offsetHeight; if (mein.an && h && Math.abs(h - mein.hoch) > 1) { mein.hoch = h; pruefeMein(); } }).observe($('#v-mein'));   // große Schrift, langer Text
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('#ansicht-vergleich [data-person], [data-vgl]'); if (!t) return; Gefuehl.tipp(8);
+    if (t.dataset.person === ich()) { window.Kater.antworte(figurVon('#ansicht-vergleich', ich())); return; }   // kein Vergleich mit sich selbst
+    if (t.dataset.person) { zeigeDuell(t.dataset.person); return; }
+    if (t.dataset.vgl === 'alle') { const i = $$('#vergleich .v-zeile').length; Z.vglAlle = true; zeichneVergleich(); ($$('#vergleich .v-zeile')[Math.min(5, i - 1)] || $('#vergleich')).focus({ preventScroll: true }); }
+    if (t.dataset.vgl === 'zu-mir') { const z = $('#vergleich .v-zeile.du'); if (z) { z.scrollIntoView({ block: 'center', behavior: ruhig() ? 'instant' : 'smooth' }); z.focus({ preventScroll: true }); } }
+  });
   $('#vgl-n').addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (!b) return; Gefuehl.tipp(8); Z.vglTage = +b.dataset.n; zeichneVergleich(); });
-  function zeichneRangliste() {
-    const art = aktArt(), ps = personen().filter((p) => verfolgt(p, art)), el = $('#vergleich'), mehrere = meineArten().length > 1;
-    if (ps.length < 2) { el.hidden = true; return; }
-    el.hidden = false;
-    const n = Z.vglTage;
-    const v = L.vergleich(ps.map((p) => ({ id: p, name: name(p), tage: tageVon(p, art), vor: (Z.vor[p] || {})[art] })), n, L.heute());
-    // Rangliste: Personen als Zeilen – funktioniert für beliebig viele Personen und jede Displaybreite
-    const SP = [
-      { k: 'serie', t: 'Serie', w: v.serien, hoch: true, f: (x) => x },
-      { k: 'frei', t: nurGras() ? 'Rauch&shy;frei' : 'Frei', w: v.rauchfrei, hoch: true, f: (x) => x },
-      { k: 'geraucht', t: art === 'bier' ? 'Ge&shy;trunken' : 'Ge&shy;raucht', w: v.summen, hoch: false, f: (x) => x + '×' },
-    ];
-    const best = (s) => { const z = s.hoch ? Math.max(...s.w) : Math.min(...s.w); const anz = s.w.filter((x) => x === z).length; return s.w.map((x) => x === z && anz < s.w.length); };
-    const bester = SP.map(best);
-    const sp = SP.find((s) => s.k === Z.vglSort) || SP[0];
-    const reihe = ps.map((p, i) => i).sort((a, b) => (sp.hoch ? sp.w[b] - sp.w[a] : sp.w[a] - sp.w[b]) || v.serien[b] - v.serien[a] || name(ps[a]).localeCompare(name(ps[b]), 'de'));
-    // Diagramme: ich + eine gewählte Person
-    const andere = ps.filter((p) => p !== ich());
-    if (!andere.includes(Z.vglMit)) Z.vglMit = andere[0];
-    const zwei = [ich(), Z.vglMit], idx = zwei.map((p) => ps.indexOf(p));
-    el.innerHTML = `<div class="box-kopf"><h2>${mehrere ? ARTEN[art].name : 'Vergleich'}</h2><span class="leise">letzte ${n} Tage</span></div>
-      <table class="vgl-tabelle rangliste"><thead><tr><th></th>${SP.map((s) => `<th><button data-vs="${s.k}" aria-pressed="${s === sp}" class="${s === sp ? 'aktiv' : ''}">${s.t}</button></th>`).join('')}</tr></thead><tbody>
-      ${reihe.map((i, platz) => `<tr class="${ps[i] === ich() ? 'ich' : ''}"><td><span class="platz">${platz + 1}</span>${esc(name(ps[i]))}<small>${v.eingetragen[i]} / ${n} eingetragen</small></td>${SP.map((s, k) => `<td class="${bester[k][i] ? 'besser' : ''}">${s.f(s.w[i])}</td>`).join('')}</tr>`).join('')}
-      </tbody></table>
-      <div class="vgl-mit"><span class="beschr-inline">Du und</span><div class="chips" id="vgl-mit">${andere.map((p) => `<button data-p="${esc(p)}" aria-pressed="${p === Z.vglMit}" class="${p === Z.vglMit ? 'aktiv' : ''}">${esc(name(p))}</button>`).join('')}</div></div>
-      <div class="raster">
-        <div><div class="box-kopf"><h2>Pro Tag</h2><span class="leise">${zwei.map((p, i) => `<span class="punkt${i ? ' zweit' : ''}"></span>${esc(name(p))}`).join(' &nbsp; ')}</span></div><div id="vgl-tag"></div></div>
-        <div><h2>Nach Wochentag</h2><div id="vgl-woche"></div></div>
-      </div>`;
-    const wert = (t) => (t === null ? '–' : t === 0 ? freiWort(art) : t + '×');
-    const tg = (t) => `${t.datum.getDate()}.${t.datum.getMonth() + 1}.`;
-    saeulen($('#vgl-tag'), v.tage.map(tg), idx.map((j) => ({ daten: v.tage.map((t) => (t.werte[j] > 0 ? t.werte[j] : 0)) })),
-      (i) => `${tg(v.tage[i])}: ` + zwei.map((p, k) => `${name(p)} ${wert(v.tage[i].werte[idx[k]])}`).join(', '), { labels: 6 });
-    saeulen($('#vgl-woche'), WT_KURZ, idx.map((j) => ({ daten: v.wochentage[j] })),
-      (i) => `${WT[(i + 1) % 7]}: ` + zwei.map((p, k) => `${name(p)} ${v.wochentage[idx[k]][i]}×`).join(', '));
-    el.querySelector('thead').onclick = (e) => { const b = e.target.closest('[data-vs]'); if (!b) return; Z.vglSort = b.dataset.vs; mitFokus(zeichneRangliste); };
-    $('#vgl-mit').onclick = (e) => { const b = e.target.closest('[data-p]'); if (!b) return; Z.vglMit = b.dataset.p; mitFokus(zeichneRangliste); };
+  /** Zweiervergleich: die Häuser mit jedem Tag, die Zahlen und beide Diagramme. Die Kater antworten hier, über das Aussehen der anderen steht kein Text */
+  function zeigeDuell(p) {
+    const art = aktArt(), r = V.rangfolge(L, leuteFuer(art), Z.vglTage, L.heute()), x = [...r.mit, ...r.leer].find((q) => q.id === p); if (!x || !r.ich) return;
+    blatt(`${ARTEN[art].name}, ${Z.vglTage} Tage`, `<div class="duell" id="duell">${einmal(V.duell(r.ich, x, art))}</div>`);
+    for (const q of [r.ich, x]) {
+      const k = window.Kater.erzeuge({ fell: fellVon(q.id), haltung: L.vergleichHaltung(q.frei, q.n, q.da), zeug: zubehoerVon(q.id), aussehen: aussehenVon(q.id) }), b = $(`#duell [data-kater="${CSS.escape(q.id)}"]`);
+      b.append(k); b.setAttribute('aria-label', window.Kater.beschreibe(k.dataset.h, aussehenVon(q.id), q.du ? 'Boris' : `Der Kater von ${q.name}`)); b.onclick = () => { Gefuehl.tipp(8); window.Kater.antworte(k); };
+    }
+    const el = $('#vgl-tag'); let alt = 0; if (el) new ResizeObserver(() => { const w = el.clientWidth; if (w && w !== alt) { alt = w; V.tagesbild(el, r.ich, x); } }).observe(el);   // das Blatt hat erst offen eine Breite
+  }
+
+  /** Nie zwei Feiern zugleich */
+  const feiere = () => { if (feiereChallenge()) setTimeout(feiereZiel, 4200); else feiereZiel(); };
+  // Gemeinsames Ziel geschafft: alle feiern einmal, jede Person auf ihrem Gerät. Wann genau, entscheidet feierPruefen in vergleich.js
+  const ZIEL_KEY = () => 'hasezaehler.ziel.' + ich(), liesZiel = () => { try { return JSON.parse(localStorage.getItem(ZIEL_KEY())); } catch (e) { return null; } };
+  function feiereZiel() {
+    if (Z.ansicht !== 'vergleich' || Z.getrennt || Z.ohne || Z.laedt || !Z.bande || Z.bande.mitglieder.length < 2) return;
+    const alt = liesZiel(), gilt = alt && alt.bande === Z.bande.id ? alt : null, neu = { bande: Z.bande.id, leute: Z.bande.mitglieder, g: {} }, los = [], m = jetztMonat(), monate = L.heute().getDate() <= 7 ? [V.monatDavor(m), m] : [m];   // in der ersten Woche auch noch der Vormonat
+    for (const art of meineArten()) for (const mo of monate) {
+      const key = `${art}|${mo}`; if (A.je(art).anzahl()) { if (gilt && gilt.g[key]) neu.g[key] = gilt.g[key]; else if (gilt) return; continue; }   // erst wenn die eigenen Einträge angekommen sind
+      const g = zielVon(art, undefined, mo), f = V.feierPruefen(g, gilt && gilt.g[key], gilt && gilt.leute); neu.g[key] = f.merke; if (f.los) los.push(g);
+    }
+    try { if (JSON.stringify(neu) !== JSON.stringify(alt)) localStorage.setItem(ZIEL_KEY(), JSON.stringify(neu)); } catch (e) { return; }   // ohne Merken lieber keine Feier als jedes Mal
+    if (!los.length) return;
+    meldung(`Zusammen geschafft: ${los.map((g) => `${g.ziel} Tage ${ARTEN[g.art].ohne} im ${V.monatName(g.monat)}`).join(', ')}`, 5000); window.Kater.feiern(figurVon('#ansicht-vergleich', ich()), $('#ansicht-vergleich'));
+  }
+  /** Wer nicht mehr dabei ist, steht auch hier nicht mehr */
+  function vergissZiel() {
+    const alt = liesZiel(); if (!alt) return;
+    try { if (!Z.bande || Z.bande.id !== alt.bande) { localStorage.removeItem(ZIEL_KEY()); return; } const mit = new Set(Z.bande.mitglieder); if (alt.leute.every((p) => mit.has(p))) return;
+      localStorage.setItem(ZIEL_KEY(), JSON.stringify({ ...alt, leute: alt.leute.filter((p) => mit.has(p)), g: Object.fromEntries(Object.entries(alt.g).map(([k, x]) => [k, { ...x, je: Object.fromEntries(Object.entries(x.je).filter(([p]) => mit.has(p))) }])) })); } catch (e) { /* egal */ }
   }
 
   // ------------------------------------------------------------------ Ich: der Dachboden
@@ -1465,41 +1515,67 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
       blattZu(); meldung(anders ? 'Gilt ab heute' : p !== preis ? 'Preis gespeichert' : 'Nichts geändert');
     };
   }
-  // ------------------------------------------------------------------ Bande (Zeichen und Code: bande.js, Regeln und Rechte: supabase/umbau-banden.sql)
+  // ------------------------------------------------------------------ Bande, alles im Vergleich (Zeichen und Code: bande.js, Regeln und Rechte: supabase/umbau-banden.sql)
   /** Text je nachdem, ob es Banden schon gibt (sonst sehen alle Konten alles), ob die Person in einer ist oder in keiner */
   function jeBande(vorher, drin, allein) { return Z.bande === undefined ? vorher : Z.bande ? drin : allein; }
   const leute = (n) => (n === 1 ? '1 Person' : n + ' Personen'), leitung = () => !!Z.bande && Z.bande.leitung === ich();
   const bandeFehler = (f) => (!navigator.onLine || netzFehler(f) ? 'Keine Verbindung. Versuch es gleich noch einmal.' : /^(22023|23505|42501|P0002)$/.test(f.code || '') ? f.message : 'Das hat nicht geklappt: ' + f.message);
-  function zeichneBande() {
-    const el = $('#bande'), b = Z.bande; el.hidden = b === undefined; $('#version').textContent = 'Version ' + VERSION; if (b === undefined) return;
-    const fokus = el.contains(document.activeElement) ? merkmal(document.activeElement) : '';
-    const neu = setz(el, !b ? `<h2>Bande</h2><p class="hinweis">Mit einer Bande vergleicht ihr euch und startet Challenges. Ohne siehst nur du deine Einträge.</p>
-        <div class="knopfreihe"><button class="knopf voll" data-bande="gruenden">Bande gründen</button><button class="knopf" data-bande="code">Mit Code beitreten</button></div>`
-      : `<h2><span class="bande-zeichen">${motivSvg(b.zeichen)}</span><span>${esc(b.name)}</span></h2><p class="hinweis">${leute(b.mitglieder.length)}</p>
-        <ul class="bande-leute">${b.mitglieder.map((p) => `<li class="gw"><div><b>${esc(name(p))}</b>${p === b.leitung || p === ich() ? `<span>${[p === b.leitung && 'Leitung', p === ich() && 'du'].filter(Boolean).join(' · ')}</span>` : ''}</div>${leitung() && p !== ich() ? `<button class="verlinkt" data-bande="person" data-person="${esc(p)}" aria-label="${esc(name(p))} verwalten">Verwalten</button>` : ''}</li>`).join('')}</ul>
-        <p class="beschr" id="bande-code-text">Code zum Beitreten</p><div class="bande-code"><output aria-labelledby="bande-code-text">${esc(zeigeCode(b.code || ''))}</output>${leitung() ? '<button class="verlinkt" data-bande="neu">Neuer Code</button>' : ''}</div>
-        <div class="knopfreihe"><button class="knopf voll" data-bande="teilen">Link teilen</button>${leitung() ? '<button class="knopf" data-bande="aendern">Ändern</button>' : ''}<button class="knopf" data-bande="verlassen">Verlassen</button></div>`);
-    if (neu && fokus && document.activeElement === document.body) $(fokus)?.focus({ preventScroll: true });
+  const OHNE_BANDE = `<div class="kammer"><h2>Noch keine Bande</h2><p class="hinweis">Mit einer Bande vergleicht ihr euch und startet Challenges. Ohne siehst nur du deine Einträge.</p>
+        <div class="knopfreihe"><button class="knopf voll" data-bande="gruenden">Bande gründen</button><button class="knopf" data-bande="code">Mit Code beitreten</button></div></div>`;
+  const codeTeil = (b) => `<p class="beschr" id="bande-code-text">Code zum Beitreten</p><div class="bande-code"><output aria-labelledby="bande-code-text">${esc(zeigeCode(b.code || ''))}</output>`;
+  const einladen = (b) => `<div class="kammer"><h2>Hol jemanden dazu</h2>${codeTeil(b)}</div><div class="knopfreihe"><button class="knopf voll" data-bande="teilen">Link teilen</button></div></div>`;
+  let bandeZiel = null;   // im Blatt eingestellt, noch nicht gespeichert: { art, tage }
+  /** Gemeinsames Ziel im Blatt: je Art, nur die Leitung stellt es ein */
+  function zielTeil() {
+    const art = bandeZiel.art, g = zielVon(art); if (!g) return ''; const arten = meineArten(), T = ARTEN[art], n = bandeZiel.tage ?? g.ziel, h = `<h3 id="bande-ziel">Ziel im ${V.monatName(g.monat)}</h3>${arten.length > 1 ? `<div class="wahl" role="group" aria-label="Ziel für">${arten.map((a) => `<button data-bande="ziel-art" data-art="${a}" aria-pressed="${a === art}" aria-label="${ARTEN[a].name}">${F.zeichenSvg(a, a === art)}</button>`).join('')}</div>` : ''}`;
+    if (!leitung()) return `${h}<p>${g.ziel} Tage ${T.ohne}, alle zusammen. ${V.mz(g.summe, 'ist', 'sind')} geschafft.</p><p class="hinweis">${g.vorschlag ? 'Ein Vorschlag von Boris. ' : ''}Die Leitung legt es fest.</p>`;
+    return `${h}<div class="v-steller"><button data-bande="ziel-weniger" aria-label="Weniger">${F.SYMBOL.minus}</button><span role="status"><b>${n}</b><small>Tage ${T.ohne}, zusammen</small></span><button data-bande="ziel-mehr" aria-label="Mehr">${F.SYMBOL.plus}</button></div>
+      <p class="hinweis">${V.mz(g.summe, 'ist', 'sind')} geschafft. ${V.mz(g.mit, 'Person zählt', 'Personen zählen')} mit.${g.vorschlag ? ' Das ist ein Vorschlag von Boris, gefeiert wird erst ein Ziel, das du festlegst.' : ''}</p>
+      <div class="knopfreihe"><button class="knopf voll" data-bande="ziel-setzen" ${!g.vorschlag && n === g.ziel ? 'disabled' : ''}>${g.vorschlag && n === g.ziel ? 'Vorschlag übernehmen' : 'Ziel festlegen'}</button>${g.vorschlag ? '' : '<button class="knopf" data-bande="ziel-weg">Ziel entfernen</button>'}</div>`;
   }
+  /** Das Blatt der Bande. Ist es offen, zeigt es nach einer eigenen Tat den neuen Stand */
+  function zeichneBande() {
+    const el = $('#bande'), b = Z.bande; if (!el) return; if (!b) { blattZu(); return; }
+    const fokus = el.contains(document.activeElement) ? merkmal(document.activeElement) : '';
+    const neu = setz(el, `<div class="bande-karte"><span class="bande-zeichen">${motivSvg(b.zeichen)}</span><div><b>${esc(b.name)}</b><span>${leute(b.mitglieder.length)}</span></div>${leitung() ? '<button class="verlinkt" data-bande="aendern">Ändern</button>' : ''}</div>
+        ${codeTeil(b)}${leitung() ? '<button class="verlinkt" data-bande="neu">Neuer Code</button>' : ''}</div><div class="knopfreihe"><button class="knopf voll" data-bande="teilen">Link teilen</button></div>
+        ${zielTeil()}<h3>Mitglieder</h3>
+        <ul class="bande-leute">${b.mitglieder.map((p) => `<li class="gw"><span class="v-kater">${katerSvg('fit', { zeug: zubehoerVon(p), fell: fellVon(p) })}</span><div><b>${esc(name(p))}</b>${p === b.leitung || p === ich() ? `<span>${[p === b.leitung && 'Leitung', p === ich() && 'du'].filter(Boolean).join(' · ')}</span>` : ''}</div>${leitung() && p !== ich() ? `<button class="verlinkt" data-bande="person" data-person="${esc(p)}" aria-label="${esc(name(p))} verwalten">Verwalten</button>` : ''}</li>`).join('')}</ul>
+        <div class="knopfreihe"><button class="knopf" data-bande="verlassen">Bande verlassen</button></div>`);
+    if (neu && fokus && document.activeElement === document.body) ($(fokus) || $('#bande-ziel'))?.focus({ preventScroll: true });
+  }
+  function zeigeBande(wo) { bandeZiel = { art: aktArt() }; blatt('Bande', '<div id="bande"></div>'); zeichneBande(); if (wo) requestAnimationFrame(() => $('#bande-ziel')?.scrollIntoView({ block: 'start' })); }
   /** Führt eine Änderung aus und lädt danach neu. Ging nur die Antwort verloren, zeigt das Laden, ob es geklappt hat: geschafft() prüft das. Liefert '' oder den Fehlertext, undefined = läuft schon */
   const bandeTu = (knopf, text, funktion, angaben, geschafft) => warteAuf(knopf, text, async () => {
     const { data, error } = await sb.rpc(funktion, angaben); if (error && !netzFehler(error) && error.code !== 'P0002') return bandeFehler(error);
     if (data && data.status && !/^(ok|dabei)$/.test(data.status)) return STATUS[data.status] || STATUS.falsch;
     const da = await laden(); return error && !(da && geschafft()) ? bandeFehler(error) : '';
   });
-  const fertig = (t) => { blattZu(); zeichne(); meldung(t, 4000); };
-  async function mitFrage(knopf, titel, text, ja, warten, funktion, angaben, geschafft, danach) {
+  /** zurueck = danach wieder das Blatt der Bande, sonst geht das Blatt zu */
+  const fertig = (t, zurueck) => { if (zurueck && Z.bande) { zeichne(); if ($('#bande')) zeichneBande(); else zeigeBande(); } else { blattZu(); zeichne(); } meldung(t, 4000); };
+  async function mitFrage(knopf, titel, text, ja, warten, funktion, angaben, geschafft, danach, zurueck) {
     if (!(await frage(titel, text, ja, true))) return;
     const f = await bandeTu(knopf, warten, funktion, angaben, geschafft); if (f === undefined) return;
-    if (f) { zeichne(); meldung(f, 5000); } else fertig(danach);
+    if (f) { zeichne(); zeichneBande(); meldung(f, 5000); } else fertig(danach, zurueck);
   }
-  $('#bande').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-bande]'); if (!b || nurMitNetz() || wartet(b)) return; const was = b.dataset.bande, B = Z.bande; Gefuehl.tipp(8);
+  async function zielSetzen(knopf, tage) {
+    const { art } = bandeZiel, m = jetztMonat(), hier = () => ((Z.bande || {}).ziele || []).find((z) => z.art === art && z.monat.slice(0, 7) === m);
+    const f = await bandeTu(knopf, 'Wird gespeichert …', 'bande_ziel_setzen', { p_art: art, p_monat: m + '-01', p_tage: tage }, () => (tage === null ? !hier() : (hier() || {}).tage === tage)); if (f === undefined) return;
+    if (!f) bandeZiel = { art }; zeichne(); zeichneBande(); meldung(f || (tage === null ? 'Ziel entfernt' : 'Ziel festgelegt'), f ? 5000 : undefined);
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('#ansicht-vergleich [data-bande], #bande [data-bande]'); if (!b) return; const was = b.dataset.bande, B = Z.bande; Gefuehl.tipp(8);
+    if (was === 'auf' || was === 'ziel') { if (B) zeigeBande(was === 'ziel'); return; }                     // ansehen geht auch ohne Netz
+    if (was === 'ziel-art') { bandeZiel = { art: b.dataset.art }; zeichneBande(); return; }
+    if (nurMitNetz() || wartet(b)) return;
     if (was === 'gruenden' || was === 'aendern') { bandeFormular(was === 'aendern'); return; }
     if (was === 'code') { beitreten(''); return; }
     if (!B) return;
+    if (was === 'ziel-weniger' || was === 'ziel-mehr') { const g = zielVon(bandeZiel.art), n = bandeZiel.tage ?? g.ziel, s = g.mit > 3 ? 10 : 5, plus = was === 'ziel-mehr'; bandeZiel.tage = Math.max(1, Math.min(V.zielGrenze(g.mit, g.monat), plus ? (Math.floor(n / s) + 1) * s : (Math.ceil(n / s) - 1) * s)); zeichneBande(); return; }
+    if (was === 'ziel-setzen') { zielSetzen(b, bandeZiel.tage ?? zielVon(bandeZiel.art).ziel); return; }
+    if (was === 'ziel-weg') { zielSetzen(b, null); return; }
     if (was === 'teilen') { teileText({ title: B.name, text: `Komm in unsere Bande „${B.name}“ in Purrpose. Code: ${zeigeCode(B.code)}`, url: codeLink(B.code, location.href) }, meldung); return; }
-    if (was === 'neu') { const alt = B.code; mitFrage(b, 'Neuer Code?', 'Der alte Code und alle geteilten Links gelten dann nicht mehr. Wer schon dabei ist, bleibt.', 'Erneuern', 'Wird erneuert …', 'bande_code_neu', {}, () => Z.bande && Z.bande.code !== alt, 'Der neue Code gilt ab jetzt'); return; }
+    if (was === 'neu') { const alt = B.code; mitFrage(b, 'Neuer Code?', 'Der alte Code und alle geteilten Links gelten dann nicht mehr. Wer schon dabei ist, bleibt.', 'Erneuern', 'Wird erneuert …', 'bande_code_neu', {}, () => Z.bande && Z.bande.code !== alt, 'Der neue Code gilt ab jetzt', true); return; }
     if (was === 'person') { person(b.dataset.person); return; }
     const andere = B.mitglieder.filter((p) => p !== ich());
     mitFrage(b, 'Bande verlassen?', (!andere.length ? 'Du bist die letzte Person. Die Bande wird aufgelöst, ihre Challenges werden gelöscht.'
@@ -1510,8 +1586,8 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
       <div class="knopfreihe"><button class="knopf" data-tu="leitung">Leitung abgeben</button><button class="knopf loeschen" data-tu="weg">Entfernen</button></div>`);
     $('#blatt-inhalt').onclick = (e) => {
       const b = e.target.closest('[data-tu]'); if (!b || nurMitNetz() || wartet(b)) return;
-      if (b.dataset.tu === 'weg') mitFrage(b, `${name(p)} entfernen?`, 'Die Person sieht ab sofort nichts mehr von der Bande. Ihre Einträge bleiben bei ihr.', 'Entfernen', 'Wird entfernt …', 'bande_entfernen', { p_mitglied: p }, () => Z.bande && !Z.bande.mitglieder.includes(p), 'Entfernt, der Code ist neu');
-      else mitFrage(b, 'Leitung abgeben?', `${name(p)} kann dann Mitglieder entfernen, den Code erneuern und die Bande umbenennen. Du kannst das nicht mehr.`, 'Abgeben', 'Wird abgegeben …', 'bande_leitung_abgeben', { p_mitglied: p }, () => Z.bande && Z.bande.leitung === p, `${name(p)} leitet jetzt die Bande`);
+      if (b.dataset.tu === 'weg') mitFrage(b, `${name(p)} entfernen?`, 'Die Person sieht ab sofort nichts mehr von der Bande. Ihre Einträge bleiben bei ihr.', 'Entfernen', 'Wird entfernt …', 'bande_entfernen', { p_mitglied: p }, () => Z.bande && !Z.bande.mitglieder.includes(p), 'Entfernt, der Code ist neu', true);
+      else mitFrage(b, 'Leitung abgeben?', `${name(p)} kann dann Mitglieder entfernen, den Code erneuern und die Bande umbenennen. Du kannst das nicht mehr.`, 'Abgeben', 'Wird abgegeben …', 'bande_leitung_abgeben', { p_mitglied: p }, () => Z.bande && Z.bande.leitung === p, `${name(p)} leitet jetzt die Bande`, true);
     };
   }
   function bandeFormular(alt) {
@@ -1524,7 +1600,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
       e.preventDefault(); if (nurMitNetz()) return; const n = $('#bande-name').value.trim(), F = $('#bande-fehler'); F.textContent = '';
       if (!n) { F.textContent = 'Bitte einen Namen eingeben.'; $('#bande-name').focus(); return; }
       const f = await bandeTu(e.target.querySelector('[type="submit"]'), alt ? 'Wird gespeichert …' : 'Wird gegründet …', alt ? 'bande_aendern' : 'bande_gruenden', { p_name: n, p_zeichen: zeichen }, () => Z.bande && Z.bande.name === n && Z.bande.zeichen === zeichen);
-      if (f === undefined) return; if (f) F.textContent = f; else fertig(alt ? 'Gespeichert' : 'Bande gegründet. Teile jetzt den Link.');
+      if (f === undefined) return; if (f) F.textContent = f; else fertig(alt ? 'Gespeichert' : 'Bande gegründet. Teile jetzt den Link.', alt);
     };
   }
   function ausLink(code) {
@@ -1562,7 +1638,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
 
   function zeichneIch() {
     const B = $('#app').clientWidth, h = szenenHoehe(), unten = $('#gw-liste').hidden ? 60 : 150;
-    zeichneGewohnheiten(); zeichneBande();
+    zeichneGewohnheiten(); $('#version').textContent = 'Version ' + VERSION;
     $('#ich-szene').style.minHeight = h + 'px';
     setz($('#ich-himmel'), W.dachboden(B, Math.max(h, $('#ich-szene').offsetHeight) + 40, { boden: unten + 60, fenster: h > 430 ? [B / 2, Math.round(Math.max(118, (h - unten - 170) / 2 + 26))] : null }));
     setz($('#ich-regal'), W.regal(Z.hases.length ? Z.hases.slice(0, 3).map((x) => x.thc / 35) : []));
@@ -1664,10 +1740,10 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   const istTag = (t) => typeof t === 'string' && /^\d{4}-\d\d-\d\d$/.test(t) && L.iso(L.ausIso(t)) === t;
   function zumZiel() {
     if (!ziel || !bereit) return;
-    if (ziel === 'smoke') { ziel = ''; const c = challengeStand(); Z.art = (c.aktuell || c.letzte || { art: 'gras' }).art; frisch.delete('vergleich'); blattZu(); if (Z.ansicht === 'vergleich') zeichne(); stellen.delete('vergleich'); if (Z.ansicht !== 'vergleich') zeigeAnsicht('vergleich'); $('#challenge').scrollIntoView({ block: 'nearest' }); return; }
+    if (ziel === 'smoke') { ziel = ''; const c = challengeStand(); Z.art = (c.aktuell || c.letzte || { art: 'gras' }).art; frisch.delete('vergleich'); blattZu(); if (Z.ansicht === 'vergleich') zeichne(); stellen.delete('vergleich'); if (Z.ansicht !== 'vergleich') zeigeAnsicht('vergleich'); $('#challenge').scrollIntoView({ block: 'nearest' }); if (c.aktuell) customElements.whenDefined('wa-drawer').then(zeigeChallenge); return; }
     // Die Frage nach dem Tag braucht einen Stand und wartet, solange ein anderes Fenster zugeht oder jemand darin schreibt
     if (Z.getrennt || $$('wa-drawer[open], wa-dialog[open]').some((d) => d.id !== 'blatt' || d.querySelector('input, textarea') || d.shadowRoot?.querySelector('.hide'))) return;
-    if (ziel.startsWith('bande=')) { if (Z.laedt || Z.ohne) return; const c = ziel.slice(6); ziel = ''; zeigeAnsicht('ich'); customElements.whenDefined('wa-drawer').then(() => ausLink(c)); return; }
+    if (ziel.startsWith('bande=')) { if (Z.laedt || Z.ohne) return; const c = ziel.slice(6); ziel = ''; zeigeAnsicht('vergleich'); customElements.whenDefined('wa-drawer').then(() => ausLink(c)); return; }
     const k = ziel; ziel = ''; customElements.whenDefined('wa-drawer').then(() => zeigeErinnert(k));
   }
   document.addEventListener('wa-after-hide', () => setTimeout(zumZiel));

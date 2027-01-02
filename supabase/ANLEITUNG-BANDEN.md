@@ -63,11 +63,11 @@ Prüfen: in der App „Ich“ → Mitteilungen → **Probe schicken**. Erwartet:
 
 Im Pull Request auf **Ready for review** und dann **Merge**. Ein, zwei Minuten später die App schließen und neu öffnen, vielleicht zweimal.
 
-Erwartet: In „Ich“ steht ganz unten **Version 38**, und darüber gibt es „Unsere Bande“ mit allen Mitgliedern und dem Code. Name und Zeichen änderst du dort mit „Ändern“.
+Erwartet: In „Ich“ steht ganz unten **Version 38** oder höher. „Unsere Bande“ steht ab Version 39 oben im Vergleich, Antippen zeigt Mitglieder und Code. Name und Zeichen änderst du dort mit „Ändern“.
 
 ## 7. Später: Preise sperren
 
-Erst wenn bei **allen** „Version 38“ in „Ich“ steht: Datei **`sperre-preise.sql`** ausführen (erwartet: `Success. No rows returned`).
+Erst wenn bei **allen** „Version 38“ oder höher in „Ich“ steht: Datei **`sperre-preise.sql`** ausführen (erwartet: `Success. No rows returned`).
 
 Bis dahin zeigt v38 fremde Preise schon nicht mehr an, aber wer sich auskennt, könnte sie innerhalb der Bande noch abfragen. Ein Handy mit v37 zeigte nach der Sperre nur noch Gras, bis es neu lädt.
 

@@ -1,6 +1,7 @@
 // Tests zu Symbolen der Tab-Leiste, Scrollstand, Erinnerung, Griff am Blatt und Vibration. Im echten Browser, Aufruf im Kopf von tests/browser.mjs
 // Einzelne Fälle: … node tests/feinschliff.test.mjs <Teil des Namens>
 import { geraet, datenbank, iso, LUCAS } from './browser.mjs';
+import { gruppe } from './gruppe.mjs';
 import { REGUNGEN } from '../symbole.js';
 import { schliesst, zugTempo } from '../griff.js';
 import { gefuehl } from '../gefuehl.js';
@@ -65,7 +66,7 @@ F['Symbole: beim Wischen erst nach dem Einrasten'] = async (ok) => {
 
 // ------------------------------------------------------------------ 2 Scrollstand
 for (const mac of [false, true]) F[`Scrollstand: ${mac ? 'Mac' : 'Handy'}`] = async (ok) => {
-  const G = await auf({ mac }); await G.los(); await G.da(); await G.frisch();
+  const G = await auf({ mac, DB: gruppe(12) }); await G.los(); await G.da(); await G.frisch();
   await G.reiter('kalender'); await rolle(G, 'kalender', 300); await G.reiter('vergleich'); ok('neuer Reiter oben', (await y(G, 'vergleich')) === 0); await rolle(G, 'vergleich', 210);
   await G.reiter('kalender'); ok('Kalender wie verlassen', (await y(G, 'kalender')) === 300, await y(G, 'kalender')); await G.reiter('vergleich'); ok('Vergleich auch', (await y(G, 'vergleich')) === 210, await y(G, 'vergleich'));
   await G.reiter('vergleich'); await pause(G, 900); ok('noch einmal tippen: oben', (await y(G, 'vergleich')) === 0);
@@ -77,7 +78,7 @@ for (const mac of [false, true]) F[`Scrollstand: ${mac ? 'Mac' : 'Handy'}`] = as
   await weg(2); ok('kurz weg: bleibt', (await y(G, 'vergleich')) === 200); await weg(12); ok('lange weg: oben', (await y(G, 'vergleich')) === 0); return G;
 };
 F['Scrollstand: Wischen, neuer Tag'] = async (ok) => {
-  const G = await auf(); await G.los(); await G.da(); await G.frisch(); await G.reiter('vergleich'); await rolle(G, 'vergleich', 210); await G.reiter('kalender'); await rolle(G, 'kalender', 300); await pause(G, 900);
+  const G = await auf({ DB: gruppe(12) }); await G.los(); await G.da(); await G.frisch(); await G.reiter('vergleich'); await rolle(G, 'vergleich', 210); await G.reiter('kalender'); await rolle(G, 'kalender', 300); await pause(G, 900);
   await zieh(G, [320, 500], [60, 505]); await pause(G, 600); ok('hin', (await y(G, 'vergleich')) === 210, await y(G, 'vergleich')); await zieh(G, [60, 500], [320, 505]); await pause(G, 600); ok('und zurück', (await y(G, 'kalender')) === 300, await y(G, 'kalender'));
   await G.p.evaluate(() => { const D = Date; window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + 86400000); } }; }); await G.reiter('vergleich'); ok('neuer Tag: oben', (await y(G, 'vergleich')) === 0); return G;
 };
@@ -140,7 +141,7 @@ F['Vibration: Schalter fehlt ohne Motor'] = async (ok) => { const G = await auf(
 F['Durchgang: Tastatur und VoiceOver'] = async (ok) => {
   const G = await auf({ mac: true, karte: true }); await G.los(); await G.da(); await G.frisch(); await G.reiter('sorten'); await G.p.click('#sorte-neu'); await pause(G, 450);
   ok('Formular: jedes Feld hat einen Namen', await G.p.evaluate(() => [...document.querySelectorAll('#hase-form :is(input, textarea)')].every((e) => e.labels.length === 1))); await G.p.keyboard.press('Escape'); await pause(G, 500);
-  await G.reiter('vergleich'); await G.p.focus('[data-vs="frei"]'); await G.p.keyboard.press('Enter'); ok('Sortieren: Fokus bleibt, Zustand gesagt', await G.p.evaluate(() => document.activeElement.dataset.vs === 'frei' && document.activeElement.getAttribute('aria-pressed') === 'true'));
+  await G.reiter('vergleich'); await G.p.focus('#vgl-n [data-n="90"]'); await G.p.keyboard.press('Enter'); ok('Zeitraum: Fokus bleibt, Zustand gesagt', await G.p.evaluate(() => document.activeElement.dataset.n === '90' && document.activeElement.getAttribute('aria-pressed') === 'true'));
   await G.reiter('kalender'); await G.p.click('#offene-los'); await pause(G, 450); await G.p.focus('[data-nach="plus"]'); await G.p.keyboard.press('Enter'); await G.p.keyboard.press('Enter'); ok('Nachtragen: +1 zweimal mit der Tastatur', (await text(G, '[data-nach="zahl"]')) === '3× eintragen'); await G.p.keyboard.press('Escape'); await pause(G, 500);
   await G.reiter('karte'); await G.p.waitForFunction(() => window.__karte?.map, null, { timeout: 15000 }); await pause(G, 1500); await G.p.focus('#filter [data-k="essen"]'); await G.p.keyboard.press('Enter'); ok('Kartenfilter: Eingabetaste wählt, Fokus bleibt', await G.p.evaluate(() => document.activeElement.dataset.k === 'essen' && document.activeElement.getAttribute('aria-pressed') === 'true'), await G.p.evaluate(() => document.activeElement.outerHTML.slice(0, 120)));
   await G.p.click('[data-reiter="orte"]'); await G.p.focus('#orte-liste [data-id]'); await G.p.keyboard.press(' '); await pause(G, 300); ok('Ort: Leertaste öffnet', await G.p.isVisible('#feld-ort')); return G;

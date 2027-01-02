@@ -20,11 +20,13 @@ const bis = async (f) => { for (let i = 0; i < 60; i++) { if (f()) return true; 
 const frage = async (G) => { const da = await wenn(G, () => document.querySelector('#bestaetigen').open); await warte(G, 300); return da && G.p.evaluate(() => ({ titel: document.querySelector('#bestaetigen').label, text: document.querySelector('#bestaetigen-text').textContent, ja: document.querySelector('#bestaetigen-ja').textContent })); };
 const keineFrage = (G) => G.p.evaluate(() => !document.querySelector('#bestaetigen').open);
 const ja = async (G) => { await G.p.click('#bestaetigen-ja'); await wenn(G, () => !document.querySelector('#bestaetigen').open); }, nein = async (G) => { await G.p.click('#bestaetigen-nein'); await warte(G, 500); };
-const ch = (G, was) => G.p.click(`#challenge [data-ch="${was}"]`), waehle = (G, a) => G.p.click(`#ch-art wa-radio[value="${a}"]`), starte = (G) => G.p.click('#ch-form [type="submit"]');
+/** Im Vergleich steht eine Karte, alles andere im Blatt dahinter. v34 hat die Knöpfe noch direkt auf der Seite */
+const chAuf = async (G) => { if (!(await G.p.$('#ch-blatt')) && await G.p.$('#challenge [data-ch="auf"]')) { await G.p.click('#challenge [data-ch="auf"]'); await G.p.waitForSelector('#ch-blatt'); await warte(G, 400); } };
+const ch = async (G, was) => { if (!(await G.p.$(`#challenge [data-ch="${was}"]`))) await chAuf(G); await G.p.click(`:is(#challenge, #ch-blatt) [data-ch="${was}"]`); }, waehle = (G, a) => G.p.click(`#ch-art wa-radio[value="${a}"]`), starte = (G) => G.p.click('#ch-form [type="submit"]');
 /** Was geschrieben wurde, in der Reihenfolge: gewohnheiten:bier, challenge_starten:bier … */
 const spur = (DB) => DB.protokoll.map((p) => { const b = JSON.parse(p.text || '{}'); return p.tabelle + (b.art || b.p_art ? ':' + (b.art || b.p_art) : ''); }).filter((x) => /gewohnheiten|challenge/.test(x));
 const formular = async (G) => { await G.reiter('vergleich'); await ch(G, 'neu'); await G.p.waitForSelector('#ch-form'); await warte(G, 400); };
-const kopf = (G) => text(G, '#challenge h2');
+const kopf = (G) => text(G, '#challenge b');
 const FEHLER = { status: 500, text: JSON.stringify({ code: 'XX000', message: 'kaputt' }) };
 
 // ------------------------------------------------------------------ Ohne das neue SQL
@@ -70,7 +72,7 @@ F['mitmachen: Bier, noch nicht gezählt'] = async () => {
 };
 F['mitmachen: eingeschaltet, aber nicht dabei, zweiter Versuch'] = async () => {
   const DB = challenge(neu(), 'zigaretten', [PATONG]), G = await auf(DB); await G.reiter('vergleich'); G.stoerung = async (n) => (n === 'POST challenge_teilnahme' ? FEHLER : null); await ch(G, 'mit'); await frage(G); await ja(G);
-  pruefe('sagt beides', await sagt(G, 'Zigaretten ist eingeschaltet, aber du machst noch nicht mit.'), await meldung(G)); gleich('Art an, nicht dabei', [DB.wahl.map((z) => z.art), DB.tabellen.challenges[0].challenge_teilnahme.length, !!(await G.p.$('#challenge [data-ch="mit"]'))], [['zigaretten'], 1, true]);
+  pruefe('sagt beides', await sagt(G, 'Zigaretten ist eingeschaltet, aber du machst noch nicht mit.'), await meldung(G)); gleich('Art an, nicht dabei', [DB.wahl.map((z) => z.art), DB.tabellen.challenges[0].challenge_teilnahme.length, !!(await G.p.$('#ch-blatt [data-ch="mit"]'))], [['zigaretten'], 1, true]);
   G.stoerung = null; await ch(G, 'mit'); pruefe('zweiter Versuch geht', await sagt(G, 'Du bist dabei')); gleich('ohne neue Frage, nichts doppelt', [await keineFrage(G), spur(DB), DB.wahl.length, DB.tabellen.challenges[0].challenge_teilnahme.length], [true, ['gewohnheiten:zigaretten', 'challenge_teilnahme'], 1, 2]); return G;
 };
 F['mitmachen: einschalten scheitert'] = async () => {
@@ -90,10 +92,10 @@ F['mitmachen: wird schon gezählt'] = async () => {
 // ------------------------------------------------------------------ Stand, Ergebnis, Ausschalten, Mitteilung angetippt
 F['Stand und Ergebnis zählen die richtige Art'] = async () => {
   const DB = challenge(neu('bier'), 'bier', [LUCAS, PATONG], 3, 7); for (const n of [3, 2, 1]) { DB.setz(LUCAS, iso(n), 5); DB.setzArt(LUCAS, 'bier', iso(n), 0); DB.setz(PATONG, iso(n), 0); } DB.setzArt(PATONG, 'bier', iso(3), 2); DB.setzArt(PATONG, 'bier', iso(2), 0);
-  const G = await auf(DB); await G.reiter('vergleich'); const zeilen = () => G.p.evaluate(() => [...document.querySelectorAll('.ch-tabelle tbody tr')].map((z) => [...z.children].map((c) => c.textContent).join('|')));
-  gleich('Bier, nicht Gras', await zeilen(), ['1Test|3|0', '2Zweite|1|1']); const t = await text(G, '#challenge'); pruefe('Worte zu Bier', /3 von 4 Tagen ohne Bier/.test(t) && /dann weniger getrunken/.test(t) && !/rauch/i.test(t), t); gleich('steht auch bei Gras', [await G.p.click('#vgl-wahl [data-art="gras"]').then(() => kopf(G)), (await zeilen()).length], ['Bier-Challenge', 2]); await G.zu();
+  const G = await auf(DB); await G.reiter('vergleich'); await chAuf(G); const zeilen = () => G.p.evaluate(() => [...document.querySelectorAll('.ch-tabelle tbody tr')].map((z) => [...z.children].map((c) => c.textContent).join('|')));
+  gleich('Bier, nicht Gras', await zeilen(), ['1Test|3|0', '2Zweite|1|1']); const t = await text(G, '#ch-blatt'); pruefe('Worte zu Bier', /3 von 4 Tagen ohne Bier/.test(t) && /dann weniger getrunken/.test(t) && !/rauch/i.test(t), t); await G.blattZu(); await G.p.click('#vgl-wahl [data-art="gras"]'); await chAuf(G); gleich('steht auch bei Gras', [await kopf(G), (await zeilen()).length], ['Bier-Challenge', 2]); await G.zu();
   const D2 = challenge(neu('bier'), 'bier', [LUCAS, PATONG], 5, 3); for (const n of [5, 4, 3]) { D2.setz(PATONG, iso(n), 0); D2.setzArt(LUCAS, 'bier', iso(n), 0); D2.setzArt(PATONG, 'bier', iso(n), 1); }
-  const B = await auf(D2); await B.reiter('vergleich'); pruefe('Ergebnis und Feier nennen die Art', await sagt(B, 'Bier-Challenge: Test hat gewonnen') && /3 von 3 Tagen ohne Bier/.test(await text(B, '#challenge')), await meldung(B)); return B;
+  const B = await auf(D2); await B.reiter('vergleich'); pruefe('Ergebnis und Feier nennen die Art', await sagt(B, 'Bier-Challenge: Test hat gewonnen') && (await chAuf(B), /3 von 3 Tagen ohne Bier/.test(await text(B, '#ch-blatt'))), await meldung(B)); return B;
 };
 F['Ausschalten: Hinweis bei der Art der Challenge'] = async () => {
   const DB = challenge(neu('bier', 'zigaretten'), 'bier', [LUCAS], 2), G = await auf(DB); await G.reiter('ich'); await G.p.click('#gw-liste [data-gw="zigaretten"]'); await bis(() => DB.wahl.some((z) => z.art === 'zigaretten' && !z.verfolgt)); pruefe('andere Art: keine Frage', await keineFrage(G));

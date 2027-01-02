@@ -59,6 +59,13 @@ F['Start: nichts springt, Fokus bleibt'] = async (ok) => {
   const [y, tag, zu] = await lage(); await G.frisch(); await pause(G, 900); const [y2, tag2, zu2] = await lage();
   ok('Zeile „Tage offen“ kam dazu', zu && !zu2); ok('der Kalender steht am selben Platz', Math.abs(y - y2) <= 1, `${y} → ${y2}`); ok('Fokus auf demselben Tag', tag && tag === tag2, `${tag} → ${tag2}`); return G;
 };
+// Dauert das Laden über 3 s, kommt und geht dazu die Zeile „Stand: …“. Der Nachbarreiter wird dabei im Voraus gezeichnet und darf die offene Seite nicht verschieben
+F['Start: nichts springt, auch wenn es lange dauert'] = async (ok) => {
+  const G = await auf(); G.DB.setz(LUCAS, iso(0), 2); await G.los(); await G.da(); await G.frisch(); await G.reiter('kalender'); await pause(G, 900); G.netz = { ms: 3100, kbs: 1e5 };   // die Antwort kommt, kurz bevor der Nachbar gezeichnet wird
+  await G.p.evaluate(() => { const Z = window.__hase.Z, a = document.querySelector('#ansicht-kalender'), k = document.querySelector('#kalender'); a.scrollTop = 120; window.__oben = []; Z.laedt = true; window.__hase.zeichne(); a.scrollTop = 120;
+    const t0 = performance.now(), y = () => { window.__oben.push([Math.round(performance.now() - t0), Math.round(k.getBoundingClientRect().top), !!document.querySelector('#ansicht-kalender .stand:not([hidden])')]); requestAnimationFrame(y); }; y(); dispatchEvent(new Event('online')); });
+  await pause(G, 5200); const r = await G.p.evaluate(() => window.__oben), y = r.map((x) => x[1]); ok('der Hinweis kam und ging', r.some((x) => x[2]) && !r.at(-1)[2]); ok('„Tage offen“ steht da', await sichtbar(G, '#offene')); ok('in keinem Bild verschoben', Math.max(...y) - Math.min(...y) <= 1, JSON.stringify(r.filter((x, i) => !i || x[1] !== r[i - 1][1]))); return G;
+};
 F['Start: abgelaufene Anmeldung'] = async (ok) => {
   const G = await auf(), alt = () => G.p.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.expires_at = 1000; localStorage.setItem(k, JSON.stringify(s)); }, G.sitzungKey);
   await alt(); G.netz = LAHM; await G.los(); await G.da(); ok('abgelaufen: Stand sofort', await G.p.evaluate(() => window.__hase.Z.laedt)); await G.frisch(); ok('dann erneuert', true);
@@ -161,7 +168,7 @@ F['Kater: Weniger Bewegung'] = async (ok) => {
 };
 F['Knopf: Challenge verlassen, Nachladen dazwischen'] = async (ok) => {
   const DB = datenbank(); DB.tabellen.challenges = [{ id: 'c1', ersteller: PATONG, beginn: iso(-2), dauer: 7, challenge_teilnahme: [{ user_id: LUCAS }] }]; const G = await auf({ DB }); await G.los(); await G.da(); await G.frisch(); await G.reiter('vergleich'); G.netz = { ms: 900, kbs: 1e5 }; G.rufe.length = 0;
-  await G.p.click('[data-ch="raus"]'); await pause(G, 400); await G.p.click('#bestaetigen-ja'); await pause(G, 900); await G.p.evaluate(() => { dispatchEvent(new Event('online')); }); await pause(G, 300); ok('Knopf wartet weiter', (await text(G, '[data-ch="raus"]')) === 'Wird verlassen …', await text(G, '#challenge'));
+  await G.p.click('#challenge [data-ch="auf"]'); await pause(G, 500); await G.p.click('[data-ch="raus"]'); await pause(G, 400); await G.p.click('#bestaetigen-ja'); await pause(G, 900); await G.p.evaluate(() => { dispatchEvent(new Event('online')); }); await pause(G, 300); ok('Knopf wartet weiter', (await text(G, '[data-ch="raus"]')) === 'Wird verlassen …', await text(G, '#ch-blatt'));
   await pause(G, 2600); ok('einmal geschickt, Knopf frei', G.rufe.filter((r) => r === 'DELETE challenge_teilnahme').length === 1 && (await text(G, '[data-ch="raus"]')) === 'Verlassen', G.rufe.join()); return G;
 };
 F['Knopf: Anmelden'] = async (ok) => {

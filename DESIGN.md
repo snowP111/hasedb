@@ -65,7 +65,7 @@ Boris sieht mit der Zeit so aus, wie sein Mensch gerade lebt. Liebevoll und komi
 - Vier Dachformen und fünf Farben wechseln sich fest ab, damit derselbe Tag immer gleich aussieht, auf Start, im Kalender und auf dem Rückblick-Bild. Manche Häuser haben einen Schornstein, Nachbarn sind verschieden hoch.
 - Im Kalender stehen die Fenster einer Reihe trotzdem auf gleicher Höhe, damit man sie vergleichen kann. Zwischen den überstehenden Dächern bleibt ein Spalt. Heute hat das rote Dach, darüber schaut Boris' Kopf heraus. Er verdeckt nie ein Fenster oder eine Zahl, bei zu wenig Platz fehlt er.
 - In der fernen Stadt brennt je freiem Tag ein Licht in der Farbe der Art.
-- Kalender = Gassen mit sieben Häusern. Vergleich = Türme, je freiem Tag ein Fenster. Ich = Dachboden mit Regal (Sorten), Fernrohr (Karte) und den gezählten Arten.
+- Kalender = Gassen mit sieben Häusern. Vergleich = Türme, je freiem Tag ein Fenster, alle auf demselben Boden. Ich = Dachboden mit Regal (Sorten), Fernrohr (Karte) und den gezählten Arten.
 
 ## Fenster
 Ein Fenster je Art, immer in der Reihenfolge Gras, Zigaretten, Bier. Die Zustände unterscheiden sich in der Form, nicht nur in der Farbe:
@@ -80,15 +80,27 @@ Ein Fenster je Art, immer in der Reihenfolge Gras, Zigaretten, Bier. Die Zustän
 
 Der Querbalken ist die Grenze. Er bleibt auch in den kleinen Fenstern zu sehen. Ohne Ziel gibt es keine Grenze, also auch keinen Balken und kein Urteil. „Ganz aufhören“ mit einer Zahl über 0 sieht genauso aus. Nichts wird über Arten zusammengezählt.
 
+Klein, in den Zeilen und im Zweiervergleich, gilt dieselbe Sprache: frei = helles Fenster mit Kreuz, in der Grenze = Vorhang halb zu, nicht frei = Vorhang zu, offen = nur der Umriss. Über andere steht kein Urteil, darum fehlt dort der Querbalken. Bei 90 Tagen ist ein Feld eine Woche und füllt sich von unten mit ihren freien Tagen.
+
 ## Seiten
 - Vier Reiter: Start, Kalender, Vergleich, Ich. Nur der aktive trägt seinen Namen, die anderen nur ihr Symbol (mit `aria-label`).
 - Oben eine Szene, darunter auf dem Boden alles zum Arbeiten. Der Boden schaut beim Öffnen immer ein Stück hervor, damit klar ist, dass es weitergeht.
 - Sorten, Statistik und Karte sind volle Seiten hinter „Ich“ mit „Zurück“ oben links. Der Reiter „Ich“ bleibt dabei aktiv.
-- Bande (Kammer in „Ich“): Zeichen im gelben Kreis, Name, Mitglieder, Code. Zeichen kommen aus der festen Liste in `bande.js`, einfarbig in `currentColor`. Vor dem Beitritt steht immer, was die Bande sieht und was nicht.
+- Bande: alles steht im Vergleich, in „Ich“ nichts davon. Oben links Zeichen im gelben Kreis, Name und Mitgliederzahl, Antippen öffnet das Blatt mit Code, Ziel und Mitgliedern. Zeichen kommen aus der festen Liste in `bande.js`, einfarbig in `currentColor`. Vor dem Beitritt steht immer, was die Bande sieht und was nicht.
 - Eingetragen wird immer im selben Blatt: Fenster oder Haus antippen, zählen oder „Frei“.
 - Hinweise (Tage offen, Stand ohne Netz, Wartendes) stehen als leise Zeile am Himmel, gelb nur, wenn etwas zu klären ist. Wartende Tage tragen im Kalender einen Punkt neben der Zahl.
 - Was gewählt ist, steht nicht nur als Farbe da, sondern auch als `aria-pressed` oder `aria-current`. Der Fokus bleibt beim Neuzeichnen. Ziele mindestens 44 px.
 - Mac (ab 821 px): dieselbe Stadt, breiter. Die Häuserreihe läuft über die ganze Breite, Häuser, Türme und Kater sind größer, Auswahl und Monat stehen nebeneinander, Blätter kommen von rechts, der Inhalt darunter steht zweispaltig.
+
+## Vergleich: Siegertreppe
+- Die ersten drei stehen auf Türmen (zu viert alle vier), in der Mitte der erste. Alle anderen sind Zeilen, ab etwa zehn gekürzt auf die Nächsten und die eigenen Nachbarn. Wer nichts eingetragen hat, kommt danach, wer die Art nicht zählt, ganz am Ende mit „zählt das nicht“.
+- Der Platz richtet sich nur nach den freien Tagen. Gleiche Zahl = gleicher Platz. Die Nummer steht nur bei den ersten drei und bei einem selbst: Wer hinten liegt, wird nicht vorgeführt.
+- Platz 1 hat eine goldene Fahne mit „1“ (`fahne`), auch in der Challenge. Die Krone ist Zubehör und sagt nichts über den Platz.
+- Unter Turm und Zeile stehen nur Zahl, Name, Platz und Serie. „24/30“ mit Stift kommt dazu, wenn vergangene Tage fehlen. Heute offen zählt nicht als fehlend.
+- Der Mond (`zielMond`) füllt sich mit dem gemeinsamen Ziel der Bande, von rechts nach links. Ohne festes Ziel füllt ihn ein Vorschlag, der so heißt und nicht gefeiert wird. Ohne Bande ist er einfach ein Mond.
+- Antippen vergleicht zu zweit: zwei Häuser mit jedem Tag, Zahlen, beide Diagramme. Du bist gelb, die andere Person violett. Sich selbst antippen: nur Boris antwortet.
+- Eigener Platz: Am iPhone eine Leiste, solange die eigene Zeile nicht zu sehen ist. Die Seite endet über ihr, sie liegt nie auf einem Eintrag. Am Mac steht er links unter den Türmen, die dort stehen bleiben.
+- Die Challenge ist eine Karte, alles dazu steht in ihrem Blatt.
 
 ## Challenge, Rückblick, Mitteilungen
 - Die Challenge trägt Zeichen und Namen ihrer Art („Bier-Challenge“) und steht im Vergleich bei jeder Art, weil alle mitmachen können. Die Worte darin passen zur Art („ohne Bier“, „getrunken“).
@@ -120,4 +132,4 @@ Der Querbalken ist die Grenze. Er bleibt auch in den kleinen Fenstern zu sehen. 
 ## Maße
 Handy-Grenze 820 px. `--hoch` ist die Höhe der App (Homescreen-App am iPhone: Bildschirmhöhe), darum kein `position: fixed` und kein `height: 100%` für feste Leisten. Kleinste geprüfte Größe: 320 × 568.
 
-Icons und Ladebild entstehen aus `welt/figur.js` mit `node werkzeug/bilder.mjs`. Entwurf und App nebeneinander: `docs/screenshots/vergleich-iphone.png` und `vergleich-mac.png`.
+Icons und Ladebild entstehen aus `welt/figur.js` mit `node werkzeug/bilder.mjs`. Entwurf und App nebeneinander: `docs/screenshots/vergleich-iphone.png` und `vergleich-mac.png`, für den Vergleich `siegertreppe-*.png`.

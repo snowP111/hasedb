@@ -99,8 +99,9 @@ F['ohne Netz und zwei Geräte'] = async () => {
 };
 F['Vergleich je Art'] = async () => {
   const DB = mitArten('zigaretten', 'bier'); DB.verfolge(PATONG, 'bier'); DB.setzArt(PATONG, 'bier', G1, 2); DB.setzArt(PATONG, 'zigaretten', G1, 9); const G = await auf(DB); await G.reiter('vergleich'); await art(G, 'bier', 'vgl'); await warte(G, 300);
-  pruefe('Bier: beide', /Zweite/.test(await text(G, '#vergleich')) && /2×/.test(await text(G, '#vergleich'))); await art(G, 'zigaretten', 'vgl'); await warte(G, 200); gleich('Zigaretten: Zweite zählt sie nicht mehr', await text(G, '#vergleich'), null);
-  await art(G, 'gras', 'vgl'); await warte(G, 200); pruefe('Gras: alle', /Zweite/.test(await text(G, '#vergleich'))); return G;
+  const oben = () => text(G, '#tuerme'); pruefe('Bier: beide', /Zweite/.test(await text(G, '#ansicht-vergleich')));
+  await G.p.click(`#ansicht-vergleich [data-person="${PATONG}"]`); await G.p.waitForSelector('#duell'); await warte(G, 400); pruefe('die Anzahl steht im Zweiervergleich', /2×/.test(await text(G, '#duell'))); await G.blattZu(); await art(G, 'zigaretten', 'vgl'); await warte(G, 200); gleich('Zigaretten: Zweite zählt sie nicht mehr', await text(G, '#vergleich'), 'Zweitezählt das nicht');
+  await art(G, 'gras', 'vgl'); await warte(G, 200); pruefe('Gras: alle', /Zweite/.test(await text(G, '#ansicht-vergleich')) && !/zählt das nicht/.test(await text(G, '#ansicht-vergleich')), await oben()); return G;
 };
 F['Meine Daten sichern'] = async () => {
   const DB = mitArten('zigaretten'); DB.verfolge(LUCAS, 'bier', false, 2); DB.setzArt(LUCAS, 'bier', G1, 4); DB.setzArt(LUCAS, 'zigaretten', H, 3); DB.setzArt(PATONG, 'bier', G1, 77); const G = await auf(DB);

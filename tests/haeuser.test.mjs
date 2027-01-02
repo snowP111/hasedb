@@ -58,7 +58,7 @@ F['Kater: folgt den Einträgen'] = async (ok) => {
 };
 F['Vergleich: müde bei der Hälfte, schläft nur ohne Daten'] = async (ok) => {
   const DB = daten({ namen: ['Halb', 'Leer'] }); DB.tage.clear(); for (let i = 0; i < 30; i++) { DB.setz(LUCAS, iso(i), i < 16 ? 0 : 1); DB.setz('30000000-0000-4000-8000-000000000000', iso(i), i < 15 ? 0 : 1); } const G = await auf(DB); await G.reiter('vergleich');
-  const t = await G.p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#tuerme li')].map((l) => [l.querySelector('span').textContent, [l.querySelector('b').textContent, l.querySelector('.kater-bild').getAttribute('class')]]))); ok('16 von 30: fit', t.Du[0] === '16' && /h-fit/.test(t.Du[1]), JSON.stringify(t)); ok('15 von 30: müde', t.Halb[0] === '15' && /h-muede/.test(t.Halb[1])); ok('ohne Einträge: schläft', t.Leer[0] === '0' && /h-schlaf/.test(t.Leer[1])); return G;
+  const t = await G.p.evaluate(() => Object.fromEntries([...document.querySelectorAll('#ansicht-vergleich [data-person]')].map((l) => [l.querySelector('b').textContent, [(l.querySelector('strong') || {}).textContent, l.querySelector('.kater-bild').getAttribute('class')]]))); ok('16 von 30: fit', t.Du[0] === '16' && /h-fit/.test(t.Du[1]), JSON.stringify(t)); ok('15 von 30: müde', t.Halb[0] === '15' && /h-muede/.test(t.Halb[1])); ok('ohne Einträge: schläft', t.Leer[0] === undefined && /h-schlaf/.test(t.Leer[1])); return G;
 };
 
 // Alle Ansichten: 44-px-Ziele, Namen für VoiceOver, nichts ragt seitlich heraus oder ist abgeschnitten
