@@ -30,7 +30,7 @@ export function datenbank() {
   return DB;
 }
 
-/** Ein Gerät mit eigenem Speicher. o: { uhr = Stunde, die das Gerät anzeigt (heute), mac, netz, wurzel, ruhig, ohneSW, karte, kontext = weitere Angaben für newContext } */
+/** Ein Gerät mit eigenem Speicher. o: { uhr = Stunde, die das Gerät anzeigt (heute), mac, netz, wurzel, ruhig, ohneSW, karte, neues, kontext = weitere Angaben für newContext } */
 export async function geraet(DB, o = {}) {
   const W = o.wurzel || HIER, G = { DB, netz: { ...(o.netz || NETZ.schnell) }, rufe: [], fehler: [], aus: false, stoerung: null };
   const cfg = fs.readFileSync(path.join(W, 'config.js'), 'utf8'), host = new URL(cfg.match(/supabaseUrl:\s*"([^"]+)/)[1]).host;
@@ -77,6 +77,8 @@ export async function geraet(DB, o = {}) {
     window.__standort = 0; for (const f of ['getCurrentPosition', 'watchPosition']) navigator.geolocation[f] = () => { window.__standort++; };
     window.__spur = []; new MutationObserver(() => { const w = document.querySelector('.warte-kater:not([hidden])'); if (w && !window.__kater) window.__kater = w.textContent; }).observe(document, { subtree: true, childList: true, attributes: true });
   });
+  // Rundgang und „Neu“ gelten als gesehen, sonst läge beides über jedem Test. neues: true = wie auf einem echten Gerät
+  if (!o.neues) await c.addInitScript((k) => { try { for (const u of k) localStorage.setItem('hasezaehler.gesehen.' + u, '99999'); } catch (e) { /* ohne Speicher */ } }, [LUCAS, PATONG]);
   if (o.uhr) await c.addInitScript((h) => {                                       // dieselbe Uhrzeit, wann immer der Test läuft: Boris schläft ab 22 Uhr. Das Datum bleibt
     const D = Date, um = new D(); um.setHours(h, 0, 0, 0); const plus = um - D.now();
     window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + plus); } static now() { return D.now() + plus; } };

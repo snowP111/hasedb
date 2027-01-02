@@ -132,7 +132,7 @@ F['Griff: Scrollen und Textauswahl bleiben'] = async (ok) => {
 F['Vibration: Android'] = async (ok) => {
   const G = await auf({ kontext: { userAgent: 'Mozilla/5.0 (Linux; Android 16; Pixel 9) AppleWebKit/537.36 Chrome/161 Mobile Safari/537.36' } }); await G.p.addInitScript(() => { window.__v = []; navigator.vibrate = (n) => window.__v.push(n); }); await G.los(); await G.da(); await G.frisch(); const v = () => G.p.evaluate(() => window.__v.splice(0).join());
   await G.auf(); ok('Fenster', (await v()) === '8'); await G.p.click('[data-ed="plus"]'); ok('+1', (await v()) === '12'); await G.p.click('[data-ed="minus"]'); ok('−1', (await v()) === '12'); await G.blattZu(); await G.reiter('kalender'); ok('Reiter', (await v()) === '8'); await G.reiter('kalender'); ok('derselbe Reiter: nichts', (await v()) === '');
-  await pause(G, 900); await zieh(G, [60, 300], [320, 305]); await pause(G, 600); ok('Wisch', (await v()) === '8'); await G.reiter('ich'); await v(); await G.p.click('#opt-vibration'); await G.reiter('start'); await G.plus(); ok('abgeschaltet', (await v()) === '');
+  await pause(G, 900); await zieh(G, [60, 300], [320, 305]); await pause(G, 600); ok('Wisch', (await v()) === '8'); await G.reiter('ich'); await v(); await G.p.click('#mehr > summary'); await v(); await G.p.click('#opt-vibration'); await G.reiter('start'); await G.plus(); ok('abgeschaltet', (await v()) === '');
   await G.los(); await G.da(); await G.reiter('kalender'); ok('bleibt aus', (await v()) === ''); return G;
 };
 F['Vibration: Schalter fehlt ohne Motor'] = async (ok) => { const G = await auf(); await G.los(); await G.da(); await G.reiter('ich'); ok('kein Schalter', !(await G.p.isVisible('#gefuehl'))); return G; };

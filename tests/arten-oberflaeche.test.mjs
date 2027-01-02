@@ -106,7 +106,7 @@ F['Vergleich je Art'] = async () => {
 F['Meine Daten sichern'] = async () => {
   const DB = mitArten('zigaretten'); DB.verfolge(LUCAS, 'bier', false, 2); DB.setzArt(LUCAS, 'bier', G1, 4); DB.setzArt(LUCAS, 'zigaretten', H, 3); DB.setzArt(PATONG, 'bier', G1, 77); const G = await auf(DB);
   await G.p.evaluate(() => { window.__b = []; const f = URL.createObjectURL; URL.createObjectURL = (b) => { b.text().then((t) => window.__b.push(t)); return f.call(URL, b); }; Object.defineProperty(navigator, 'canShare', { value: () => false }); });
-  await G.reiter('ich'); await G.p.click('#daten-sichern'); await wenn(G, () => !document.querySelector('#sichern-csv')?.disabled); pruefe('Arten einzeln genannt', /^Gras an 5 Tagen, (Bier an 1 Tag, Zigaretten an 1 Tag|Zigaretten an 1 Tag, Bier an 1 Tag),/.test(await text(G, '#sichern-text')), await text(G, '#sichern-text'));
+  await G.reiter('ich'); await G.p.click('#mehr > summary'); await G.p.click('#daten-sichern'); await wenn(G, () => !document.querySelector('#sichern-csv')?.disabled); pruefe('Arten einzeln genannt', /^Gras an 5 Tagen, (Bier an 1 Tag, Zigaretten an 1 Tag|Zigaretten an 1 Tag, Bier an 1 Tag),/.test(await text(G, '#sichern-text')), await text(G, '#sichern-text'));
   await warte(G, 400); await G.p.click('#sichern-csv'); await G.p.click('#sichern-json'); await wenn(G, () => window.__b.length === 2); const [csv, json] = await G.p.evaluate(() => window.__b), d = JSON.parse(json);
   pruefe('CSV mit Art, auch Ausgeschaltetes, nichts Fremdes', csv.startsWith('Datum;Art;Anzahl') && csv.includes(`${G1};Bier;4`) && csv.includes(`${H};Zigaretten;3`) && csv.includes(';Gras;') && !csv.includes('77'), csv); gleich('JSON', [d.zaehltage.length, d.rauchtage.length, d.gewohnheiten.length, json.includes('77')], [2, 5, 2, false]); return G;
 };
@@ -116,7 +116,7 @@ F['anderes Konto sieht und sendet nichts Fremdes'] = async () => {
   gleich('ein Eintrag liegt noch da', Object.keys(s), [`hasebau.artwartet.${LUCAS}.bier.${H}`]);
   const b = await auf(DB, { speicher: s, halt: true }); await b.anmelden(PATONG); const vor = DB.protokoll.length; await b.los(); await dialog(b); const alt = await text(b, '#bestaetigen-text');
   pruefe('nur die Anzahl', /wartet noch 1 Eintrag eines anderen Kontos/.test(alt) && !/Bier|6|\d{4}/.test(alt), alt); pruefe('dahinter nichts zu sehen', await b.p.evaluate(() => document.querySelector('#app').hidden)); await warte(b, 500); gleich('nichts gesendet', DB.protokoll.length, vor);
-  await ja(b); await b.da(); await b.frisch(); gleich('Zweite hat eigene Zahlen', [await b.wert('bier'), DB.wertArt(PATONG, 'bier', H), DB.wertArt(LUCAS, 'bier', H)], ['–', null, null]); gleich('Fremdes ist weg', Object.keys(await alles(b)).filter((k) => k.includes(LUCAS)), []); await b.zu();
+  await ja(b); await b.da(); await b.frisch(); gleich('Zweite hat eigene Zahlen', [await b.wert('bier'), DB.wertArt(PATONG, 'bier', H), DB.wertArt(LUCAS, 'bier', H)], ['–', null, null]); gleich('Fremdes ist weg', Object.keys(await alles(b)).filter((k) => k.includes(LUCAS) && !k.startsWith('hasezaehler.gesehen.')), []); await b.zu();
   const c = await auf(DB, { speicher: s }); pruefe('dasselbe Konto: kommt an', await bis(() => DB.wertArt(LUCAS, 'bier', H) === 6), DB.wertArt(LUCAS, 'bier', H)); gleich('ohne Rückfrage', await c.p.evaluate(() => document.querySelector('#bestaetigen').open), false); return c;
 };
 const V33 = '5395f92';   // letzter Stand vor Purrpose

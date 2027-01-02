@@ -5,6 +5,8 @@ Eine Stadt bei Nacht, von den Dächern aus gesehen. Jeder Tag ist ein Haus, jede
 ## Stil
 - Flache, große, weiche Formen mit runden Ecken. Keine Umrisslinien, keine Texturen, keine harten Schatten. Tiefe entsteht durch Ebenen: Himmel, ferne Stadt, Häuser, Fenster.
 - Das Bild trägt die Aussage, Worte ergänzen nur. Ein großer Wert, darunter höchstens zwei kurze Zeilen.
+- **Text muss sich verdienen.** Ein Satz bleibt nur, wenn weder ein Zeichen noch ein klares Wort am Schalter dasselbe sagt. Was man einmal wissen muss, erklärt das Fragezeichen. Ohne Rundgang muss trotzdem klar sein, was jeder Schalter tut.
+- Nie kürzen: den Hinweis zu Bier und Entzug, was die Bande vor dem Beitritt zu sehen bekommt, Rückfragen vor dem Entfernen und Verlassen, Fehlermeldungen, beim Einschalten „deine Bande sieht es“.
 - Es ist immer Nacht. Das einzige Warme sind Licht, Mond und was sich bedienen lässt.
 - Zeichnungen sind SVG aus `welt/`. Keine Bilddateien, keine Bibliothek.
 
@@ -57,7 +59,7 @@ Boris sieht mit der Zeit so aus, wie sein Mensch gerade lebt. Liebevoll und komi
 - Glanz gibt es nach 7, 14 und 21 geschafften Tagen, wenn es bei jeder verfolgten Art läuft. Ein Ausrutscher kostet eine Stufe, nicht alles.
 - Ein einzelner Tag ändert höchstens eine Stufe. Darum sieht er unter 7 eingetragenen Tagen aus wie immer, eine Art prägt ab 10 und wirkt voll ab 12. Wer mehrere Tage nachträgt, sieht auch mehrere Stufen auf einmal.
 - Ist heute Gras eingetragen, sind die Augen für den Rest des Tages mindestens in Stufe 1 rot, egal was sonst prägt. Die Sonnenbrille darf sie verdecken, im Schlaf sind sie zu. Rote Augen müssen auch klein anders aussehen als müde: farbiges Auge, rötliches Lid, kleinere Pupille.
-- Woher es kommt, steht nur beim eigenen Kater: beim Antippen auf Start und in „Ich“, ein Satz ohne Urteil. Bei den anderen gibt es nur eine Antwort. Die Sprachausgabe nennt Haltung und Aussehen in einem Satz.
+- Woher es kommt, steht nur beim eigenen Kater: beim Antippen auf Start und im Fragezeichen von Start und „Ich“, ein Satz ohne Urteil. Bei den anderen gibt es nur eine Antwort. Die Sprachausgabe nennt Haltung und Aussehen in einem Satz.
 - Wie immer bleiben: App-Icon, Ladebild, der kleine Kopf im Kalender und das Rückblick-Bild (es zeigt nur eine Art).
 
 ## Häuser
@@ -89,14 +91,23 @@ Klein, in den Zeilen und im Zweiervergleich, gilt dieselbe Sprache: frei = helle
 - Bande: alles steht im Vergleich, in „Ich“ nichts davon. Oben links Zeichen im gelben Kreis, Name und Mitgliederzahl, Antippen öffnet das Blatt mit Code, Ziel und Mitgliedern. Zeichen kommen aus der festen Liste in `bande.js`, einfarbig in `currentColor`. Vor dem Beitritt steht immer, was die Bande sieht und was nicht.
 - Eingetragen wird immer im selben Blatt: Fenster oder Haus antippen, zählen oder „Frei“.
 - Hinweise (Tage offen, Stand ohne Netz, Wartendes) stehen als leise Zeile am Himmel, gelb nur, wenn etwas zu klären ist. Wartende Tage tragen im Kalender einen Punkt neben der Zahl.
+- In „Ich“ steht Seltenes (Sicherung, Karte, Vibration, Abmelden, Version) zugeklappt unter „Mehr“.
+- Im Kalender bleibt oben eine Zeile für Hinweise und Fragezeichen frei. Auf dem kleinsten Handy steht dort auch der Monat.
 - Was gewählt ist, steht nicht nur als Farbe da, sondern auch als `aria-pressed` oder `aria-current`. Der Fokus bleibt beim Neuzeichnen. Ziele mindestens 44 px.
 - Mac (ab 821 px): dieselbe Stadt, breiter. Die Häuserreihe läuft über die ganze Breite, Häuser, Türme und Kater sind größer, Auswahl und Monat stehen nebeneinander, Blätter kommen von rechts, der Inhalt darunter steht zweispaltig.
 
+## Rundgang, „Neu“ und Fragezeichen
+- Das Fragezeichen steht auf jedem der vier Reiter am selben Platz oben rechts, unter der Aussparung, 44 px, ruhig in `--text-2`. Es verdeckt nie eine Zahl, einen Kater oder „Tage offen“. Es erklärt nur diesen Reiter und nur, was gerade zu sehen ist, und bietet den ganzen Rundgang an.
+- Rundgang: höchstens fünf Schritte an echten Stellen, je Schritt ein kurzer Satz von Boris. Die Stelle bleibt hell mit gelbem Rand, alles andere wird dunkel. Die Karte liegt nie auf der Stelle. Ist Boris selbst die Stelle, sitzt kein zweiter auf der Karte.
+- Nichts darunter lässt sich antippen, nichts wird eingetragen. „Überspringen“ geht immer (auch Esc) und zählt als gesehen.
+- „Neu“ nach einem Update: höchstens drei Punkte, je ein Satz, mit „Zeigen“. Nur was man bemerkt. Wer mehrere Versionen verpasst hat, sieht das Wichtigste aus allen.
+- Beides kommt zuletzt: nach Mitteilung, Einladungslink, Rückfragen und der Frage nach dem Namen, nur auf Start und in Ruhe.
+
 ## Vergleich: Siegertreppe
 - Die ersten drei stehen auf Türmen (zu viert alle vier), in der Mitte der erste. Alle anderen sind Zeilen, ab etwa zehn gekürzt auf die Nächsten und die eigenen Nachbarn. Wer nichts eingetragen hat, kommt danach, wer die Art nicht zählt, ganz am Ende mit „zählt das nicht“.
-- Der Platz richtet sich nur nach den freien Tagen. Gleiche Zahl = gleicher Platz. Die Nummer steht nur bei den ersten drei und bei einem selbst: Wer hinten liegt, wird nicht vorgeführt.
-- Platz 1 hat eine goldene Fahne mit „1“ (`fahne`), auch in der Challenge. Die Krone ist Zubehör und sagt nichts über den Platz.
-- Unter Turm und Zeile stehen nur Zahl, Name, Platz und Serie. „24/30“ mit Stift kommt dazu, wenn vergangene Tage fehlen. Heute offen zählt nicht als fehlend.
+- Der Platz richtet sich nur nach den freien Tagen. Gleiche Zahl = gleicher Platz, danach geht es lückenlos weiter: 1, 2, 2, 3, auch in der Challenge. „geteilt“ sagt nur die Sprachausgabe, zwei gleiche Zahlen zeigen es schon. Die Nummer steht nur bei den ersten drei und bei einem selbst: Wer hinten liegt, wird nicht vorgeführt.
+- Der Platz hängt als kleines Schild am Turm, in den Zeilen neben dem Namen, die 1 in Gold. Auf dem Turm von Platz 1 weht eine goldene Fahne ohne Zahl (`fahne`), auch in der Challenge. Die Krone ist Zubehör und sagt nichts über den Platz.
+- Unter jedem Turm stehen drei Zeilen auf gleicher Höhe: Zahl, Name, eine ruhige Zeile. Nichts bricht um, lange Namen enden mit „…“. In der ruhigen Zeile: Blitz mit Zahl = freie Tage in Folge, erst ab 2. Stift = vergangene Tage fehlen. Sonst bleibt sie leer. Die Zeilen der Liste genauso, Worte und genaue Zahl („24/30“) stehen im Zweiervergleich. Heute offen zählt nicht als fehlend.
 - Der Mond (`zielMond`) füllt sich mit dem gemeinsamen Ziel der Bande, von rechts nach links. Ohne festes Ziel füllt ihn ein Vorschlag, der so heißt und nicht gefeiert wird. Ohne Bande ist er einfach ein Mond.
 - Antippen vergleicht zu zweit: zwei Häuser mit jedem Tag, Zahlen, beide Diagramme. Du bist gelb, die andere Person violett. Sich selbst antippen: nur Boris antwortet.
 - Eigener Platz: Am iPhone eine Leiste, solange die eigene Zeile nicht zu sehen ist. Die Seite endet über ihr, sie liegt nie auf einem Eintrag. Am Mac steht er links unter den Türmen, die dort stehen bleiben.
@@ -132,4 +143,4 @@ Klein, in den Zeilen und im Zweiervergleich, gilt dieselbe Sprache: frei = helle
 ## Maße
 Handy-Grenze 820 px. `--hoch` ist die Höhe der App (Homescreen-App am iPhone: Bildschirmhöhe), darum kein `position: fixed` und kein `height: 100%` für feste Leisten. Kleinste geprüfte Größe: 320 × 568.
 
-Icons und Ladebild entstehen aus `welt/figur.js` mit `node werkzeug/bilder.mjs`. Entwurf und App nebeneinander: `docs/screenshots/vergleich-iphone.png` und `vergleich-mac.png`, für den Vergleich `siegertreppe-*.png`.
+Icons und Ladebild entstehen aus `welt/figur.js` mit `node werkzeug/bilder.mjs`. Entwurf und App nebeneinander: `docs/screenshots/vergleich-iphone.png` und `vergleich-mac.png`, für den Vergleich `siegertreppe-*.png`. Stand v40: `tuerme-v40.png`, `rundgang-v40.png`, `ich-vorher-nachher.png`.

@@ -10,7 +10,7 @@ const namen = (l) => l.map((x) => (x ? x.name : '…'));
 
 // Rangfolge
 { const r = V.rangfolge(L, [p('Du', [0, 0, 1, 1], { du: true }), p('A', [0, 0, 0, 1]), p('B', [1, 1, 0, 0]), p('C', [1, 1, 1, 0]), p('D', []), p('E', [0, 0], { zaehlt: false })], 7, H);
-  gleich('nach freien Tagen, Gleichstand teilt den Platz', r.mit.map((x) => [x.name, x.platz, x.geteilt]), [['A', 1, false], ['Du', 2, true], ['B', 2, true], ['C', 4, false]]);
+  gleich('nach freien Tagen, Gleichstand teilt den Platz', r.mit.map((x) => [x.name, x.platz, x.geteilt]), [['A', 1, false], ['Du', 2, true], ['B', 2, true], ['C', 3, false]]);
   gleich('ohne Einträge und „zählt das nicht“ stehen für sich', [namen(r.leer), namen(r.fern)], [['D'], ['E']]); gleich('ohne Einträge: kein Platz', r.leer[0].platz, undefined); }
 { const r = V.rangfolge(L, [p('Du', [null, 0, 0, 0, 0, 0, 0], { du: true }), p('A', [0, 0, 0, null, 0, 0, 0])], 7, H); gleich('heute offen fehlt noch nicht, ein vergangener Tag schon', r.mit.map((x) => [x.name, x.luecke]), [['Du', false], ['A', true]]); }
 gleich('allein: kein Platz', V.rangfolge(L, [p('Du', [0], { du: true })], 7, H).mit[0].platz, 0);

@@ -38,6 +38,9 @@ export const SYMBOL = {
   unten: sym('<path d="M4.4 8.8a2.2 2.2 0 0 1 3.1 0l4.5 4.5 4.5-4.5a2.2 2.2 0 0 1 3.1 3.1l-6 6a2.2 2.2 0 0 1-3.2 0l-6-6a2.2 2.2 0 0 1 0-3.1z"/>'),
   ziel: sym('<path fill-rule="evenodd" d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm0 3.4a4.6 4.6 0 1 1 0 9.2 4.6 4.6 0 0 1 0-9.2z"/><rect x="10.5" y="1" width="3" height="5" rx="1.5"/><rect x="10.5" y="18" width="3" height="5" rx="1.5"/><rect x="1" y="10.5" width="5" height="3" rx="1.5"/><rect x="18" y="10.5" width="5" height="3" rx="1.5"/>'),
   zielAn: sym('<path fill-rule="evenodd" d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm0 2.8a5.2 5.2 0 1 1 0 10.4 5.2 5.2 0 0 1 0-10.4z"/><circle cx="12" cy="12" r="3.4"/><rect x="10.5" y="1" width="3" height="5" rx="1.5"/><rect x="10.5" y="18" width="3" height="5" rx="1.5"/><rect x="1" y="10.5" width="5" height="3" rx="1.5"/><rect x="18" y="10.5" width="5" height="3" rx="1.5"/>'),
+  // Serie: freie Tage in Folge. Keine Flamme, neben Gras und Zigaretten hieße die „angezündet“
+  blitz: sym('<path d="M13.6 1.8L4.4 13.2a1 1 0 0 0 .8 1.7H10.6L9.4 21.4a.8.8 0 0 0 1.4.6L19.7 10.7a1 1 0 0 0-.8-1.7H13.6L15 2.5a.8.8 0 0 0-1.4-.7Z"/>'),
+  frage: '<svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 8.3a4.1 4.1 0 1 1 6.3 3.5c-1.4.9-2.2 1.7-2.2 3.3" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round"/><circle cx="12" cy="19.4" r="1.8"/></svg>',
   stift: sym('<path d="M15.8 3.6a2.4 2.4 0 0 1 3.4 0l1.2 1.2a2.4 2.4 0 0 1 0 3.4L9.6 19 3.8 20.7a.6.6 0 0 1-.7-.7L4.8 14.4Z"/>'),
   // Platz 1. Keine Krone, die ist ein Zubehör und darf jeder tragen
   fahne: '<svg class="sym fahne" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="2" width="3" height="20.5" rx="1.5" fill="#cfc8f2"/><path d="M6 3.5H21.5L17.6 9L21.5 14.5H6Z" fill="#ffcf4a"/></svg>',

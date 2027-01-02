@@ -293,7 +293,7 @@
     });
     const rang = (a, b) => b.frei - a.frei || a.fehlt - b.fehlt || a.geraucht - b.geraucht;
     reihe.sort((a, b) => rang(a, b) || a.name.localeCompare(b.name, 'de'));
-    reihe.forEach((r, i) => { r.platz = i && rang(reihe[i - 1], r) === 0 ? reihe[i - 1].platz : i + 1; });
+    reihe.forEach((r, i) => { r.platz = !i ? 1 : reihe[i - 1].platz + (rang(reihe[i - 1], r) ? 1 : 0); });   // 1, 2, 2, 3: Nach einem Gleichstand geht es mit der nächsten Zahl weiter
     return { phase, tagNr: tage.length, dauer: c.dauer, ende, heute: tag, mitmachen: tag <= c.beginn, reihe, gewinner: phase === 'beendet' ? reihe.filter((r) => r.platz === 1) : [] };
   }
 

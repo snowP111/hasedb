@@ -1,8 +1,8 @@
 /* Purrpose – Vergleich („Siegertreppe“): Rangfolge, gemeinsames Ziel und alle Zeichnungen dafür. Nur Rechnung und Text, die Oberfläche steht in app.js, Regeln in DESIGN.md.
  * Eine Person hier: { id, name, du, zaehlt, tage: { 'JJJJ-MM-TT': Anzahl }, vor, ziele, nr } für genau eine Art. Tests: tests/vergleich.test.mjs (Browser), tests/rang.test.mjs (Rechnung) */
-import { n as r1, licht, zeichenSvg, SYMBOL, DACH, WAND } from './welt/formen.js?v=39';
-import { turm, dach, fenster, zustand, zielMond, fahne } from './welt/haeuser.js?v=39';
-import { ARTEN } from './arten.js?v=39';
+import { n as r1, licht, zeichenSvg, SYMBOL, DACH, WAND } from './welt/formen.js?v=40';
+import { turm, dach, fenster, zustand, zielMond, fahne } from './welt/haeuser.js?v=40';
+import { ARTEN } from './arten.js?v=40';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'], WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -21,7 +21,7 @@ export function rangfolge(L, leute, n, heute) {
   // Heute läuft noch: Der Tag fehlt erst, wenn er vorbei ist
   for (const p of alle) p.luecke = p.tag.slice(0, -1).some((t) => t.wert === null);
   const mit = alle.filter((p) => p.da).sort((a, b) => b.frei - a.frei || b.da - a.da || b.serie - a.serie || nachName(a, b));
-  mit.forEach((p, i) => { p.platz = i && mit[i - 1].frei === p.frei ? mit[i - 1].platz : i + 1; });
+  mit.forEach((p, i) => { p.platz = !i ? 1 : mit[i - 1].platz + (mit[i - 1].frei === p.frei ? 0 : 1); });   // 1, 2, 2, 3
   if (leute.length === 1) mit.forEach((p) => { p.platz = 0; });   // allein gibt es nichts zu gewinnen
   const je = {}; for (const p of mit) je[p.platz] = (je[p.platz] || 0) + 1; for (const p of mit) p.geteilt = je[p.platz] > 1;
   return { mit, leer: alle.filter((p) => !p.da).sort(nachName), fern: leute.filter((p) => !p.zaehlt).sort(nachName), ich: alle.find((p) => p.du) };
@@ -68,9 +68,10 @@ export function feierPruefen(g, alt, bekannt) {
 
 // ------------------------------------------------------------------ Teile
 const katerPlatz = (p) => `<span class="v-kater" data-kater="${esc(p.id)}"></span>`;
-/** „24/30“ steht nur da, wenn vergangene Tage fehlen */
-const meta = (p) => `<span class="v-meta">${p.da ? `<span>Serie ${p.serie}</span>${p.luecke ? `<span class="v-da">${SYMBOL.stift}${p.da}/${p.n}</span>` : ''}` : '<span>Noch nichts eingetragen</span>'}</span>`;
-export const ansage = (p, tun = true) => `${p.du ? 'Du' : p.name}: ${[zeigtPlatz(p) && platzText(p), p.da ? freiText(p.frei) : 'noch nichts eingetragen', p.da && `Serie ${p.serie}`, p.da && p.luecke && `${p.da} von ${p.n} Tagen eingetragen`].filter(Boolean).join(', ')}.${!tun ? '' : p.du ? ' Boris antippen' : ' Mit dir vergleichen'}`;
+/** Die ruhige Zeile: Blitz = Serie ab 2, Stift = vergangene Tage fehlen. Die genauen Zahlen stehen im Zweiervergleich und in der Ansage. Auf dem Turm bleibt sie auch leer stehen, damit alle gleich hoch sind */
+const meta = (p) => `<span class="v-meta">${p.da ? `${p.serie > 1 ? `<span class="v-da v-serie">${SYMBOL.blitz}${p.serie}</span>` : ''}${p.luecke ? `<span class="v-da v-fehlt">${SYMBOL.stift}</span>` : ''}` : '<span>Noch nichts eingetragen</span>'}</span>`;
+const platzSchild = (p) => (zeigtPlatz(p) ? `<em${p.platz === 1 ? ' class="eins"' : ''}>${p.platz}</em>` : '');
+export const ansage = (p, tun = true) => `${p.du ? 'Du' : p.name}: ${[zeigtPlatz(p) && platzText(p), p.da ? freiText(p.frei) : 'noch nichts eingetragen', p.serie > 1 && `Serie ${p.serie}`, p.da && p.luecke && `${p.da} von ${p.n} Tagen eingetragen`].filter(Boolean).join(', ')}.${!tun ? '' : p.du ? ' Boris antippen' : ' Mit dir vergleichen'}`;
 
 /** Kleines Fenster in den Zeilen, dieselbe Sprache wie auf Start: frei = helles Fenster mit Kreuz, in der Grenze = Vorhang halb zu, nicht frei = Vorhang zu, offen = nur der Umriss.
  * Alle Fenster eines Zustands sind zusammen eine Form, sonst wären es bei 50 Personen 1500 einzelne */
@@ -103,7 +104,7 @@ export function streifen(p, art) {
 }
 const knopf = (p, klasse, innen) => `<button type="button" class="${klasse}${p.du ? ' du' : ''}" data-person="${esc(p.id)}" aria-label="${esc(ansage(p))}">${innen}</button>`;
 const wer = (p) => (p.du ? 'Du' : p.name);
-export const zeile = (p, art) => `<li>${knopf(p, 'v-zeile', `${katerPlatz(p)}<span class="v-wer"><b>${p.platz === 1 ? SYMBOL.fahne : ''}<span>${esc(wer(p))}</span>${zeigtPlatz(p) ? `<em>${platzText(p)}</em>` : ''}</b>${p.da ? streifen(p, art) : ''}${meta(p)}</span>${p.da ? `<strong>${p.frei}</strong>` : ''}`)}</li>`;
+export const zeile = (p, art) => `<li>${knopf(p, 'v-zeile', `${katerPlatz(p)}<span class="v-wer"><b><span>${esc(wer(p))}</span>${platzSchild(p)}</b>${p.da ? streifen(p, art) : ''}${meta(p)}</span>${p.da ? `<strong>${p.frei}</strong>` : ''}`)}</li>`;
 const LUECKE = '<li class="v-luecke" aria-hidden="true"><i></i><i></i><i></i></li>';
 
 /** Unter den Türmen: erst alle mit Platz, dann wer noch nichts eingetragen hat, am Ende ruhig die anderen */
@@ -115,13 +116,13 @@ export function liste(r, art, alle) {
 
 /** Die ersten drei: zweiter, erster, dritter. Bei Gleichstand sind die Türme gleich hoch und tragen dieselbe Zahl. max = Platz für einen Turm */
 export function tuerme(r, art, { b, max, kb }) {
-  const oben = r.mit.slice(0, aufTuermen(r.mit)), [x, y, z, q] = oben, n = r.ich ? r.ich.n : 30, sp = n > 30 ? Math.floor((b - 12) / 11) : n > 7 ? (b > 84 ? 4 : 3) : 2, stufe = Math.max(4, Math.min(34, (max - 46) / Math.ceil(n / sp)));
-  return [y, x, z, q].filter(Boolean).map((p) => `<li style="width:${b + 14}px">${knopf(p, 'v-turm', `<span class="v-bau"><span class="v-oben${p.platz === 1 ? ' vorn' : ''}" style="width:${b}px">${p.platz === 1 ? fahne(Math.round(kb * 1.16) + 34) : ''}<span class="v-kater" data-kater="${esc(p.id)}" style="width:${kb}px"></span></span>${turm(art, p.frei, p.nr, { b, sp, stufe })}</span><span class="schrift"><strong>${p.frei}</strong><b>${esc(wer(p))}</b>${zeigtPlatz(p) ? `<small>${platzText(p)}</small>` : ''}${meta(p)}</span>`)}</li>`).join('');
+  const oben = r.mit.slice(0, aufTuermen(r.mit)), [x, y, z, q] = oben, n = r.ich ? r.ich.n : 30, sp = n > 30 ? Math.floor((b - 12) / 11) : n > 7 ? (b > 84 ? 4 : 3) : 2, stufe = Math.max(4, Math.min(34, (max - 76) / Math.ceil(n / sp)));
+  return [y, x, z, q].filter(Boolean).map((p) => `<li style="width:${b + 14}px">${knopf(p, 'v-turm', `<span class="v-bau"><span class="v-oben${p.platz === 1 ? ' vorn' : ''}" style="width:${b}px">${p.platz === 1 ? fahne(Math.round(kb * 1.16) + 34) : ''}<span class="v-kater" data-kater="${esc(p.id)}" style="width:${kb}px"></span></span>${turm(art, p.frei, p.nr, { b, sp, stufe, platz: zeigtPlatz(p) ? p.platz : 0 })}</span><span class="schrift"><strong>${p.frei}</strong><b>${esc(wer(p))}</b>${p.da ? meta(p) : '<span class="v-meta"></span>'}</span>`)}</li>`).join('');
 }
 /** Noch niemand daneben: zwei dunkle Dächer, auf denen Platz ist */
 export const freierTurm = (b, h) => `<li class="v-frei" aria-hidden="true" style="width:${b + 14}px"><svg width="${b + 12}" height="${h}" viewBox="-6 0 ${b + 12} ${h}"><rect y="8" width="${b}" height="${h}" fill="#221f5c"/><rect x="-6" width="${b + 12}" height="18" rx="7" fill="#4a4199"/></svg></li>`;
 /** Der eigene Platz in einer Zeile */
-export const meinPlatz = (p, bild) => `<span class="v-kater">${bild}</span><b>${p.da ? platzText(p) : 'Noch nichts eingetragen'}</b>${p.da ? `<span>${freiText(p.frei)}</span>` : ''}`;
+export const meinPlatz = (p, bild) => `<span class="v-kater">${bild}</span><b>${!p.da ? 'Noch nichts eingetragen' : p.platz ? `Platz ${p.platz}` : 'Noch ohne Platz'}</b>${p.da ? `<span>${freiText(p.frei)}</span>` : ''}`;
 export const zielKarte = (g, leitung) => { const innen = `${zielMond(g.summe / g.ziel, 44, false)}<span><b>${g.summe} von ${g.ziel}</b><small>zusammen ${ARTEN[g.art].ohne} im ${monatName(g.monat)}${g.vorschlag ? ', Vorschlag' : g.geschafft ? ', geschafft' : ''}</small></span>`; return leitung ? `<button type="button" class="v-karte" data-bande="ziel">${innen}${SYMBOL.rechts}</button>` : `<div class="v-karte">${innen}</div>`; };
 
 // ------------------------------------------------------------------ Zweiervergleich: zwei Häuser, darin ein Fenster je Tag
@@ -140,7 +141,7 @@ export function duell(ich, p, art) {
   const kopf = `<div class="d-bild">${[ich, p].map((x) => `<div><button type="button" class="v-kater kater-tipp" data-kater="${esc(x.id)}"></button>${haus(x, art, x.nr)}</div>`).join('')}</div><div class="d-namen"><b><i style="background:${ICHF}"></i>Du</b><b>${esc(p.name)}<i style="background:${DUF}"></i></b></div>
     <p class="d-legende">${[['frei', 'frei'], ['drin', 'in der Grenze'], ['zu', 'nicht frei'], ['offen', 'offen']].filter(([z]) => zst.has(z)).map(([z, t]) => `<span><svg width="17" height="21" aria-hidden="true"><use href="#vgl-w-${z}" width="17" height="21"/></svg>${t}</span>`).join('')}</p>`;
   if (!p.da) return `${vorlagen(art)}${kopf}<p class="d-leer">Noch nichts eingetragen</p>`;
-  return `${vorlagen(art)}${kopf}<dl class="d-zahlen">${zahl('freie Tage', ich.frei, p.frei)}${zahl('Serie', ich.serie, p.serie)}${ich.luecke || p.luecke ? zahl('eingetragen', `${ich.da}/${ich.n}`, `${p.da}/${p.n}`) : ''}${zahl(T.getan, `${ich.summe}×`, `${p.summe}×`)}</dl>
+  return `${vorlagen(art)}${kopf}<dl class="d-zahlen">${zahl('freie Tage', ich.frei, p.frei)}${zahl(SYMBOL.blitz + 'Serie', ich.serie, p.serie)}${ich.luecke || p.luecke ? zahl(SYMBOL.stift + 'eingetragen', `${ich.da}/${ich.n}`, `${p.da}/${p.n}`) : ''}${zahl(T.getan, `${ich.summe}×`, `${p.summe}×`)}</dl>
     <h3>Pro Tag</h3><div id="vgl-tag"></div><h3>Schnitt je Wochentag</h3><div id="vgl-woche">${wochentage(ich, p)}</div>`;
 }
 const datum = (iso) => new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8)), dm = (d) => `${d.getDate()}.${d.getMonth() + 1}.`;
@@ -167,4 +168,4 @@ export function tagesbild(el, ich, p) {
 // ------------------------------------------------------------------ Challenge als Karte: Antippen öffnet das Blatt mit allem
 /** Ein Strich je Tag der Challenge, vergangene leuchten */
 const lauf = (tagNr, dauer) => `<span class="v-lauf" role="img" aria-label="Tag ${tagNr} von ${dauer}">${Array.from({ length: Math.min(30, dauer) }, (_, i) => `<i class="${i < Math.round(tagNr * Math.min(30, dauer) / dauer) ? 'an' : ''}"></i>`).join('')}</span>`;
-export const challengeKarte = ({ art, titel, text, fahne: f, tagNr, dauer }) => `<button type="button" class="v-karte" data-ch="auf">${zeichenSvg(art, false, 34)}<span><b>${esc(titel)}</b><small>${f ? SYMBOL.fahne : ''}${esc(text)}</small>${tagNr ? lauf(tagNr, dauer) : ''}</span>${SYMBOL.rechts}</button>`;
+export const challengeKarte = ({ art, titel, text, leise = '', fahne: f, tagNr, dauer }) => `<button type="button" class="v-karte" data-ch="auf">${zeichenSvg(art, false, 34)}<span><b>${esc(titel)}</b><small>${f ? SYMBOL.fahne : ''}${esc(text)}${leise ? `<span class="nur-vorlesen">${esc(leise)}</span>` : ''}</small>${tagNr ? lauf(tagNr, dauer) : ''}</span>${SYMBOL.rechts}</button>`;

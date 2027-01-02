@@ -106,7 +106,7 @@ const erlaubt = /„Purrpose“ \(ältere Symbole heißen „HaseBau“\)/;
 for (const d of ['index.html', 'app.js', 'vergleich.js', 'kater.js', 'warten.js', 'symbole.js', 'seiten.js', 'karte.js', 'rueckblick.js', 'erinnerung.js', 'logik.js', 'manifest.webmanifest']) { const t = ohneKommentar(lies(d)).replace(erlaubt, '').match(/.{0,40}(HaseBau|Hasenbau|Hasezähler|Snoop\b|🐰|Hoppel).{0,30}/); ok(`${d}: kein alter Name im Text`, !t, t && t[0]); }
 const funktion = lies('supabase/functions/erinnerung/index.ts'), TEXTE = [/'Boris'/, /'Na, heute schon eingetragen\?'/];
 ok('Mitteilungen kommen von Boris, Ersatztext gleich', [sw, funktion].every((d) => TEXTE.every((t) => t.test(d)) && !/'Purrpose'|Der Kater fragt|Snoop|HaseBau|🐰/.test(d)));
-ok('„Ich“ nennt die zwei Zeiten, keine Auswahl mehr', html.includes('Um 14:30 und 21:00 Uhr, wenn noch etwas fehlt.') && !/er-woche|er-ende/.test(html + lies('app.js') + css));
+ok('Das Fragezeichen nennt die zwei Zeiten, „Ich“ nicht mehr, keine Auswahl', lies('rundgang.js').includes('14:30 und 21:00 Uhr') && !html.includes('14:30') && !/er-woche|er-ende/.test(html + lies('app.js') + css));
 const alt = ['snoop.js', 'welt/plan.js', 'welt/hohl.js', 'welt/szene.js', 'welt/welt.js', 'schriften/figtree.woff2', 'schriften/bricolage-grotesque.woff2'];
 ok('nichts von der Hasenwelt ist übrig', alt.every((d) => !fs.existsSync(new URL('../' + d, import.meta.url)) && !alleDateien.includes(d)), alt.filter((d) => fs.existsSync(new URL('../' + d, import.meta.url))).join());
 // Was auf installierten Geräten liegt, muss die neue Fassung wiederfinden

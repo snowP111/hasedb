@@ -3,17 +3,21 @@
 Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß vorher HaseBau, Hasenbau und Hasezähler, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
+- v40 (2027-01-02): Weniger Text, dafür Rundgang, Blatt „Neu“ und ein Fragezeichen je Reiter. Kein SQL nötig. Regeln in `DESIGN.md` („Text muss sich verdienen“, Abschnitt Rundgang).
+  - `rundgang.js`: alle Sätze (`rundgang(lage)`, `hilfe`) und `Buehne`, ein `<dialog>` über der App. Ziele sind Auswahlen, die erste sichtbare Stelle zählt, Fehlendes wird übersprungen. Ändert sich eine Kennung in `index.html`, meldet es `tests/neues.test.mjs`.
+  - `neues.js`: `NEUES` je Version, `wasZeigen` entscheidet. Schlüssel `hasezaehler.gesehen.<Konto>` = zuletzt gezeigte Version, 0 = neues Konto, Rundgang steht noch aus. Entschieden wird in `entscheide` erst nach erfolgreichem Laden, gezeigt in `ruhigerMoment`, `machPlatz` räumt für Mitteilung und Einladung.
+  - Plätze zählen überall 1, 2, 2, 3. Gewinner der Challenge bleiben dieselben (`platz === 1`).
 - v39 (2027-01-02): Vergleich als „Siegertreppe“, alles zur Bande steht jetzt dort. Kein SQL nötig. Regeln in `DESIGN.md` (Abschnitt Vergleich).
   - `vergleich.js`: Rangfolge, gemeinsames Ziel, Vorschlag, Feierregel und alle Zeichnungen, ohne Zugriff auf `Z`. `app.js` verbindet nur (`zeichneVergleich`, `zeigeDuell`, `zeigeBande`, `zeigeChallenge`).
   - Ziel: je Art und Monat in `bande_ziele`, es zählt nur, wer die Art zählt. Gefeiert wird je Gerät einmal (`feierPruefen`, Schlüssel `hasezaehler.ziel.<Konto>`), nur bei einem neuen freien Tag.
   - Leiste mit dem eigenen Platz: `pruefeMein`. `--weg` kürzt die Seite, der Abstand unten gleicht es aus, darum bleibt der Scrollweg gleich.
   - Nachbarreiter im Voraus gezeichnet (`vorab`): Auf der offenen Seite darf sich dabei nichts ändern (`ruht`, `halte`), sonst springt sie.
-- v38 (2027-01-01): Banden. Jede Person sieht nur sich und die eigene Bande. SQL ist eingerichtet (2027-01-02, `supabase/ANLEITUNG-BANDEN.md`), nur `sperre-preise.sql` kommt später. App und Funktion `erinnerung` laufen mit altem und neuem SQL, v37 auch.
+- v38 (2027-01-01): Banden. Jede Person sieht nur sich und die eigene Bande. SQL ist eingerichtet (2027-01-02, `supabase/ANLEITUNG-BANDEN.md`), auch `sperre-preise.sql`. App und Funktion `erinnerung` laufen mit altem und neuem SQL, v37 auch.
   - Rechte nur in `supabase/umbau-banden.sql`: einschränkende Regeln („…: nur die Bande“), damit alte SQL-Dateien nichts wieder öffnen. Listen wie `meine_leute()` werden je Abfrage einmal geholt, nicht je Zeile. `profile.gruppe` = Sortenliste, hat mit der Bande nichts zu tun.
   - Laden: `stand_laden` liefert alles in einem Ruf, `laden.js` macht daraus den Stand. Eigene Einträge ganz, von den anderen 90 Tage plus Übertrag: `vor` (Serie, Rekord, Wochentage) und `praegt` (Kater). **Wer `rauch` oder `aussehen` in `logik.js` ändert, ändert auch `stand_laden`**, `banden-laden-sql` vergleicht beide.
   - Nur Geändertes: Marke (md5) je Person und für die Sorten, die Basis liegt nur im Arbeitsspeicher (`stapel` in `app.js`). Fehlt die Funktion (PGRST202), lädt `ausEinzelnen` die Tabellen wie bis v37.
   - Oberfläche: Abschnitt Bande in `app.js`, Zeichen, Code und Link in `bande.js` (Motivliste steht auch als Prüfregel im SQL). `Z.bande`: undefined = Umbau fehlt, null = keine. Link `#bande=CODE`.
-  - Preise: `preis_setzen` schreibt, `stand_laden` liefert nur die eigenen. Ganz gesperrt erst mit `supabase/sperre-preise.sql`, wenn alle auf v38 sind.
+  - Preise: `preis_setzen` schreibt, `stand_laden` liefert nur die eigenen. Fremde Preise sind seit 2027-01-02 ganz gesperrt (`supabase/sperre-preise.sql`).
   - Mitteilungen: `geraete_portion` und `challenge_portion` belegen in Portionen, `erinnerung_laeufe` sagt dem Zeitplan (jede Minute), wie oft er rufen soll.
 - v37 (2027-01-01): Boris bewegt sich abwechslungsreich und verändert sich mit den letzten 30 Tagen. Kein SQL nötig. Regeln und Stufen stehen in `DESIGN.md` (Abschnitt Kater).
   - Rechnung: `aussehen(arten, heute)` in `logik.js`, rein und nur aus den Einträgen. Die Grenzen (`stufeVon`, `DECKEL`) hängen zusammen: Wer eine ändert, lässt `tests/aussehen.test.mjs` laufen, sonst springt Boris an einem Tag um zwei Stufen.
@@ -42,10 +46,10 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - Mitteilungen: `erinnerung.js`, `sw.js`, Funktion `erinnerung`, `supabase/umbau-erinnerung.sql` und `umbau-challenge-mitteilungen.sql` (`geraet_anmelden` steht in beiden wortgleich, `geraete_belegen` in der alten Fassung auch). Antippen öffnet `#tag=JJJJ-MM-TT` oder `#smoke` (= Vergleich, der Name bleibt wegen alter Mitteilungen).
 - Challenge: `challenge()` in `logik.js`, `supabase/umbau-challenge.sql`. Rückblick: `rueckblick()` in `logik.js`, Bild in `rueckblick.js`.
 - Karte: MapLibre 5.24.1, lädt mit der Karte oder in Ruhe voraus (`darfVoraus`).
-- Tests ohne Browser: `node tests/<name>` für `logik.test.js`, `aussehen.test.mjs`, `graph.test.js`, `welt.test.mjs` (Häuser, Kater, Kontrast, Namen, Versionen), `wischen`, `ablage`, `arten`, `speichern`, `laden`, `erinnerung`, `rang` (Rechnung zum Vergleich, je `.test.mjs`).
-- Tests im Browser (Aufruf im Kopf von `tests/browser.mjs`): `boris` (Aussehen, Antippen, Ruhe), `haeuser` (Häuserreihe, 44 px, Geräte), `arten-oberflaeche` (Arten, Update von v33, „Tage offen“), `alle-arten` (v35, mit und ohne SQL, v34 daneben), `schneller` (auch mit `MAC=1`), `feinschliff`, `bande` (v38), `vergleich` (v39, 1 bis 50 Personen aus `tests/gruppe.mjs`), dazu `tests/tempo.mjs` (Wartezeiten, Bildrate). `BANDEN=1` stellt das neue SQL nach, `BREMSE=6` einen langsamen Rechner.
+- Tests ohne Browser: `node tests/<name>` für `logik.test.js`, `aussehen.test.mjs`, `graph.test.js`, `welt.test.mjs` (Häuser, Kater, Kontrast, Namen, Versionen), `wischen`, `ablage`, `arten`, `speichern`, `laden`, `erinnerung`, `rang` (Rechnung zum Vergleich), `neues` (je `.test.mjs`).
+- Tests im Browser (Aufruf im Kopf von `tests/browser.mjs`): `boris` (Aussehen, Antippen, Ruhe), `haeuser` (Häuserreihe, 44 px, Geräte), `arten-oberflaeche` (Arten, Update von v33, „Tage offen“), `alle-arten` (v35, mit und ohne SQL, v34 daneben), `schneller` (auch mit `MAC=1`), `feinschliff`, `bande` (v38), `vergleich` (v39, 1 bis 50 Personen aus `tests/gruppe.mjs`), `rundgang` (v40; `neues: true` zeigt Rundgang und „Neu“, sonst gelten sie als gesehen), dazu `tests/tempo.mjs` (Wartezeiten, Bildrate). `BANDEN=1` stellt das neue SQL nach, `BREMSE=6` einen langsamen Rechner.
 - Tests für SQL (PGlite, Aufruf im Kopf der Datei): `erinnerung-sql`, `gewohnheiten-sql`, `challenge-sql`, `challenge-mitteilungen-sql`, `boris-sql` (zwei Zeiten, Zeitumstellung, Tag der Umstellung, v35), `alle-arten-sql` (Reihenfolge, Rechte, Erinnerung, Tag der Umstellung). Banden: `banden-sql` (Rechte, Austritt, Vorher/Nachher, Rückweg), `banden-laden-sql`, `sicherung-sql`, Messung `banden-messung.mjs` (10 000 Konten, 3 Mio. Einträge). Gleichzeitiges prüfen `gleichzeitig-sql` und `gleichzeitig-banden-sql` gegen echtes PostgreSQL, das geht nicht in der Sandbox.
-- Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `kater.js`, `rueckblick.js`, `vergleich.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen. Icons und Ladebild: `werkzeug/bilder.mjs`.
+- Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `kater.js`, `rueckblick.js`, `vergleich.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen, dazu ein Eintrag in `neues.js` (auch leer: `[]`). Welt- und Neues-Test melden, was fehlt. Icons und Ladebild: `werkzeug/bilder.mjs`.
 
 ## Aufgaben
 - [ ] Auf dem echten iPhone: Vergleich rollen (kommt und geht die Leiste ruhig?), Zweiervergleich, Ziel festlegen ➕ 2027-01-02
@@ -54,7 +58,8 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - [ ] iPhone: Update auf v34 prüfen, danach Homescreen-Symbol erneuern (Anleitung im PR) ➕ 2027-01-01
 - [ ] iPhone: Läuft das Wischen durch die Häuser flüssig? Gemessen ist nur im Browser am Mac ➕ 2027-01-01
 - [ ] iPhone: VoiceOver auf Start, Kalender und im Blatt ausprobieren ➕ 2027-01-01
-- [ ] Wenn alle auf v38 sind: `supabase/sperre-preise.sql` (Schritt 7), nach zwei Wochen Sicherung löschen (Schritt 8, Lucas) ➕ 2027-01-01
+- [ ] Nach zwei Wochen Sicherung löschen (Schritt 8, Lucas) ➕ 2027-01-01
+- [ ] Auf dem echten iPhone: „Neu“ nach dem Update, Fragezeichen auf allen Reitern, ganzer Rundgang, einmal mit VoiceOver ➕ 2027-01-02
 - [ ] Auf dem echten iPhone: Link der Bande öffnen und teilen. Er öffnet Safari, nicht die Homescreen-App, dort gibt man den Code ein ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: Kommen die Mitteilungen um 14:30 und 21:00 von „Boris“, und ersetzt die zweite die erste? Ist Boris im Kalender gut zu erkennen? ➕ 2027-01-01
 - [ ] `gleichzeitig-sql`, `gleichzeitig-banden-sql` und `banden-messung.mjs` gegen echtes PostgreSQL ausführen, noch nicht gelaufen ➕ 2027-01-01
@@ -70,30 +75,25 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - [ ] Am Mac mit dem echten Trackpad wischen: Schwung und Nachrollen, getestet ist bisher nur mit nachgestellten Ereignissen ➕ 2026-12-29
 
 ## Entscheidungen
+- 2027-01-02: Platz 1, 2, 2, 3 statt 1, 2, 2, 4 (Lucas). Wer die App schon nutzt, bekommt „Neu“, nicht den Rundgang, auch auf einem neuen Gerät. Ohne Netz oder nach einem Fehler startet nichts (Lucas).
 - 2027-01-02: Vergleich: Platz nur nach freien Tagen, Sortieren nach Serie oder Anzahl fällt weg. Der Vorschlag füllt den Mond, gefeiert wird nur ein festes Ziel. Nach einem Austritt fehlen die Tage im Mond, Gefeiertes bleibt gefeiert. Kommt jemand dazu, darf der Mond voll werden, gefeiert wird erst beim nächsten neuen freien Tag (Lucas).
 - 2027-01-01: Jede Person sieht nur die eigene Bande (Lucas). Reviews und private Orte bleiben in der Sortengruppe sichtbar, auch über Banden hinweg, dann ohne Namen. Orte „für alle“ gelten für die Bande.
 - 2027-01-01: Eine Challenge geht auch ohne Bande, allein. Sie kommt beim Gründen mit und ruht beim Beitreten. Austritt verlässt die laufende Challenge (Lucas), die letzte Person löst die Bande samt Challenges auf.
 - 2027-01-01: Änderungen erkennt ein Fingerabdruck statt einer Zähltabelle mit Auslösern: Beim Eintragen kann so nichts Zusätzliches schiefgehen.
 - 2027-01-01: Mitteilungen: Erst belegen, dann senden. Bricht ein Lauf ab, fehlt höchstens eine Portion, doppelt kommt nichts.
-- 2027-01-01: Aussehen: Ein Ausrutscher kostet eine Glanzstufe, nicht die ganze Serie. Die prägende Art wechselt erst bei zwei Tagen Vorsprung (Lucas). Gerechnet wird dafür vom ersten Eintrag an, nichts wird gespeichert, damit Boris auf jedem Gerät gleich aussieht.
-- 2027-01-01: Gras zeigt sich nur an roten Augen. Heute eingetragen heißt mindestens Stufe 1 bis Mitternacht, auch wenn nachts noch für gestern gezählt wird (Lucas).
 - 2027-01-01: Der Kater heißt Boris. Mitteilungen kommen von ihm, „Purrpose“ steht nie im Titel, weil iOS den App-Namen selbst dazuschreibt (Lucas).
 - 2027-01-01: Zwei feste Zeiten statt einer Auswahl, jede nur kurz gültig, nichts wird nachgeholt. Wer am Tag des Umbaus schon nach der alten Regel erinnert wurde, wird um 21:00 trotzdem gefragt (Lucas). Im Zweifel lieber keine als zwei im selben Fenster.
-- 2027-01-01: Im Kalender ist von Boris nur der Kopf zu sehen, mit zwei stehenden Ohren: Für die ganze Figur reicht der Platz auf keinem Gerät. Auf dem kleinen iPhone sind die Häuser dafür etwas höher, die Legende beginnt tiefer.
 - 2027-01-01: Die App heißt Purrpose. Repo, Adresse, Tabellen, Spalte `snoop`, Speicherschlüssel, Cache-Namen und die Funktion `erinnerung` behalten ihre alten Namen, sonst gingen Anmeldung, Mitteilungen oder wartende Einträge verloren (Lucas).
 - 2027-01-01: Keine Mitteilung nennt eine Art, auch nicht Einladung und Ende der Challenge. Die Art steht in der App auf der Einladung, bevor man zusagt (Lucas).
 - 2027-01-01: Höchstens eine Challenge zur gleichen Zeit je Bande, egal für welche Art (Lucas).
 - 2027-01-01: Gefeiert werden freie Tage in Folge, auch bei „höchstens X“. Der Hinweis zu Bier steht bei jedem Start und Mitmachen da, gemerkt wird nichts.
-- 2027-01-01: Schlafend ist der Kater nur nachts oder ohne Daten. Im Vergleich ist er bis zur Hälfte freier Tage müde (Lucas).
 - 2027-01-01: Auf den Häusern blättert Wischen nur durch die Tage, auch am Ende der Reihe. Heute steht rechts (Lucas).
-- 2027-01-01: „Ohne Ziel“ ist neutral: Vorhang zu, nur die Zahl. Nur „über der Grenze“ hat den Querbalken (Lucas).
 - 2027-01-01: Nichts zählt über Arten zusammen (Lucas). „Tage offen“ zählt Tage, auch wenn an einem mehrere Arten fehlen.
 - 2027-01-01: „Gestern“ (nachts) gibt es nur noch auf Start, direkt am Haus. Im Kalender tippt man den Tag an.
 - 2027-01-01: iOS wechselt Symbol und Namen einer Homescreen-App nicht von selbst (WebKit-Fehler 216197). Löschen und neu hinzufügen löscht den Gerätespeicher und das Abo.
 - 2027-01-01: Bei „höchstens X“ kommt heute erst in die Zielserie, wenn der Tag vorbei ist. Darüber beendet sie sofort. Bei „ganz aufhören“ zählt ein freier Tag gleich, wie die freie Serie.
 - 2027-01-01: Nachts bleibt der Kalendertag die Vorgabe, „Gestern“ gilt für alle Arten, bis 5 Uhr oder bis zum Neuöffnen (Lucas).
 - 2027-01-01: Ausschalten blendet aus. Wer eine Art nicht zählt, fehlt dort auch im Vergleich. Eine Art bleibt immer an. Eine laufende Challenge bleibt sichtbar, auch wenn ihre Art aus ist (Lucas).
-- 2027-01-01: Ausgaben stehen nur in der eigenen Ansicht und rechnen den Monat mit dem aktuellen Preis.
 - 2027-01-01: Keine Vibration am iPhone. Safari kennt `navigator.vibrate` nicht, der Umweg über einen versteckten Schalter ist laut mehreren Bibliotheken seit iOS 26.5 gesperrt, und die Homescreen-App verrät ihre iOS-Version nicht verlässlich.
 - 2027-01-01: Eine Mitteilung gehört zu dem Tag, an dem sie eintrifft. Das genügt, weil sie beim Versand nur bis Mitternacht gültig ist.
 - 2026-12-31: Scheitert das Laden, gelten Challenge-Ergebnis und „Tage offen“ wie bisher aus dem gemerkten Stand. Gewartet wird nur, solange der frische unterwegs ist.
