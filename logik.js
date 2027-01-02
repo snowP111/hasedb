@@ -134,7 +134,7 @@
   function vergleich(personen, n, h) {
     h = h || heute();
     const r = personen.map((p) => rauch(p.tage, h, p.vor));
-    const tage = r[0] ? r[0].letzteTage(n).map((t, i) => ({ iso: t.iso, datum: t.datum, werte: r.map((x) => x.letzteTage(n)[i].anzahl) })) : [];
+    const je = r.map((x) => x.letzteTage(n)), tage = je[0] ? je[0].map((t, i) => ({ iso: t.iso, datum: t.datum, werte: je.map((x) => x[i].anzahl) })) : [];   // je Person einmal, sonst rechnet die App bei 50 Personen Sekunden
     const summen = personen.map((_, pi) => tage.reduce((a, t) => a + (t.werte[pi] || 0), 0));
     const rauchfrei = personen.map((_, pi) => tage.filter((t) => t.werte[pi] === 0).length);
     const eingetragen = personen.map((_, pi) => tage.filter((t) => t.werte[pi] !== null).length);

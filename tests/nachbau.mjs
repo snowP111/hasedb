@@ -4,7 +4,7 @@ const j = (status, inhalt, kopf = {}) => ({ status, kopf: { 'content-type': 'app
 
 /** Funktionen aus supabase/umbau-banden.sql mit ihren Angaben (laden.test.mjs vergleicht sie mit dem SQL) */
 export const RUFE = { stand_laden: ['p_kennt', 'p_heute', 'p_arten'], preis_setzen: ['p_art', 'p_preis'], bande_gruenden: ['p_name', 'p_zeichen'], bande_ansehen: ['p_code'], bande_beitreten: ['p_code'], bande_verlassen: [], bande_entfernen: ['p_mitglied'],
-  bande_leitung_abgeben: ['p_mitglied'], bande_aendern: ['p_name', 'p_zeichen'], bande_code_neu: [] };
+  bande_leitung_abgeben: ['p_mitglied'], bande_aendern: ['p_name', 'p_zeichen'], bande_code_neu: [], bande_ziel_setzen: ['p_art', 'p_monat', 'p_tage'] };
 
 export class Nachbau {
   constructor(tabellen = {}) { this.tage = new Map(); this.tabellen = tabellen; this.protokoll = []; this.gesperrt = new Set(); this.vorher = null; this.umbau = true; this.alleArten = false; this.arten = new Map(); this.wahl = []; this.ziele = []; this.banden = null; }
@@ -83,7 +83,7 @@ export class Nachbau {
     const raus = (x) => { B.mitglieder = B.mitglieder.filter((y) => y !== x); if (!B.mitglieder.length) this.banden = this.banden.filter((y) => y !== B); else if (B.leitung === x) B.leitung = B.mitglieder[0]; };
     if (t === 'bande_verlassen') { raus(wer); return j(204, null); }
     if (!leitung) return nein('42501', 'Das darf nur die Leitung.', 403);
-    if (t === 'bande_entfernen') { raus(b.p_mitglied); B.code = neuerCode(); } else if (t === 'bande_leitung_abgeben') B.leitung = b.p_mitglied; else if (t === 'bande_aendern') { B.name = b.p_name.trim(); B.zeichen = b.p_zeichen; } else if (t === 'bande_code_neu') { B.code = neuerCode(); return j(200, B.code); }
+    if (t === 'bande_entfernen') { raus(b.p_mitglied); B.code = neuerCode(); } else if (t === 'bande_leitung_abgeben') B.leitung = b.p_mitglied; else if (t === 'bande_aendern') { B.name = b.p_name.trim(); B.zeichen = b.p_zeichen; } else if (t === 'bande_ziel_setzen') { B.ziele = (B.ziele || []).filter((z) => z.art !== b.p_art || z.monat !== b.p_monat); if (b.p_tage !== null) B.ziele.push({ art: b.p_art, monat: b.p_monat, tage: b.p_tage }); } else if (t === 'bande_code_neu') { B.code = neuerCode(); return j(200, B.code); }
     return j(204, null);
   }
   /** Antwort von stand_laden. Von den anderen kommt hier alles statt 90 Tage: Der Übertrag wird in banden-laden-sql.test.mjs geprüft. this.vor = { Konto: { vor, praegt } } legt ihn fest. */
@@ -101,7 +101,7 @@ export class Nachbau {
     }
     const challenges = (this.tabellen.challenges || []).filter((c) => c.ersteller === wer || leute.includes(c.ersteller)).slice(0, 2);
     return { heute: '', personen, sorten: teil({ hases: this.tabellen.hases || [], reviews: (this.tabellen.reviews || []).filter((r) => r.user_id === wer || gleiche.includes(r.user_id)) }, 'sorten'), challenges: JSON.parse(JSON.stringify(challenges)), gruppe: gleiche.length ? gleiche : [wer],
-      bande: B && { id: B.id, name: B.name, zeichen: B.zeichen, leitung: B.leitung, erstellt: '2027-01-01T00:00:00Z', code: B.code, mitglieder: [...B.mitglieder], ziele: [] } };
+      bande: B && { id: B.id, name: B.name, zeichen: B.zeichen, leitung: B.leitung, erstellt: '2027-01-01T00:00:00Z', code: B.code, mitglieder: [...B.mitglieder], ziele: [...(B.ziele || [])] } };
   }
   /** Wie umbau-alle-arten.sql: höchstens eine, die noch nicht ausgewertet ist. Ohne p_art (Browser mit v34) ist es Gras. */
   challenge(t, methode, u, wer, text) {

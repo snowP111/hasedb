@@ -168,7 +168,7 @@ F['Kater: Weniger Bewegung'] = async (ok) => {
 };
 F['Knopf: Challenge verlassen, Nachladen dazwischen'] = async (ok) => {
   const DB = datenbank(); DB.tabellen.challenges = [{ id: 'c1', ersteller: PATONG, beginn: iso(-2), dauer: 7, challenge_teilnahme: [{ user_id: LUCAS }] }]; const G = await auf({ DB }); await G.los(); await G.da(); await G.frisch(); await G.reiter('vergleich'); G.netz = { ms: 900, kbs: 1e5 }; G.rufe.length = 0;
-  await G.p.click('[data-ch="raus"]'); await pause(G, 400); await G.p.click('#bestaetigen-ja'); await pause(G, 900); await G.p.evaluate(() => { dispatchEvent(new Event('online')); }); await pause(G, 300); ok('Knopf wartet weiter', (await text(G, '[data-ch="raus"]')) === 'Wird verlassen …', await text(G, '#challenge'));
+  await G.p.click('#challenge [data-ch="auf"]'); await pause(G, 500); await G.p.click('[data-ch="raus"]'); await pause(G, 400); await G.p.click('#bestaetigen-ja'); await pause(G, 900); await G.p.evaluate(() => { dispatchEvent(new Event('online')); }); await pause(G, 300); ok('Knopf wartet weiter', (await text(G, '[data-ch="raus"]')) === 'Wird verlassen …', await text(G, '#ch-blatt'));
   await pause(G, 2600); ok('einmal geschickt, Knopf frei', G.rufe.filter((r) => r === 'DELETE challenge_teilnahme').length === 1 && (await text(G, '[data-ch="raus"]')) === 'Verlassen', G.rufe.join()); return G;
 };
 F['Knopf: Anmelden'] = async (ok) => {

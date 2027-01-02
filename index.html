@@ -15,23 +15,24 @@
 <!-- Web Awesome (Dialog, Drawer, Schalter, Auswahl): nur Theme + Loader, lokal in vendor/ -->
 <link rel="stylesheet" href="vendor/webawesome/styles/themes/default.css">
 <script type="module" src="vendor/webawesome/webawesome.loader.js" data-webawesome="vendor/webawesome/"></script>
-<link rel="stylesheet" href="style.css?v=38">
+<link rel="stylesheet" href="style.css?v=39">
 <!-- Ohne diese Liste fände der Browser die Module erst eins nach dem anderen -->
-<link rel="modulepreload" href="kater.js?v=38">
-<link rel="modulepreload" href="seiten.js?v=38">
-<link rel="modulepreload" href="wischen.js?v=38">
-<link rel="modulepreload" href="symbole.js?v=38">
-<link rel="modulepreload" href="griff.js?v=38">
-<link rel="modulepreload" href="gefuehl.js?v=38">
-<link rel="modulepreload" href="erinnerung.js?v=38">
-<link rel="modulepreload" href="ablage.js?v=38">
-<link rel="modulepreload" href="arten.js?v=38">
-<link rel="modulepreload" href="speichern.js?v=38">
-<link rel="modulepreload" href="warten.js?v=38">
-<link rel="modulepreload" href="rueckblick.js?v=38">
-<link rel="modulepreload" href="welt/formen.js?v=38">
-<link rel="modulepreload" href="welt/figur.js?v=38">
-<link rel="modulepreload" href="welt/haeuser.js?v=38">
+<link rel="modulepreload" href="kater.js?v=39">
+<link rel="modulepreload" href="seiten.js?v=39">
+<link rel="modulepreload" href="wischen.js?v=39">
+<link rel="modulepreload" href="symbole.js?v=39">
+<link rel="modulepreload" href="griff.js?v=39">
+<link rel="modulepreload" href="gefuehl.js?v=39">
+<link rel="modulepreload" href="erinnerung.js?v=39">
+<link rel="modulepreload" href="ablage.js?v=39">
+<link rel="modulepreload" href="arten.js?v=39">
+<link rel="modulepreload" href="vergleich.js?v=39">
+<link rel="modulepreload" href="speichern.js?v=39">
+<link rel="modulepreload" href="warten.js?v=39">
+<link rel="modulepreload" href="rueckblick.js?v=39">
+<link rel="modulepreload" href="welt/formen.js?v=39">
+<link rel="modulepreload" href="welt/figur.js?v=39">
+<link rel="modulepreload" href="welt/haeuser.js?v=39">
 <!-- Homescreen-App am iPhone: WebKit meldet die Höhe dort um die Statusleiste zu klein, darunter blieb ein leerer Streifen.
      Darum die Bildschirmhöhe direkt nehmen (--hoch), noch vor dem ersten Bild. -->
 <script>if (navigator.standalone) { const setz = () => { const q = innerWidth > innerHeight, s = q ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); document.documentElement.style.setProperty('--hoch', s + 'px'); }; setz(); addEventListener('resize', setz); }</script>
@@ -89,18 +90,24 @@
     </div>
   </section>
 
-  <!-- Vergleich: ein Turm je Person, ein Fenster je freiem Tag -->
+  <!-- Vergleich: oben die ersten drei als Türme unter dem Mond, darunter die anderen als Zeilen. Alles zur Bande steht hier -->
   <section class="ansicht werk" id="ansicht-vergleich" tabindex="-1" aria-label="Vergleich" hidden>
-    <div class="himmel" id="vergleich-himmel"></div>
-    <div class="szene" id="vergleich-szene">
-      <div class="meldungen"><button class="stand" hidden></button></div>
-      <ul class="tuerme" id="tuerme"></ul>
-      <div class="unten"><div class="wahl" id="vgl-wahl" hidden></div>
-        <div class="spanne" id="vgl-n" role="group" aria-label="Frei in so vielen Tagen"><span>Frei in</span><button data-n="7">7</button><button data-n="30">30</button><button data-n="90">90</button><span>Tagen</span></div></div>
+    <div class="v-links">
+      <div class="himmel" id="vergleich-himmel"></div>
+      <div class="szene" id="vergleich-szene">
+        <div class="meldungen"><button class="stand" hidden></button></div>
+        <button class="v-bande" id="v-kopf" data-bande="auf" hidden></button>
+        <div class="v-mond" id="v-mond"></div>
+        <ol class="tuerme" id="tuerme"></ol>
+        <div class="unten"><div class="wahl" id="vgl-wahl" hidden></div>
+          <div class="spanne" id="vgl-n" role="group" aria-label="Zeitraum in Tagen"><button data-n="7" aria-label="7 Tage">7</button><button data-n="30" aria-label="30 Tage">30</button><button data-n="90" aria-label="90 Tage">90</button><span aria-hidden="true">Tage</span></div>
+          <button class="v-mein" id="v-mein-fest" data-vgl="zu-mir" hidden></button></div>
+      </div>
     </div>
     <div class="platte">
-      <div class="kammer" id="challenge"></div>
-      <div class="kammer vergleich" id="vergleich"></div>
+      <div id="v-ohne" hidden></div>
+      <div class="v-paar"><div id="challenge"></div><div id="v-ziel"></div></div>
+      <div id="vergleich"></div>
     </div>
   </section>
 
@@ -122,7 +129,6 @@
           <p class="hinweis" id="gw-text"></p>
           <div id="gw-ziele"></div>
         </div>
-        <div class="kammer" id="bande" hidden></div>
         <div class="kammer">
           <label class="beschr" for="profil-name">Dein Name</label>
           <div class="leiste"><input class="eingabe" id="profil-name" maxlength="40" autocomplete="off"><button class="knopf voll" id="profil-speichern">Speichern</button></div>
@@ -256,6 +262,7 @@
 
 </main>
 <div id="oberkante"></div><div id="untergrund"></div>
+<button class="v-mein" id="v-mein" data-vgl="zu-mir" hidden></button>
 <nav class="reiter" id="reiter" aria-label="Ansichten"><i class="marke" id="marke"></i>
   <button data-ansicht="start" aria-label="Start"><span data-s="start"></span><span class="reiter-wort">Start</span></button>
   <button data-ansicht="kalender" aria-label="Kalender"><span data-s="kalender"></span><span class="reiter-wort">Kalender</span></button>
@@ -304,11 +311,11 @@
 
 <script src="vendor/supabase/supabase.js"></script>
 <script src="vendor/chartjs/chart.umd.min.js"></script>
-<script src="config.js?v=38"></script>
-<script src="logik.js?v=38"></script>
-<script src="graph.js?v=38"></script>
-<script src="karte.js?v=38"></script>
-<script type="module" src="kater.js?v=38"></script>
-<script type="module" src="app.js?v=38"></script>
+<script src="config.js?v=39"></script>
+<script src="logik.js?v=39"></script>
+<script src="graph.js?v=39"></script>
+<script src="karte.js?v=39"></script>
+<script type="module" src="kater.js?v=39"></script>
+<script type="module" src="app.js?v=39"></script>
 </body>
 </html>

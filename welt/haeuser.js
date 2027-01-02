@@ -1,7 +1,7 @@
 // Purrpose – Häuser, Fenster, Himmel, Türme und Dachboden (Entwurf A, entwurf/a-daecher.js). Nur Zeichnung: Jede Funktion bekommt fertige Zustände und gibt SVG zurück.
 // Kennungen heißen §…, erst einmal() aus figur.js macht sie eindeutig.
-import { n, wurf, licht, dunkel, zeichen, glas, WAND, DACH } from './formen.js?v=38';
-import { katerKopf } from './figur.js?v=38';
+import { n, wurf, licht, dunkel, zeichen, glas, WAND, DACH } from './formen.js?v=39';
+import { katerKopf } from './figur.js?v=39';
 
 /** Dach über einer Wand von x bis x + b, Unterkante y */
 export function dach(art, x, b, y, f, h = 56, strich = 8) {
@@ -104,6 +104,14 @@ export function turm(art, anzahl, nr, { b, sp, stufe }) {
   const h = 46 + Math.ceil(anzahl / sp) * stufe, schritt = Math.min(21, (b - 12) / sp), fb = schritt * 0.67, fh = Math.max(3.5, Math.min(20, stufe - Math.max(2.5, stufe * 0.28))), rx = (b - sp * schritt + schritt - fb) / 2;
   return `<svg class="turm" width="${n(b + 12)}" height="${n(h + 16)}" viewBox="-6 -16 ${n(b + 12)} ${n(h + 16)}" aria-hidden="true"><rect width="${n(b)}" height="${n(h)}" fill="${WAND[nr % 5]}"/><rect x="-6" y="-12" width="${n(b + 12)}" height="18" rx="7" fill="${DACH[nr % 5]}"/>${Array.from({ length: anzahl }, (_, q) => `<rect x="${n(rx + q % sp * schritt)}" y="${n(h - 26 - Math.floor(q / sp) * stufe - fh / 2)}" width="${n(fb)}" height="${n(fh)}" rx="${n(Math.min(4, fh / 2.5))}" fill="${licht(art)[1]}"/>`).join('')}</svg>`;
 }
+
+/** Der Mond füllt sich von rechts nach links. anteil 0 bis 1, g = Größe, hof = mit Schein darum */
+export function zielMond(anteil, g, hof = true) {
+  const a = Math.max(0, Math.min(1, anteil || 0)), rx = n(50 * Math.abs(1 - 2 * a));
+  return `<svg class="mond" width="${g}" height="${g}" viewBox="${hof ? '-64 -64 128 128' : '-52 -52 104 104'}" aria-hidden="true">${hof ? `<circle r="62" fill="#ffd76a" opacity="${n(0.05 + a * 0.15)}"/>` : ''}<circle r="50" fill="#5a4a9c"/>${a >= 1 ? '<circle r="50" fill="#ffdf8a"/>' : a > 0 ? `<path d="M0 -50A50 50 0 0 1 0 50A${rx} 50 0 0 ${a > 0.5 ? 1 : 0} 0 -50Z" fill="#ffdf8a"/>` : ''}<g fill="#000" opacity=".07"><circle cx="20" cy="-20" r="8"/><circle cx="26" cy="14" r="6"/><circle cx="-18" cy="10" r="9"/></g></svg>`;
+}
+/** Die goldene Fahne steht auf dem Turm von Platz 1, h = Höhe der Stange über dem Dach. Sie weht über dem Kopf des Katers, damit Hut und Ohren frei bleiben */
+export const fahne = (h) => `<svg class="v-fahne" width="52" height="${h}" viewBox="0 0 52 ${h}" aria-hidden="true"><rect x="2" y="2" width="5" height="${h}" rx="2.5" fill="#cfc8f2"/><path d="M7 4H48L40 15L48 26H7Z" fill="#ffcf4a"/><text x="23" y="21" text-anchor="middle" font-size="18" font-weight="700" fill="#4a2a13">1</text></svg>`;
 
 // ------------------------------------------------------------------ Dachboden
 const mond = (x, y) => `<circle cx="${n(x)}" cy="${y}" r="72" fill="#6a57b8"/><circle cx="${n(x)}" cy="${y}" r="60" fill="#1b1a55"/><circle cx="${n(x + 14)}" cy="${y - 10}" r="34" fill="#ffdf8a"/><path d="M${n(x)} ${y - 60}V${y + 60}M${n(x - 60)} ${y}H${n(x + 60)}" stroke="#6a57b8" stroke-width="8"/>`;
