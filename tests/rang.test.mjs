@@ -24,6 +24,16 @@ wahr('Namen sind Text', !/<img/.test(V.zeile(V.rangfolge(L, [p('<img src=x>', [0
   const frei = z([0, 0, 0, 0, 0, 0, 0]), zu = z([5, 5, 5, 5, 5, 5, 5]), offen = z([0, null, null, null, null, null, null]), drin = z([2, 2, 2, 2, 2, 2, 2], ziel); wahr('frei, in der Grenze, nicht frei und offen sind andere Formen', new Set([frei, drin, zu, offen].map(String)).size === 4, [frei, drin, zu, offen].join(' | '));
   const voll = V.streifen(V.rangfolge(L, [p('A', Array(90).fill(0))], 90, H).mit[0], 'gras'), halb = V.streifen(V.rangfolge(L, [p('A', Array.from({ length: 90 }, (_, i) => i % 2))], 90, H).mit[0], 'gras'); wahr('90 Tage: Füllhöhe zeigt die freien Tage', voll !== halb && (voll.match(/<path/g) || []).length === 3); }
 
+// Zweiervergleich: wer vorn liegt, Gleichstand, nichts eingetragen, Wochen
+{ const zwei = (a, b, n = 7) => { const r = V.rangfolge(L, [p('Du', a, { du: true }), p('A', b)], n, H), x = (k) => [...r.mit, ...r.leer].find((y) => y.name === k); return V.zeilenZwei(x('Du'), x('A')).map((z) => [z.k, ...z.werte, ...z.hell]); };
+  gleich('besser ist mehr frei, mehr Serie, weniger Schnitt', zwei([0, 0, 1], [0, 4, 4]), [['frei', 2, 1, true, false], ['serie', 2, 1, true, false], ['schnitt', 0.3, 2.7, true, false]]);
+  gleich('Gleichstand: beide hell', zwei([0, 2], [0, 2]), [['frei', 1, 1, true, true], ['serie', 1, 1, true, true], ['schnitt', 1, 1, true, true]]); gleich('beide ohne Serie: die Zeile fehlt', zwei([1, 1], [2, 0]).map((z) => z[0]), ['frei', 'schnitt']);
+  gleich('beide 0', zwei([1, 2], [2, 1]), [['frei', 0, 0, true, true], ['schnitt', 1.5, 1.5, true, true]]); gleich('fehlende Tage zählen nicht in den Schnitt', zwei([2, null, null, 2], [2, 2, 2, 2]).at(-1), ['schnitt', 2, 2, true, true]);
+  gleich('eine Person ohne Einträge: Schnitt offen, keine Seite leuchtet', zwei([1, 1], []).at(-1), ['schnitt', 1, null, false, false]); gleich('beide ohne Einträge', zwei([], []).at(-1), ['schnitt', null, null, false, false]); gleich('verglichen wird, was dasteht', zwei([...Array(29).fill(1), 2], Array(30).fill(1), 30).at(-1), ['schnitt', 1, 1, true, true]);
+  gleich('7 Tage je Tag, 30 und 90 je Woche, heute ganz rechts', [7, 30, 90].map((n) => V.gruppen(Array.from({ length: n }, (_, i) => i)).map((g) => g.length)), [Array(7).fill(1), [2, 7, 7, 7, 7], [6, ...Array(12).fill(7)]]);
+  gleich('Stelle im Haus: erster, letzter, daneben', [[22, 46], [146, 150], [-50, -50], [999, 999]].map(([x, y]) => V.tagBei(x, y, 30)), [0, 29, 0, 29]); gleich('7 Tage: die leere Ecke ist der letzte Tag', V.tagBei(146, 150, 7), 6);
+  const html = (n) => { const r = V.rangfolge(L, [p('Du', [0, null, 1], { du: true }), p('<b>A', [])], n, H); return V.duell(r.ich, r.leer[0], 'gras'); }; wahr('fehlende Tage am Namen', /2\/7/.test(html(7)) && /0\/7/.test(html(7)) && /2 von 7 Tagen eingetragen/.test(html(7))); wahr('Name ist Text', !/<b>A/.test(html(7).replace(/<b>&lt;/g, ''))); wahr('kein Urteil, keine Summe', !/schlecht|leider|geraucht|×/.test(html(7))); }
+
 // Gemeinsames Ziel
 const M = '2027-01';
 { const leute = [p('Du', [0, 0, 1]), p('A', Array(25).fill(0)), p('B', [0, 0, 0], { zaehlt: false })], g = V.gemeinsam(leute, [{ art: 'gras', monat: '2027-01-01', tage: 30 }], 'gras', M, iso(0)); gleich('nur dieser Monat, nur wer mitzählt', [g.summe, g.mit, g.ziel, g.vorschlag, g.geschafft], [22, 2, 30, false, false]);

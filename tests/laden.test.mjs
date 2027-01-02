@@ -9,7 +9,7 @@ const sort = (o) => (Array.isArray(o) ? o.map(sort) : o && typeof o === 'object'
 const DRITTE = '33333333-3333-4333-8333-333333333333';
 
 // Der Nachbau kennt dieselben Funktionen mit denselben Angaben wie das SQL, und die App ruft nur solche
-const sql = lies('supabase/umbau-banden.sql');
+const sql = lies('supabase/umbau-banden.sql') + lies('supabase/umbau-anstupsen.sql');
 for (const [f, a] of Object.entries(RUFE)) { const m = sql.match(new RegExp(`create or replace function public\\.${f}\\(([^]*?)\\)\\s*returns`)); ok('SQL: ' + f, !!m && gleich([...m[1].matchAll(/\bp_\w+/g)].map((x) => x[0]), a), m && m[1]); }
 for (const m of lies('app.js').matchAll(/rpc\('(\w+)'(?:, \{([^}]*)\})?/g)) if (m[1] !== 'challenge_starten') ok('App ruft ' + m[1], !!RUFE[m[1]] && [...(m[2] || '').matchAll(/(p_\w+):/g)].every((x) => RUFE[m[1]].includes(x[1])), m[2]);
 

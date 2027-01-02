@@ -34,8 +34,16 @@ export const hilfe = {
   vergleich: (lage) => [
     ...(lage.bande === 'keine' || lage.bande === 'allein' ? [bande(lage)] : [{ ziel: '#tuerme', text: 'Jedes Fenster ist ein freier Tag, das Schild ist der Platz. Tippe jemanden an, um euch zu vergleichen.' }]),
     { ziel: '#tuerme .v-meta:has(.v-serie):has(.v-fehlt), #tuerme .v-meta:has(.v-serie), #tuerme .v-meta:has(.v-fehlt), .v-liste .v-meta:has(.v-da)', text: lage.serie && lage.fehlt ? 'Der Blitz zählt freie Tage in Folge, beim Stift fehlen Einträge.' : lage.serie ? 'Der Blitz zählt freie Tage in Folge.' : 'Beim Stift fehlen Einträge.' },
+    { ziel: '.v-pfote', text: 'Der Pfotenabdruck heißt: Jemand aus deiner Bande feuert dich an.' },
     { ziel: '#v-mond:not(:empty)', text: 'Der Mond füllt sich mit euren freien Tagen. Gefeiert wird ein Ziel, das die Leitung festlegt.' },
     { ziel: '#challenge', text: 'In einer Challenge gewinnt, wer die meisten freien Tage schafft.' },
+  ],
+  /** Im Blatt zu zweit. fenster = Zustände, die dort zu sehen sind, ohne Balken: Über andere steht kein Urteil */
+  duell: (lage) => [
+    { ziel: '.d-fenster', text: `${liste(FENSTER.filter(([z]) => z !== 'drueber' && lage.fenster.some((x) => (x === 'drueber' ? 'zu' : x) === z)).map(([z, t]) => (z === 'offen' ? 'nur ein Rahmen heißt offen' : t)))}. Tippe einen Tag an oder zieh seitwärts.` },
+    { ziel: '.d-namen:has(.d-fehlt)', text: 'Beim Stift fehlen Einträge, daneben steht, wie viele Tage da sind.' },
+    { ziel: '.d-zeilen', text: 'Hell ist der bessere Wert. Beim Schnitt ist weniger besser, und es zählen nur eingetragene Tage.' },
+    { ziel: '#stups:not(:empty)', text: 'Schick einen von vier Sprüchen, je Person einmal am Tag. Nachts wartet er bis zum Morgen.' },
   ],
   ich: (lage) => [
     { ziel: '#ich-kater', text: `${lage.woher || 'Ich verändere mich mit deinen letzten 30 Tagen.'} Tippe mich an für Zubehör${lage.bande === 'da' ? ', deine Bande sieht mich auch so' : ''}.`, boris: false },

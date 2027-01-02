@@ -3,6 +3,11 @@
 Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß vorher HaseBau, Hasenbau und Hasezähler, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
+- v41 (2027-01-02): Zweiervergleich auf einen Blick, Anstupsen. **SQL nötig: `supabase/umbau-anstupsen.sql`** und die Funktion `erinnerung` ersetzen (`supabase/ANLEITUNG-ANSTUPSEN.md`, mit Rückweg). Alte und neue App und Funktion laufen mit altem und neuem SQL. Regeln in `DESIGN.md` (Abschnitt Zweiervergleich und Anstupsen).
+  - Zweiervergleich: `zeilenZwei` rechnet, `duell`, `ablesen`, `verlauf` in `vergleich.js` zeichnen. Plätze rechnen wie bisher.
+  - Anstupsen: Tabelle `anstupser`, nur über Funktionen erreichbar. Die App schickt die Nummer (1 bis 4), den Text setzt die Funktion ein. `SPRUECHE` steht in `bande.js` und `index.ts`, ein Test vergleicht.
+  - Versand: `anstupser_wartend` (8 bis 22 Uhr, noch dieselbe Bande, ungesehen, höchstens 24 Stunden alt) und `anstupser_portion` (eine Mitteilung je Person, gültig bis 22 Uhr). `erinnerung_laeufe` steht wortgleich in `umbau-banden.sql`. Austritt setzt `gesehen` statt zu löschen, sonst ginge mit Wiederkommen ein zweiter am selben Tag. Nach 30 Tagen löscht der Zeitplan `purrpose-anstupser-aufraeumen`.
+  - `geraete.anstupser`: leer = v41 hat dort noch nicht entschieden, dann kommt nichts. App: `holeStups`, `gruesse`, `zeichneStups`, `Z.stups` = null heißt Umbau fehlt oder keine Bande.
 - v40 (2027-01-02): Weniger Text, dafür Rundgang, Blatt „Neu“ und ein Fragezeichen je Reiter. Kein SQL nötig. Regeln in `DESIGN.md` („Text muss sich verdienen“, Abschnitt Rundgang).
   - `rundgang.js`: alle Sätze (`rundgang(lage)`, `hilfe`) und `Buehne`, ein `<dialog>` über der App. Ziele sind Auswahlen, die erste sichtbare Stelle zählt, Fehlendes wird übersprungen. Ändert sich eine Kennung in `index.html`, meldet es `tests/neues.test.mjs`.
   - `neues.js`: `NEUES` je Version, `wasZeigen` entscheidet. Schlüssel `hasezaehler.gesehen.<Konto>` = zuletzt gezeigte Version, 0 = neues Konto, Rundgang steht noch aus. Entschieden wird in `entscheide` erst nach erfolgreichem Laden, gezeigt in `ruhigerMoment`, `machPlatz` räumt für Mitteilung und Einladung.
@@ -47,12 +52,14 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - Challenge: `challenge()` in `logik.js`, `supabase/umbau-challenge.sql`. Rückblick: `rueckblick()` in `logik.js`, Bild in `rueckblick.js`.
 - Karte: MapLibre 5.24.1, lädt mit der Karte oder in Ruhe voraus (`darfVoraus`).
 - Tests ohne Browser: `node tests/<name>` für `logik.test.js`, `aussehen.test.mjs`, `graph.test.js`, `welt.test.mjs` (Häuser, Kater, Kontrast, Namen, Versionen), `wischen`, `ablage`, `arten`, `speichern`, `laden`, `erinnerung`, `rang` (Rechnung zum Vergleich), `neues` (je `.test.mjs`).
-- Tests im Browser (Aufruf im Kopf von `tests/browser.mjs`): `boris` (Aussehen, Antippen, Ruhe), `haeuser` (Häuserreihe, 44 px, Geräte), `arten-oberflaeche` (Arten, Update von v33, „Tage offen“), `alle-arten` (v35, mit und ohne SQL, v34 daneben), `schneller` (auch mit `MAC=1`), `feinschliff`, `bande` (v38), `vergleich` (v39, 1 bis 50 Personen aus `tests/gruppe.mjs`), `rundgang` (v40; `neues: true` zeigt Rundgang und „Neu“, sonst gelten sie als gesehen), dazu `tests/tempo.mjs` (Wartezeiten, Bildrate). `BANDEN=1` stellt das neue SQL nach, `BREMSE=6` einen langsamen Rechner.
-- Tests für SQL (PGlite, Aufruf im Kopf der Datei): `erinnerung-sql`, `gewohnheiten-sql`, `challenge-sql`, `challenge-mitteilungen-sql`, `boris-sql` (zwei Zeiten, Zeitumstellung, Tag der Umstellung, v35), `alle-arten-sql` (Reihenfolge, Rechte, Erinnerung, Tag der Umstellung). Banden: `banden-sql` (Rechte, Austritt, Vorher/Nachher, Rückweg), `banden-laden-sql`, `sicherung-sql`, Messung `banden-messung.mjs` (10 000 Konten, 3 Mio. Einträge). Gleichzeitiges prüfen `gleichzeitig-sql` und `gleichzeitig-banden-sql` gegen echtes PostgreSQL, das geht nicht in der Sandbox.
+- Tests im Browser (Aufruf im Kopf von `tests/browser.mjs`): `boris` (Aussehen, Antippen, Ruhe), `haeuser` (Häuserreihe, 44 px, Geräte), `arten-oberflaeche` (Arten, Update von v33, „Tage offen“), `alle-arten` (v35, mit und ohne SQL, v34 daneben), `schneller` (auch mit `MAC=1`), `feinschliff`, `bande` (v38), `vergleich` (v39 und v41, 1 bis 50 Personen aus `tests/gruppe.mjs`, `DB.stups` = Anstupser), `rundgang` (v40; `neues: true` zeigt Rundgang und „Neu“, sonst gelten sie als gesehen), dazu `tests/tempo.mjs` (Wartezeiten, Bildrate). `BANDEN=1` stellt das neue SQL nach, `BREMSE=6` einen langsamen Rechner.
+- Tests für SQL (PGlite, Aufruf im Kopf der Datei): `erinnerung-sql`, `gewohnheiten-sql`, `challenge-sql`, `challenge-mitteilungen-sql`, `boris-sql` (zwei Zeiten, Zeitumstellung, Tag der Umstellung, v35), `alle-arten-sql` (Reihenfolge, Rechte, Erinnerung, Tag der Umstellung). Anstupsen: `anstupsen-sql`. Banden: `banden-sql` (Rechte, Austritt, Vorher/Nachher, Rückweg), `banden-laden-sql`, `sicherung-sql`, Messung `banden-messung.mjs` (10 000 Konten, 3 Mio. Einträge). Gleichzeitiges prüfen `gleichzeitig-sql`, `gleichzeitig-banden-sql` und `gleichzeitig-anstupsen-sql` gegen echtes PostgreSQL, das geht nicht in der Sandbox.
 - Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `kater.js`, `rueckblick.js`, `vergleich.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen, dazu ein Eintrag in `neues.js` (auch leer: `[]`). Welt- und Neues-Test melden, was fehlt. Icons und Ladebild: `werkzeug/bilder.mjs`.
 
 ## Aufgaben
-- [ ] Auf dem echten iPhone: Vergleich rollen (kommt und geht die Leiste ruhig?), Zweiervergleich, Ziel festlegen ➕ 2027-01-02
+- [ ] `umbau-anstupsen.sql` ausführen und die Funktion `erinnerung` ersetzen (Lucas, Anleitung im PR) ➕ 2027-01-02
+- [ ] Auf dem echten iPhone mit zwei Konten: anstupsen, Mitteilung antippen, abends nach 22 Uhr (kommt sie um 8?). Über die Häuser ziehen, scrollen, Blatt zuwischen ➕ 2027-01-02
+- [ ] Auf dem echten iPhone: Vergleich rollen (kommt und geht die Leiste ruhig?), Ziel festlegen ➕ 2027-01-02
 - [ ] Auf dem echten iPhone: Läuft Boris flüssig, auch im Vergleich? Gemessen ist nur im Browser am Mac ➕ 2027-01-01
 - [ ] Nach ein paar Wochen: Passen die Grenzen 25, 50 und 75 % zum Gefühl? ➕ 2027-01-01
 - [ ] iPhone: Update auf v34 prüfen, danach Homescreen-Symbol erneuern (Anleitung im PR) ➕ 2027-01-01
@@ -62,34 +69,28 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - [ ] Auf dem echten iPhone: „Neu“ nach dem Update, Fragezeichen auf allen Reitern, ganzer Rundgang, einmal mit VoiceOver ➕ 2027-01-02
 - [ ] Auf dem echten iPhone: Link der Bande öffnen und teilen. Er öffnet Safari, nicht die Homescreen-App, dort gibt man den Code ein ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: Kommen die Mitteilungen um 14:30 und 21:00 von „Boris“, und ersetzt die zweite die erste? Ist Boris im Kalender gut zu erkennen? ➕ 2027-01-01
-- [ ] `gleichzeitig-sql`, `gleichzeitig-banden-sql` und `banden-messung.mjs` gegen echtes PostgreSQL ausführen, noch nicht gelaufen ➕ 2027-01-01
+- [ ] `gleichzeitig-sql`, `gleichzeitig-banden-sql`, `gleichzeitig-anstupsen-sql` und `banden-messung.mjs` gegen echtes PostgreSQL ausführen, noch nicht gelaufen ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: im Blatt schnell +1 tippen, nachts „Gestern“ am Haus wählen, „Tage offen“ durchgehen ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: „Probe schicken“, Mitteilung antippen, einmal mit offener und einmal mit geschlossener App. Kommt das Blatt mit dem richtigen Tag? Dazu Blatt am Kopf herunterziehen und die Symbole ansehen ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: App öffnen (sofort da?), Review speichern, abmelden, erste Karte. Zählt Safari beim Vorausladen und „Weniger Bewegung“ wie erwartet? ➕ 2026-12-31
 - [ ] Auf dem echten iPhone (Homescreen-App): „Meine Daten sichern“, beide Knöpfe. Kommt das Teilen-Menü und landet die Datei in „Dateien“? ➕ 2026-12-31
 - [ ] Auf dem echten iPhone: Flugmodus an, eintragen, App schließen, öffnen, Flugmodus aus. Kommt der Eintrag von selbst an? Danach denselben Tag am Mac und ohne Netz am iPhone ändern: Kommt die Rückfrage? ➕ 2026-12-31
 - [ ] Challenge mit zwei Konten: verlassen und löschen ➕ 2026-12-29
-- [ ] iPhone 13, Homescreen-App: Ist der leere Streifen unter der Tab-Leiste weg? Die App nimmt dort jetzt die Bildschirmhöhe (`--hoch`), auf dem Gerät noch nicht bestätigt ➕ 2026-12-28
-- [ ] Auf dem echten iPhone prüfen: Abstand der Leiste zum Home-Balken, Tastatur, Homescreen-Start ➕ 2026-12-28
-- [ ] Auf dem echten iPhone wischen: Gefühl und Flüssigkeit, schräge Wische (scrollt die Seite dabei mit?), Karte vom linken Rand in Safari (dort gibt es auch die Zurück-Geste), Karte noch sichtbar beim Zurückwischen ➕ 2026-12-29
-- [ ] Am Mac mit dem echten Trackpad wischen: Schwung und Nachrollen, getestet ist bisher nur mit nachgestellten Ereignissen ➕ 2026-12-29
+- [ ] iPhone 13, Homescreen-App: Ist der leere Streifen unter der Tab-Leiste weg? Die App nimmt dort jetzt die Bildschirmhöhe (`--hoch`), auf dem Gerät noch nicht bestätigt. Dazu Abstand der Leiste zum Home-Balken und Tastatur ➕ 2026-12-28
+- [ ] Auf dem echten iPhone wischen: Gefühl und Flüssigkeit, schräge Wische (scrollt die Seite dabei mit?), Karte vom linken Rand in Safari (dort gibt es auch die Zurück-Geste), Karte noch sichtbar beim Zurückwischen. Am Mac dasselbe mit dem echten Trackpad: Schwung und Nachrollen ➕ 2026-12-29
 
 ## Entscheidungen
+- 2027-01-02: Anstupsen braucht zwei Tipps (Knopf, Spruch). Der Schalter ist nach dem Update an, wo Mitteilungen schon an waren, sonst aus. Er betrifft nur die Mitteilung, der Pfotenabdruck in der App bleibt. Die Mitteilung verfällt um 22 Uhr, sonst stellte der Push-Dienst sie einem ausgeschalteten Handy nachts zu (Lucas).
 - 2027-01-02: Platz 1, 2, 2, 3 statt 1, 2, 2, 4 (Lucas). Wer die App schon nutzt, bekommt „Neu“, nicht den Rundgang, auch auf einem neuen Gerät. Ohne Netz oder nach einem Fehler startet nichts (Lucas).
 - 2027-01-02: Vergleich: Platz nur nach freien Tagen, Sortieren nach Serie oder Anzahl fällt weg. Der Vorschlag füllt den Mond, gefeiert wird nur ein festes Ziel. Nach einem Austritt fehlen die Tage im Mond, Gefeiertes bleibt gefeiert. Kommt jemand dazu, darf der Mond voll werden, gefeiert wird erst beim nächsten neuen freien Tag (Lucas).
 - 2027-01-01: Jede Person sieht nur die eigene Bande (Lucas). Reviews und private Orte bleiben in der Sortengruppe sichtbar, auch über Banden hinweg, dann ohne Namen. Orte „für alle“ gelten für die Bande.
 - 2027-01-01: Eine Challenge geht auch ohne Bande, allein. Sie kommt beim Gründen mit und ruht beim Beitreten. Austritt verlässt die laufende Challenge (Lucas), die letzte Person löst die Bande samt Challenges auf.
 - 2027-01-01: Änderungen erkennt ein Fingerabdruck statt einer Zähltabelle mit Auslösern: Beim Eintragen kann so nichts Zusätzliches schiefgehen.
 - 2027-01-01: Mitteilungen: Erst belegen, dann senden. Bricht ein Lauf ab, fehlt höchstens eine Portion, doppelt kommt nichts.
-- 2027-01-01: Der Kater heißt Boris. Mitteilungen kommen von ihm, „Purrpose“ steht nie im Titel, weil iOS den App-Namen selbst dazuschreibt (Lucas).
 - 2027-01-01: Zwei feste Zeiten statt einer Auswahl, jede nur kurz gültig, nichts wird nachgeholt. Wer am Tag des Umbaus schon nach der alten Regel erinnert wurde, wird um 21:00 trotzdem gefragt (Lucas). Im Zweifel lieber keine als zwei im selben Fenster.
 - 2027-01-01: Die App heißt Purrpose. Repo, Adresse, Tabellen, Spalte `snoop`, Speicherschlüssel, Cache-Namen und die Funktion `erinnerung` behalten ihre alten Namen, sonst gingen Anmeldung, Mitteilungen oder wartende Einträge verloren (Lucas).
-- 2027-01-01: Keine Mitteilung nennt eine Art, auch nicht Einladung und Ende der Challenge. Die Art steht in der App auf der Einladung, bevor man zusagt (Lucas).
 - 2027-01-01: Höchstens eine Challenge zur gleichen Zeit je Bande, egal für welche Art (Lucas).
 - 2027-01-01: Gefeiert werden freie Tage in Folge, auch bei „höchstens X“. Der Hinweis zu Bier steht bei jedem Start und Mitmachen da, gemerkt wird nichts.
-- 2027-01-01: Auf den Häusern blättert Wischen nur durch die Tage, auch am Ende der Reihe. Heute steht rechts (Lucas).
-- 2027-01-01: Nichts zählt über Arten zusammen (Lucas). „Tage offen“ zählt Tage, auch wenn an einem mehrere Arten fehlen.
-- 2027-01-01: „Gestern“ (nachts) gibt es nur noch auf Start, direkt am Haus. Im Kalender tippt man den Tag an.
 - 2027-01-01: iOS wechselt Symbol und Namen einer Homescreen-App nicht von selbst (WebKit-Fehler 216197). Löschen und neu hinzufügen löscht den Gerätespeicher und das Abo.
 - 2027-01-01: Bei „höchstens X“ kommt heute erst in die Zielserie, wenn der Tag vorbei ist. Darüber beendet sie sofort. Bei „ganz aufhören“ zählt ein freier Tag gleich, wie die freie Serie.
 - 2027-01-01: Nachts bleibt der Kalendertag die Vorgabe, „Gestern“ gilt für alle Arten, bis 5 Uhr oder bis zum Neuöffnen (Lucas).
@@ -97,7 +98,6 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - 2027-01-01: Keine Vibration am iPhone. Safari kennt `navigator.vibrate` nicht, der Umweg über einen versteckten Schalter ist laut mehreren Bibliotheken seit iOS 26.5 gesperrt, und die Homescreen-App verrät ihre iOS-Version nicht verlässlich.
 - 2027-01-01: Eine Mitteilung gehört zu dem Tag, an dem sie eintrifft. Das genügt, weil sie beim Versand nur bis Mitternacht gültig ist.
 - 2026-12-31: Scheitert das Laden, gelten Challenge-Ergebnis und „Tage offen“ wie bisher aus dem gemerkten Stand. Gewartet wird nur, solange der frische unterwegs ist.
-- 2026-12-31: Ein geleertes Review ist Löschen und wartet auf den Server.
 - 2026-12-31: Vorausgeladen werden MapLibre, Kartenstil mit Beschreibungen und Orte, nicht die Straßendaten (2,5 MB) und keine Kacheln. Safari nennt die Netzqualität nicht, dort zählt, ob der Stand in unter 1,5 s da war.
 - 2026-12-31: Heute zählt nicht als offen (der Tag läuft noch), Tage vor dem allerersten Eintrag auch nicht.
 - 2026-12-31: Die Sicherung enthält keine Challenges und keine fremden Reviews oder Orte. Sie braucht Netz, sonst wäre sie unbemerkt unvollständig.
@@ -108,7 +108,6 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - 2026-12-31: Aus einem gemerkten Stand von vor dem Ende einer Challenge zeigt die App kein Ergebnis, es könnten Einträge der anderen fehlen.
 - 2026-12-31: Rückblick des laufenden Monats vergleicht den Vormonat nur bis zum selben Tag (gestern, solange heute offen ist), sonst stünde ein halber Monat gegen einen ganzen. Abgeschlossene Monate vergleichen ganz.
 - 2026-12-29: „Neue Challenge“ verfällt um 22:00, „Challenge vorbei“ um Mitternacht. Wer nach 22:00 für denselben Tag startet, löst keine Mitteilung aus (Lucas).
-- 2026-12-29: Vorhandene Geräte bekamen „Challenges“ beim Umbau an, für neue ist es aus, bis jemand es einschaltet (Lucas).
 - 2026-12-29: Challenge: Niemand fliegt raus. Es zählen rauchfreie Tage, dann weniger fehlende Einträge, dann weniger geraucht, sonst gewinnen alle Gleichen (Lucas).
 - 2026-12-29: Verlassen und Löschen gehen nur bis zur Auswertung (12:00 am Folgetag), danach bleibt das Ergebnis stehen. Einträge ändern wirkt auch danach, ohne zweite Feier (Lucas).
 - 2026-12-29: „Höchstens eine“ ist eine Ausschlussregel über die Zeit vom Anlegen bis zur Auswertung. Ein eindeutiger Index ginge nicht, weil das Ende allein durch Zeitablauf kommt.

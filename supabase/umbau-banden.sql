@@ -627,14 +627,16 @@ language sql volatile security definer set search_path = '' as $$ select * from 
 /** Wie oft der Zeitplan die Funktion „erinnerung“ jetzt rufen soll: 0 = nichts fällig. Ein Lauf schafft etwa 400 Geräte, höchstens 20 Läufe je Minute */
 create or replace function public.erinnerung_laeufe(p_jetzt timestamptz default now()) returns integer
 language plpgsql stable security definer set search_path = '' as $$
-declare f record; n integer := 0;
+declare f record; n integer := 0; a integer := 0;
 begin
   select * into f from public.erinnerung_fenster(p_jetzt);
   if found then
     select count(*) into n from (select 1 from public.geraete g where g.erinnerung and (g.zuletzt_zeit is null or g.zuletzt_zeit < f.beginn)
       and (g.zuletzt_erinnert is null or g.zuletzt_erinnert < f.heute or g.seit < f.beginn) and public.erinnerung_offen(g.user_id, f.heute) limit 8000) x;
   end if;
-  return least(20, greatest(ceil(n / 400.0)::integer, (select ceil(count(*) / 30.0)::integer from public.challenge_faellig(p_jetzt))));
+  -- Anstupser gibt es erst mit umbau-anstupsen.sql. Mehr als ein Lauf bringt dort nichts, sie warten aufeinander
+  if to_regprocedure('public.anstupser_wartend(timestamptz)') is not null then execute 'select count(*) from (select 1 from public.anstupser_wartend($1) limit 1) x' into a using p_jetzt; end if;
+  return least(20, greatest(ceil(n / 400.0)::integer, a, (select ceil(count(*) / 30.0)::integer from public.challenge_faellig(p_jetzt))));
 end $$;
 
 -- ================================================================ Wer darf was aufrufen. Ohne Anmeldung nichts

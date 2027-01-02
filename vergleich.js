@@ -1,8 +1,9 @@
 /* Purrpose – Vergleich („Siegertreppe“): Rangfolge, gemeinsames Ziel und alle Zeichnungen dafür. Nur Rechnung und Text, die Oberfläche steht in app.js, Regeln in DESIGN.md.
  * Eine Person hier: { id, name, du, zaehlt, tage: { 'JJJJ-MM-TT': Anzahl }, vor, ziele, nr } für genau eine Art. Tests: tests/vergleich.test.mjs (Browser), tests/rang.test.mjs (Rechnung) */
-import { n as r1, licht, zeichenSvg, SYMBOL, DACH, WAND } from './welt/formen.js?v=40';
-import { turm, dach, fenster, zustand, zielMond, fahne } from './welt/haeuser.js?v=40';
-import { ARTEN } from './arten.js?v=40';
+import { n as r1, licht, zeichenSvg, SYMBOL, DACH, WAND } from './welt/formen.js?v=41';
+import { turm, dach, fenster, zustand, zielMond, fahne } from './welt/haeuser.js?v=41';
+import { ARTEN } from './arten.js?v=41';
+import { motivSvg } from './bande.js?v=41';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'], WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -67,11 +68,13 @@ export function feierPruefen(g, alt, bekannt) {
 }
 
 // ------------------------------------------------------------------ Teile
+/** Jemand hat dich angestupst */
+const abdruck = `<span class="v-pfote">${motivSvg('pfote')}</span>`;
 const katerPlatz = (p) => `<span class="v-kater" data-kater="${esc(p.id)}"></span>`;
 /** Die ruhige Zeile: Blitz = Serie ab 2, Stift = vergangene Tage fehlen. Die genauen Zahlen stehen im Zweiervergleich und in der Ansage. Auf dem Turm bleibt sie auch leer stehen, damit alle gleich hoch sind */
 const meta = (p) => `<span class="v-meta">${p.da ? `${p.serie > 1 ? `<span class="v-da v-serie">${SYMBOL.blitz}${p.serie}</span>` : ''}${p.luecke ? `<span class="v-da v-fehlt">${SYMBOL.stift}</span>` : ''}` : '<span>Noch nichts eingetragen</span>'}</span>`;
 const platzSchild = (p) => (zeigtPlatz(p) ? `<em${p.platz === 1 ? ' class="eins"' : ''}>${p.platz}</em>` : '');
-export const ansage = (p, tun = true) => `${p.du ? 'Du' : p.name}: ${[zeigtPlatz(p) && platzText(p), p.da ? freiText(p.frei) : 'noch nichts eingetragen', p.serie > 1 && `Serie ${p.serie}`, p.da && p.luecke && `${p.da} von ${p.n} Tagen eingetragen`].filter(Boolean).join(', ')}.${!tun ? '' : p.du ? ' Boris antippen' : ' Mit dir vergleichen'}`;
+export const ansage = (p, tun = true) => `${p.du ? 'Du' : p.name}: ${[zeigtPlatz(p) && platzText(p), p.da ? freiText(p.frei) : 'noch nichts eingetragen', p.serie > 1 && `Serie ${p.serie}`, p.da && p.luecke && `${p.da} von ${p.n} Tagen eingetragen`].filter(Boolean).join(', ')}.${p.pfote ? ` ${p.pfote}.` : ''}${!tun ? '' : p.du ? ' Boris antippen' : ' Mit dir vergleichen'}`;
 
 /** Kleines Fenster in den Zeilen, dieselbe Sprache wie auf Start: frei = helles Fenster mit Kreuz, in der Grenze = Vorhang halb zu, nicht frei = Vorhang zu, offen = nur der Umriss.
  * Alle Fenster eines Zustands sind zusammen eine Form, sonst wären es bei 50 Personen 1500 einzelne */
@@ -104,7 +107,7 @@ export function streifen(p, art) {
 }
 const knopf = (p, klasse, innen) => `<button type="button" class="${klasse}${p.du ? ' du' : ''}" data-person="${esc(p.id)}" aria-label="${esc(ansage(p))}">${innen}</button>`;
 const wer = (p) => (p.du ? 'Du' : p.name);
-export const zeile = (p, art) => `<li>${knopf(p, 'v-zeile', `${katerPlatz(p)}<span class="v-wer"><b><span>${esc(wer(p))}</span>${platzSchild(p)}</b>${p.da ? streifen(p, art) : ''}${meta(p)}</span>${p.da ? `<strong>${p.frei}</strong>` : ''}`)}</li>`;
+export const zeile = (p, art) => `<li>${knopf(p, 'v-zeile', `${katerPlatz(p)}<span class="v-wer"><b><span>${esc(wer(p))}</span>${platzSchild(p)}${p.pfote ? abdruck : ''}</b>${p.da ? streifen(p, art) : ''}${meta(p)}</span>${p.da ? `<strong>${p.frei}</strong>` : ''}`)}</li>`;
 const LUECKE = '<li class="v-luecke" aria-hidden="true"><i></i><i></i><i></i></li>';
 
 /** Unter den Türmen: erst alle mit Platz, dann wer noch nichts eingetragen hat, am Ende ruhig die anderen */
@@ -117,52 +120,99 @@ export function liste(r, art, alle) {
 /** Die ersten drei: zweiter, erster, dritter. Bei Gleichstand sind die Türme gleich hoch und tragen dieselbe Zahl. max = Platz für einen Turm */
 export function tuerme(r, art, { b, max, kb }) {
   const oben = r.mit.slice(0, aufTuermen(r.mit)), [x, y, z, q] = oben, n = r.ich ? r.ich.n : 30, sp = n > 30 ? Math.floor((b - 12) / 11) : n > 7 ? (b > 84 ? 4 : 3) : 2, stufe = Math.max(4, Math.min(34, (max - 76) / Math.ceil(n / sp)));
-  return [y, x, z, q].filter(Boolean).map((p) => `<li style="width:${b + 14}px">${knopf(p, 'v-turm', `<span class="v-bau"><span class="v-oben${p.platz === 1 ? ' vorn' : ''}" style="width:${b}px">${p.platz === 1 ? fahne(Math.round(kb * 1.16) + 34) : ''}<span class="v-kater" data-kater="${esc(p.id)}" style="width:${kb}px"></span></span>${turm(art, p.frei, p.nr, { b, sp, stufe, platz: zeigtPlatz(p) ? p.platz : 0 })}</span><span class="schrift"><strong>${p.frei}</strong><b>${esc(wer(p))}</b>${p.da ? meta(p) : '<span class="v-meta"></span>'}</span>`)}</li>`).join('');
+  return [y, x, z, q].filter(Boolean).map((p) => `<li style="width:${b + 14}px">${knopf(p, 'v-turm', `<span class="v-bau"><span class="v-oben${p.platz === 1 ? ' vorn' : ''}" style="width:${b}px">${p.platz === 1 ? fahne(Math.round(kb * 1.16) + 34) : ''}<span class="v-kater" data-kater="${esc(p.id)}" style="width:${kb}px"></span></span>${turm(art, p.frei, p.nr, { b, sp, stufe, platz: zeigtPlatz(p) ? p.platz : 0, pfote: !!p.pfote })}</span><span class="schrift"><strong>${p.frei}</strong><b>${esc(wer(p))}</b>${p.da ? meta(p) : '<span class="v-meta"></span>'}</span>`)}</li>`).join('');
 }
 /** Noch niemand daneben: zwei dunkle Dächer, auf denen Platz ist */
 export const freierTurm = (b, h) => `<li class="v-frei" aria-hidden="true" style="width:${b + 14}px"><svg width="${b + 12}" height="${h}" viewBox="-6 0 ${b + 12} ${h}"><rect y="8" width="${b}" height="${h}" fill="#221f5c"/><rect x="-6" width="${b + 12}" height="18" rx="7" fill="#4a4199"/></svg></li>`;
 /** Der eigene Platz in einer Zeile */
-export const meinPlatz = (p, bild) => `<span class="v-kater">${bild}</span><b>${!p.da ? 'Noch nichts eingetragen' : p.platz ? `Platz ${p.platz}` : 'Noch ohne Platz'}</b>${p.da ? `<span>${freiText(p.frei)}</span>` : ''}`;
+export const meinPlatz = (p, bild) => `<span class="v-kater">${bild}</span><b>${!p.da ? 'Noch nichts eingetragen' : p.platz ? `Platz ${p.platz}` : 'Noch ohne Platz'}${p.pfote ? abdruck : ''}</b>${p.da ? `<span>${freiText(p.frei)}</span>` : ''}`;
 export const zielKarte = (g, leitung) => { const innen = `${zielMond(g.summe / g.ziel, 44, false)}<span><b>${g.summe} von ${g.ziel}</b><small>zusammen ${ARTEN[g.art].ohne} im ${monatName(g.monat)}${g.vorschlag ? ', Vorschlag' : g.geschafft ? ', geschafft' : ''}</small></span>`; return leitung ? `<button type="button" class="v-karte" data-bande="ziel">${innen}${SYMBOL.rechts}</button>` : `<div class="v-karte">${innen}</div>`; };
 
 // ------------------------------------------------------------------ Zweiervergleich: zwei Häuser, darin ein Fenster je Tag
-const ICHF = '#ffdf8a', DUF = '#9f92f2', komma = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
+const ICHF = '#ffdf8a', DUF = '#b3a4ff', LEISE = ['#a8997f', '#8b80d6'], komma = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
 /** In der Grenze und darüber sehen hier aus wie auf Start, nur ohne den Balken: Über andere steht kein Urteil */
 const ruhig = (z) => (z === 'drueber' ? 'zu' : z);
 /** Jedes Fenster gibt es einmal als Vorlage, danach nur noch <use> */
 export const vorlagen = (art) => `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${['frei', 'drin', 'zu', 'offen'].map((z, i) => `<symbol id="vgl-w-${z}" viewBox="-2 -2 34 42">${z === 'offen' ? '<path d="M1.5 36.5V11Q1.5 1.5 15 1.5Q28.5 1.5 28.5 11V36.5Z" fill="none" stroke="#a79fdc" stroke-width="2.6"/>' : fenster(art, z, 30, 38, { k: 'v' + i })}</symbol>`).join('')}</svg>`;
+/** Lage der Fenster in einem Haus, auch zum Ablesen mit dem Finger */
+const HAUS = { b: 138, B: 158, dh: 34, H: 158 };
+const raster = (n) => { const sp = n > 30 ? 10 : n > 7 ? 6 : 4, zeilen = Math.ceil(n / sp); return { sp, zeilen, sx: (HAUS.b - 22) / sp, sy: (HAUS.H - HAUS.dh - 20) / zeilen }; };
+/** Welcher Tag liegt an dieser Stelle im Haus? x und y in Einheiten der Zeichnung, daneben gilt das nächste Fenster */
+export function tagBei(x, y, n) { const r = raster(n), zw = (w, m) => Math.max(0, Math.min(m, Math.floor(w))); return Math.min(n - 1, zw((y - HAUS.dh - 10) / r.sy, r.zeilen - 1) * r.sp + zw((x - 21) / r.sx, r.sp - 1)); }
 function haus(p, art, nr) {
-  const b = 138, B = b + 20, dh = 34, wand = 124, H = dh + wand, sp = p.n > 30 ? 10 : p.n > 7 ? 6 : 4, zeilen = Math.ceil(p.n / sp), sx = (b - 22) / sp, sy = (wand - 20) / zeilen, g = Math.min(sx * 0.9, sy * 0.92 * 0.81), v = g * 42 / 34;
+  const { b, B, dh, H } = HAUS, { sp, sx, sy } = raster(p.n), g = Math.min(sx * 0.9, sy * 0.92 * 0.81), v = g * 42 / 34;
   const f = p.tag.map(({ z }, i) => `<use href="#vgl-w-${ruhig(z)}" x="${r1(21 + (i % sp) * sx + (sx - g) / 2)}" y="${r1(dh + 10 + Math.floor(i / sp) * sy + (sy - v) / 2)}" width="${r1(g)}" height="${r1(v)}"/>`).join('');
-  return `<svg width="${B}" height="${H}" viewBox="0 0 ${B} ${H}" aria-hidden="true"><rect x="${r1(10 + b * 0.74)}" y="4" width="16" height="${dh}" rx="5" fill="${p.du ? '#b8518a' : DACH[(nr + 1) % 5]}"/><rect x="10" y="${dh - 8}" width="${b}" height="${wand + 8}" fill="${p.du ? '#423a96' : WAND[nr % 5]}"/>${dach(p.du ? 1 : [0, 2, 3, 1][nr % 4], 10, b, dh, p.du ? '#e0685f' : DACH[1 + nr % 4], dh - 6)}${f}</svg>`;
+  return `<svg width="${B}" height="${H}" viewBox="0 0 ${B} ${H}" aria-hidden="true"><rect x="${r1(10 + b * 0.74)}" y="4" width="16" height="${dh}" rx="5" fill="${p.du ? '#b8518a' : DACH[(nr + 1) % 5]}"/><rect x="10" y="${dh - 8}" width="${b}" height="${H - dh + 8}" fill="${p.du ? '#423a96' : WAND[nr % 5]}"/>${dach(p.du ? 1 : [0, 2, 3, 1][nr % 4], 10, b, dh, p.du ? '#e0685f' : DACH[1 + nr % 4], dh - 6)}${f}<rect class="d-wahl" width="${r1(g + 2)}" height="${r1(v + 2)}" rx="${r1(g * 0.3)}" fill="none" stroke="#fff4dc" stroke-width="2.4" hidden/></svg>`;
 }
-export function duell(ich, p, art) {
-  const T = ARTEN[art], zahl = (t, a, b) => `<div><dd>${a}</dd><dt>${t}</dt><dd>${b}</dd></div>`, zst = new Set([...ich.tag, ...p.tag].map((t) => ruhig(t.z)));
-  const kopf = `<div class="d-bild">${[ich, p].map((x) => `<div><button type="button" class="v-kater kater-tipp" data-kater="${esc(x.id)}"></button>${haus(x, art, x.nr)}</div>`).join('')}</div><div class="d-namen"><b><i style="background:${ICHF}"></i>Du</b><b>${esc(p.name)}<i style="background:${DUF}"></i></b></div>
-    <p class="d-legende">${[['frei', 'frei'], ['drin', 'in der Grenze'], ['zu', 'nicht frei'], ['offen', 'offen']].filter(([z]) => zst.has(z)).map(([z, t]) => `<span><svg width="17" height="21" aria-hidden="true"><use href="#vgl-w-${z}" width="17" height="21"/></svg>${t}</span>`).join('')}</p>`;
-  if (!p.da) return `${vorlagen(art)}${kopf}<p class="d-leer">Noch nichts eingetragen</p>`;
-  return `${vorlagen(art)}${kopf}<dl class="d-zahlen">${zahl('freie Tage', ich.frei, p.frei)}${zahl(SYMBOL.blitz + 'Serie', ich.serie, p.serie)}${ich.luecke || p.luecke ? zahl(SYMBOL.stift + 'eingetragen', `${ich.da}/${ich.n}`, `${p.da}/${p.n}`) : ''}${zahl(T.getan, `${ich.summe}×`, `${p.summe}×`)}</dl>
-    <h3>Pro Tag</h3><div id="vgl-tag"></div><h3>Schnitt je Wochentag</h3><div id="vgl-woche">${wochentage(ich, p)}</div>`;
+/** Schnitt der eingetragenen Tage, damit fehlende Einträge das Bild nicht verschieben. null = nichts eingetragen */
+const schnitt = (tag) => { const t = tag.filter((x) => x.wert !== null); return t.length ? t.reduce((a, x) => a + x.wert, 0) / t.length : null; };
+const rund = (x) => (x === null ? null : Math.round(x * 10) / 10), zahlen = (x) => (x === null ? '–' : komma(x));
+/** Die Zeilen: freie Tage, Serie (fehlt, wenn beide 0 haben), Schnitt. hell = wer den besseren Wert hat, bei Gleichstand beide. Ist ein Schnitt unbekannt, leuchtet keiner.
+ * Verglichen wird, was dasteht: gerundet auf eine Stelle */
+export function zeilenZwei(ich, p) {
+  const z = (k, name, a, b, weniger) => ({ k, name, werte: [a, b], hell: a === null || b === null ? [false, false] : [weniger ? a <= b : a >= b, weniger ? b <= a : b >= a] });
+  return [z('frei', 'freie Tage', ich.frei, p.frei), ...(ich.serie || p.serie ? [z('serie', 'Serie', ich.serie, p.serie)] : []), z('schnitt', 'Schnitt pro Tag', rund(schnitt(ich.tag)), rund(schnitt(p.tag)), true)];
 }
-const datum = (iso) => new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8)), dm = (d) => `${d.getDate()}.${d.getMonth() + 1}.`;
-/** Schnitt der eingetragenen Tage im Zeitraum, damit fehlende Einträge das Bild nicht verschieben */
+/** Zwei Balken von der Mitte nach außen, im selben Maß */
+function zweiZeile({ k, name, werte, hell }, p) {
+  const m = Math.max(...werte.map((x) => x || 0)), balken = (i) => `<u><i style="width:${werte[i] ? Math.max(2, r1(werte[i] / m * 100)) : 0}%;background:${hell[i] ? [ICHF, DUF][i] : LEISE[i]}"></i></u>`, wert = (i) => `<b${hell[i] ? ' class="hell"' : ''}>${zahlen(werte[i])}</b>`, sagt = (x) => (x === null ? 'nichts eingetragen' : komma(x));
+  return `<li data-zeile="${k}"><span class="nur-vorlesen">${name}: du ${sagt(werte[0])}, ${esc(p.name)} ${sagt(werte[1])}</span><div aria-hidden="true">${wert(0)}<span>${k === 'serie' ? SYMBOL.blitz : ''}${name}</span>${wert(1)}</div><div class="d-balken" aria-hidden="true">${balken(0)}${balken(1)}</div></li>`;
+}
+/** Die Namen bleiben beim Scrollen oben stehen. Im Feld daneben steht der Stift, wenn Tage fehlen, und beim Ablesen der Wert des Tages */
+const fehltText = (x) => (x.luecke ? `<span class="nur-vorlesen">, ${x.da} von ${x.n} Tagen eingetragen</span><span class="d-fehlt" aria-hidden="true">${SYMBOL.stift}${x.da}/${x.n}</span>` : '');
+export function duell(ich, p, art, unten = '') {
+  return `${vorlagen(art)}<div class="d-bild" data-griff>${[ich, p].map((x) => `<div><button type="button" class="v-kater kater-tipp" data-kater="${esc(x.id)}"></button>${haus(x, art, x.nr)}</div>`).join('')}<div class="d-fenster" tabindex="0" role="slider" aria-label="Tag ablesen" aria-valuemin="1" aria-valuemax="${ich.n}" aria-valuenow="${ich.n}" aria-valuetext="Noch kein Tag gewählt"></div></div>
+    <div class="d-namen"><div><i style="background:${ICHF}"></i><b>Du</b><span class="d-neben">${fehltText(ich)}</span></div><time aria-hidden="true"></time><div><span class="d-neben">${fehltText(p)}</span><b>${esc(p.name)}</b><i style="background:${DUF}"></i></div></div>
+    <ul class="d-zeilen">${zeilenZwei(ich, p).map((z) => zweiZeile(z, p)).join('')}</ul>${unten}
+    <details class="mehr d-verlauf"><summary><h3>Verlauf</h3>${SYMBOL.unten}</summary><h3>${ich.n > 7 ? 'Schnitt je Woche' : 'Pro Tag'}</h3><div id="vgl-tag"></div><h3>Schnitt je Wochentag</h3><div id="vgl-woche">${wochentage(ich, p)}</div></details>`;
+}
+const datum = (iso) => new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8)), dm = (d) => `${d.getDate()}.${d.getMonth() + 1}.`, tagText = (iso) => { const d = datum(iso); return `${WT[d.getDay()]}, ${dm(d)}`; };
+const wert = (x) => (x === null ? 'offen' : x ? `${x}×` : 'frei');
 function wochentage(ich, p) {
-  const schnitt = (x, wt) => { const t = x.tag.filter((a) => a.wert !== null && datum(a.iso).getDay() === wt); return t.length ? t.reduce((a, y) => a + y.wert, 0) / t.length : null; };
-  const t = [1, 2, 3, 4, 5, 6, 0].map((wt) => [WT[wt], schnitt(ich, wt), schnitt(p, wt)]), mx = Math.max(0.1, ...t.flatMap((x) => [x[1] || 0, x[2] || 0])), balken = (v, f) => `<span><i style="width:${v ? Math.max(3, r1(v / mx * 100)) : 0}%;background:${f}"></i></span>`, txt = (v) => (v === null ? '–' : komma(v));
-  return `<ul class="d-woche">${t.map(([w, a, b]) => `<li aria-label="${w}: du ${txt(a)}, ${esc(p.name)} ${txt(b)}"><b>${txt(a)}</b>${balken(a, ICHF)}<em>${w}</em>${balken(b, DUF)}<b>${txt(b)}</b></li>`).join('')}</ul>`;
+  const am = (x, wt) => schnitt(x.tag.filter((a) => datum(a.iso).getDay() === wt));
+  const t = [1, 2, 3, 4, 5, 6, 0].map((wt) => [WT[wt], am(ich, wt), am(p, wt)]), mx = Math.max(0.1, ...t.flatMap((x) => [x[1] || 0, x[2] || 0])), balken = (v, f) => `<u><i style="width:${v ? Math.max(3, r1(v / mx * 100)) : 0}%;background:${f}"></i></u>`;
+  return `<ul class="d-woche">${t.map(([w, a, b]) => `<li><span class="nur-vorlesen">${w}: du ${zahlen(a)}, ${esc(p.name)} ${zahlen(b)}</span><b aria-hidden="true">${zahlen(a)}</b>${balken(a, ICHF)}<em aria-hidden="true">${w}</em>${balken(b, DUF)}<b aria-hidden="true">${zahlen(b)}</b></li>`).join('')}</ul>`;
 }
-/** Gespiegelt: du nach oben, die andere Person nach unten, beide im selben Maß. Antippen, ziehen oder Pfeiltasten lesen einen Tag ab */
-export function tagesbild(el, ich, p) {
-  const W = el.clientWidth, n = ich.n, zwei = [ich, p], max = Math.max(1, ...zwei.flatMap((x) => x.tag.map((t) => t.wert || 0))), H = 196, L0 = 22, m = 88, hh = 72, sx = (W - L0) / n, b = Math.min(24, Math.max(2, sx - 2)); if (!W) return;
-  const teil = (wert, i, k) => { if (wert === null) return ''; const x = L0 + i * sx + (sx - b) / 2, h = wert / max * hh, oben = !k, r = Math.min(4, b / 2, h); if (!wert) return `<circle cx="${r1(x + b / 2)}" cy="${oben ? m - 7 : m + 7}" r="${r1(Math.min(3, Math.max(1.3, b / 2)))}" fill="#fff4dc"/>`;
-    return oben ? `<path d="M${r1(x)} ${m - 2}V${r1(m - 2 - h + r)}q0 -${r1(r)} ${r1(r)} -${r1(r)}h${r1(b - 2 * r)}q${r1(r)} 0 ${r1(r)} ${r1(r)}V${m - 2}Z" fill="${ICHF}"/>` : `<path d="M${r1(x)} ${m + 2}V${r1(m + 2 + h - r)}q0 ${r1(r)} ${r1(r)} ${r1(r)}h${r1(b - 2 * r)}q${r1(r)} 0 ${r1(r)} -${r1(r)}V${m + 2}Z" fill="${DUF}"/>`; };
-  const achse = [0, Math.floor((n - 1) / 2), n - 1].map((i, k) => `<text x="${r1(k === 0 ? L0 : k === 2 ? W : L0 + (i + 0.5) * sx)}" y="${H - 4}" text-anchor="${['start', 'middle', 'end'][k]}">${k === 2 ? 'heute' : dm(datum(ich.tag[i].iso))}</text>`).join(''), linie = (y) => `<path d="M${L0} ${y}H${W}" stroke="#fff4dc" stroke-opacity=".13"/>`;
-  el.innerHTML = `<p class="d-lesen" aria-hidden="true"></p><svg class="d-chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" tabindex="0" role="slider" aria-label="Tag ablesen" aria-valuemin="1" aria-valuemax="${n}"><rect class="d-wahl" y="6" width="${r1(Math.max(sx, 6))}" height="${H - 26}" rx="4" fill="#fff4dc" opacity=".13"/>${linie(m - 2 - hh)}${linie(m + 2 + hh)}<path d="M${L0} ${m}H${W}" stroke="#fff4dc" stroke-opacity=".45"/><text x="0" y="${m - 2 - hh + 5}">${max}</text><text x="0" y="${m + 5}">0</text><text x="0" y="${m + 2 + hh + 5}">${max}</text>${ich.tag.map((t, i) => teil(t.wert, i, 0) + teil(p.tag[i].wert, i, 1)).join('')}${achse}</svg><p class="d-legende"><span><i style="background:${ICHF}"></i>Du</span><span><i style="background:${DUF}"></i>${esc(p.name)}</span><span><i class="punkt"></i>frei</span></p>`;
-  const svg = el.querySelector('svg'), lesen = el.querySelector('.d-lesen'), w = (x) => (x === null ? 'offen' : x ? `${x}×` : 'frei'); let nun = n - 1;
-  const zeige = (i) => { nun = Math.max(0, Math.min(n - 1, i)); const d = datum(ich.tag[nun].iso); lesen.innerHTML = `<b>${WT[d.getDay()]}, ${dm(d)}</b><span>Du ${w(ich.tag[nun].wert)}</span><span>${esc(p.name)} ${w(p.tag[nun].wert)}</span>`; svg.querySelector('.d-wahl').setAttribute('x', r1(L0 + nun * sx - (Math.max(sx, 6) - sx) / 2)); svg.setAttribute('aria-valuenow', nun + 1); svg.setAttribute('aria-valuetext', `${WT[d.getDay()]}, ${dm(d)}: Du ${w(ich.tag[nun].wert)}, ${p.name} ${w(p.tag[nun].wert)}`); };
-  const zu = (e) => zeige(Math.floor((e.clientX - svg.getBoundingClientRect().left - L0) / sx)); zeige(n - 1);
+const SCHRITT = { ArrowLeft: -1, ArrowRight: 1, Home: -999, End: 999 };
+/** Häuser ablesen: Antippen oder seitwärts ziehen wählt einen Tag, in beiden Häusern denselben. Noch einmal antippen hebt die Wahl auf.
+ * Hoch und runter gehört dem Blatt: Scrollen übernimmt der Browser (touch-action), Schließen griff.js */
+export function ablesen(el, ich, p) {
+  const f = el.querySelector('.d-fenster'), svg = [...el.querySelectorAll('.d-bild > div > svg')], feld = [...el.querySelectorAll('.d-neben')], zeit = el.querySelector('.d-namen time'), sonst = feld.map((x) => x.innerHTML), n = ich.n; let nun = null, zug = null, gezogen = false;
+  const zeige = (i) => {
+    nun = i; for (const s of svg) { const w = s.querySelector('.d-wahl'), u = i === null ? null : s.querySelectorAll('use')[i]; w.toggleAttribute('hidden', !u); if (u) { w.setAttribute('x', u.getAttribute('x') - 1); w.setAttribute('y', u.getAttribute('y') - 1); } }
+    el.querySelector('.d-namen').classList.toggle('liest', i !== null);
+    if (i === null) { feld.forEach((x, k) => { x.innerHTML = sonst[k]; }); zeit.textContent = ''; f.setAttribute('aria-valuetext', 'Noch kein Tag gewählt'); return; }
+    const iso = ich.tag[i].iso, a = wert(ich.tag[i].wert), b = wert(p.tag[i].wert); feld[0].textContent = a; feld[1].textContent = b; zeit.innerHTML = `<span>${tagText(iso).replace(' ', ' </span>')}`; f.setAttribute('aria-valuenow', i + 1); f.setAttribute('aria-valuetext', `${tagText(iso)}: Du ${a}, ${p.name} ${b}`);
+  };
+  const bei = (e, k) => { const r = svg[k].getBoundingClientRect(), m = HAUS.B / r.width; return tagBei((e.clientX - r.left) * m, (e.clientY - r.top) * m, n); }, welches = (e) => (e.clientX < (svg[0].getBoundingClientRect().right + svg[1].getBoundingClientRect().left) / 2 ? 0 : 1);
+  f.onpointerdown = (e) => { gezogen = false; zug = e.isPrimary && !e.button ? { x: e.clientX, y: e.clientY, k: welches(e), an: false } : null; };
+  f.onpointermove = (e) => {
+    if (!zug || !e.isPrimary) return; const dx = Math.abs(e.clientX - zug.x), dy = Math.abs(e.clientY - zug.y);
+    if (!zug.an) { if (Math.max(dx, dy) < 8) return; gezogen = true; if (dy >= dx) { zug = null; return; } zug.an = true; f.setPointerCapture(e.pointerId); }
+    const i = bei(e, zug.k); if (i !== nun) zeige(i);
+  };
+  f.onpointerup = f.onpointercancel = () => { zug = null; };
+  f.onclick = (e) => { if (gezogen) { gezogen = false; return; } const i = bei(e, welches(e)); zeige(i === nun ? null : i); };
+  f.onkeydown = (e) => { const d = SCHRITT[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); zeige(Math.max(0, Math.min(n - 1, nun === null ? (d === -999 ? 0 : n - 1) : nun + d))); };
+}
+/** Verlauf: je Tag ein Balkenpaar, ab 30 Tagen je Woche der Schnitt. Wochen zählen von heute zurück, die älteste kann kürzer sein */
+export function gruppen(tag) {
+  if (tag.length <= 7) return tag.map((t) => [t]);
+  const g = []; for (let i = tag.length; i > 0; i -= 7) g.unshift(tag.slice(Math.max(0, i - 7), i)); return g;
+}
+export function verlauf(el, ich, p) {
+  const W = el.clientWidth; if (!W) return;
+  const A = gruppen(ich.tag), B = gruppen(p.tag), n = A.length, woche = ich.n > 7, paar = A.map((t, i) => [schnitt(t), schnitt(B[i])]), max = Math.max(1, ...paar.flat().map((x) => x || 0)), H = 116, hh = H - 8, sx = W / n, b = Math.min(24, (sx - 6) / 2);
+  // Ganz frei ist ein flacher Strich am Boden, nichts eingetragen bleibt leer
+  const balken = (v, i, k) => { if (v === null) return ''; const h = Math.max(3, v / max * hh); return `<rect x="${r1((i + 0.5) * sx + (k ? 1 : -b - 1))}" y="${r1(H - h)}" width="${r1(b)}" height="${r1(h)}" rx="${r1(Math.min(4, h / 2))}" fill="${k ? DUF : ICHF}"/>`; };
+  const name = (i) => (woche ? dm(datum(A[i][0].iso)) : WT[datum(A[i][0].iso).getDay()]), jede = Math.ceil(38 / sx);
+  const schrift = (i) => { const x = (i + 0.5) * sx, rand = woche ? 19 : 11, [wo, x1] = x < rand ? ['start', 0] : x > W - rand ? ['end', W] : ['middle', x]; return `<text x="${r1(x1)}" y="${H + 18}" text-anchor="${wo}">${name(i)}</text>`; };
+  el.innerHTML = `<p class="d-lesen" aria-hidden="true"></p><svg class="d-chart" width="${W}" height="${H + 26}" viewBox="0 0 ${W} ${H + 26}" tabindex="0" role="slider" aria-label="${woche ? 'Woche' : 'Tag'} ablesen" aria-valuemin="1" aria-valuemax="${n}"><rect class="d-wahl" width="${r1(sx)}" height="${H + 26}" rx="8" fill="#fff4dc" opacity=".12"/>${paar.map(([x, y], i) => balken(x, i, 0) + balken(y, i, 1) + ((n - 1 - i) % jede ? '' : schrift(i))).join('')}</svg>`;
+  const svg = el.querySelector('svg'), lesen = el.querySelector('.d-lesen'), sagt = (x) => (x === null ? 'offen' : woche ? komma(x) : wert(x)); let nun = n - 1;
+  const zeige = (i) => { nun = Math.max(0, Math.min(n - 1, i)); const g = A[nun], wann = woche ? (g.length > 1 ? `${dm(datum(g[0].iso))} bis ${dm(datum(g.at(-1).iso))}` : dm(datum(g[0].iso))) : tagText(g[0].iso), [x, y] = paar[nun].map(sagt); lesen.innerHTML = `<b>${wann}</b><span>Du ${x}</span><span>${esc(p.name)} ${y}</span>`; svg.querySelector('.d-wahl').setAttribute('x', r1(nun * sx)); svg.setAttribute('aria-valuenow', nun + 1); svg.setAttribute('aria-valuetext', `${wann}: Du ${x}, ${p.name} ${y}`); };
+  const zu = (e) => zeige(Math.floor((e.clientX - svg.getBoundingClientRect().left) / sx)); zeige(n - 1);
   svg.onpointerdown = zu; svg.onpointermove = (e) => { if (e.pointerType === 'mouse' || e.buttons) zu(e); };
-  svg.onkeydown = (e) => { const d = { ArrowLeft: -1, ArrowRight: 1, Home: -999, End: 999 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); zeige(nun + d); } };
+  svg.onkeydown = (e) => { const d = SCHRITT[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); zeige(nun + d); } };
 }
 
 // ------------------------------------------------------------------ Challenge als Karte: Antippen öffnet das Blatt mit allem

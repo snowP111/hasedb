@@ -15,26 +15,26 @@
 <!-- Web Awesome (Dialog, Drawer, Schalter, Auswahl): nur Theme + Loader, lokal in vendor/ -->
 <link rel="stylesheet" href="vendor/webawesome/styles/themes/default.css">
 <script type="module" src="vendor/webawesome/webawesome.loader.js" data-webawesome="vendor/webawesome/"></script>
-<link rel="stylesheet" href="style.css?v=40">
+<link rel="stylesheet" href="style.css?v=41">
 <!-- Ohne diese Liste fände der Browser die Module erst eins nach dem anderen -->
-<link rel="modulepreload" href="kater.js?v=40">
-<link rel="modulepreload" href="seiten.js?v=40">
-<link rel="modulepreload" href="wischen.js?v=40">
-<link rel="modulepreload" href="symbole.js?v=40">
-<link rel="modulepreload" href="griff.js?v=40">
-<link rel="modulepreload" href="gefuehl.js?v=40">
-<link rel="modulepreload" href="erinnerung.js?v=40">
-<link rel="modulepreload" href="ablage.js?v=40">
-<link rel="modulepreload" href="arten.js?v=40">
-<link rel="modulepreload" href="vergleich.js?v=40">
-<link rel="modulepreload" href="neues.js?v=40">
-<link rel="modulepreload" href="rundgang.js?v=40">
-<link rel="modulepreload" href="speichern.js?v=40">
-<link rel="modulepreload" href="warten.js?v=40">
-<link rel="modulepreload" href="rueckblick.js?v=40">
-<link rel="modulepreload" href="welt/formen.js?v=40">
-<link rel="modulepreload" href="welt/figur.js?v=40">
-<link rel="modulepreload" href="welt/haeuser.js?v=40">
+<link rel="modulepreload" href="kater.js?v=41">
+<link rel="modulepreload" href="seiten.js?v=41">
+<link rel="modulepreload" href="wischen.js?v=41">
+<link rel="modulepreload" href="symbole.js?v=41">
+<link rel="modulepreload" href="griff.js?v=41">
+<link rel="modulepreload" href="gefuehl.js?v=41">
+<link rel="modulepreload" href="erinnerung.js?v=41">
+<link rel="modulepreload" href="ablage.js?v=41">
+<link rel="modulepreload" href="arten.js?v=41">
+<link rel="modulepreload" href="vergleich.js?v=41">
+<link rel="modulepreload" href="neues.js?v=41">
+<link rel="modulepreload" href="rundgang.js?v=41">
+<link rel="modulepreload" href="speichern.js?v=41">
+<link rel="modulepreload" href="warten.js?v=41">
+<link rel="modulepreload" href="rueckblick.js?v=41">
+<link rel="modulepreload" href="welt/formen.js?v=41">
+<link rel="modulepreload" href="welt/figur.js?v=41">
+<link rel="modulepreload" href="welt/haeuser.js?v=41">
 <!-- Homescreen-App am iPhone: WebKit meldet die Höhe dort um die Statusleiste zu klein, darunter blieb ein leerer Streifen.
      Darum die Bildschirmhöhe direkt nehmen (--hoch), noch vor dem ersten Bild. -->
 <script>if (navigator.standalone) { const setz = () => { const q = innerWidth > innerHeight, s = q ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); document.documentElement.style.setProperty('--hoch', s + 'px'); }; setz(); addEventListener('resize', setz); }</script>
@@ -138,6 +138,7 @@
           <h2>Mitteilungen auf diesem Gerät</h2>
           <wa-switch id="er-an" disabled>An offene Tage erinnern</wa-switch>
           <wa-switch id="er-challenges" disabled>Challenge: Start und Ende</wa-switch>
+          <wa-switch id="er-anstupser" disabled hidden>Anstupser</wa-switch>
           <button class="knopf" id="er-probe" data-wartet="Wird geschickt …" hidden disabled>Probe schicken</button>
           <p class="hinweis" id="er-satz" role="status" hidden></p>
         </div>
@@ -314,11 +315,11 @@
 
 <script src="vendor/supabase/supabase.js"></script>
 <script src="vendor/chartjs/chart.umd.min.js"></script>
-<script src="config.js?v=40"></script>
-<script src="logik.js?v=40"></script>
-<script src="graph.js?v=40"></script>
-<script src="karte.js?v=40"></script>
-<script type="module" src="kater.js?v=40"></script>
-<script type="module" src="app.js?v=40"></script>
+<script src="config.js?v=41"></script>
+<script src="logik.js?v=41"></script>
+<script src="graph.js?v=41"></script>
+<script src="karte.js?v=41"></script>
+<script type="module" src="kater.js?v=41"></script>
+<script type="module" src="app.js?v=41"></script>
 </body>
 </html>

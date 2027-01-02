@@ -1,8 +1,9 @@
 // Rundgang, „Neu“ und Fragezeichen im echten Browser. Aufruf wie tests/browser.mjs: PW=… node tests/rundgang.test.mjs [Teil des Namens]
 import { geraet, iso, LUCAS, PATONG } from './browser.mjs';
+import { wasZeigen } from '../neues.js';
 import { gruppe, id } from './gruppe.mjs';
 const basis = { deviceScaleFactor: 1, isMobile: true, hasTouch: true }, SE = { kontext: { ...basis, viewport: { width: 375, height: 667 } } }, KLEIN = { kontext: { ...basis, viewport: { width: 320, height: 568 } } };
-const V = '40', NETZ = { netz: { ms: 0, kbs: 1e6 } }, pause = (G, ms) => G.p.waitForTimeout(ms), bis = (G, f, a) => G.p.waitForFunction(f, a, { timeout: 8000 });
+const V = '41', NETZ = { netz: { ms: 0, kbs: 1e6 } }, pause = (G, ms) => G.p.waitForTimeout(ms), bis = (G, f, a) => G.p.waitForFunction(f, a, { timeout: 8000 });
 const auf = async (DB, o = {}) => { const G = await geraet(DB, { ...NETZ, uhr: 15, neues: true, ...o }); await G.vorher(); return G; };
 const neuesKonto = () => gruppe(1, { tage: 0, ohneBande: true }), nutztSchon = (n = 4) => gruppe(n, { tage: 60 });
 const offen = (G) => G.p.evaluate(() => ({ rundgang: document.querySelector('#rundgang').open, neu: !!(document.querySelector('#blatt').open && document.querySelector('.neu-liste')) })), nichts = async (G) => { const o = await offen(G); return !o.rundgang && !o.neu; };
@@ -25,7 +26,7 @@ F['Abbruch zählt als gesehen: Überspringen, Esc, App zu'] = async (ok) => {
 };
 F['Update über eine Version: „Neu“, nicht der Rundgang'] = async (ok) => {
   const G = await auf(nutztSchon()); await neuDa(G); await pause(G, 400); ok('drei Punkte', (await G.p.$$('.neu-liste li')).length === 3); ok('kein Rundgang', !(await offen(G)).rundgang);
-  for (const [i, a] of [[0, 'start'], [1, 'vergleich'], [2, 'ich']]) { await G.p.click(`[data-neu="${i}"]`); await rundgangDa(G); await pause(G, 300); ok(`Zeigen ${i + 1} führt hin`, (await reiter(G)) === a, await reiter(G)); ok(`Zeigen ${i + 1}: Stelle hell`, !(await lage(G)), await lage(G)); await G.p.click('.rg-aus'); await neuDa(G); await pause(G, 400); }
+  for (const [i, { ansicht: a }] of wasZeigen({ gesehen: null, version: +V, eintraege: true }).entries()) { await G.p.click(`[data-neu="${i}"]`); await rundgangDa(G); await pause(G, 300); ok(`Zeigen ${i + 1} führt hin`, (await reiter(G)) === a, await reiter(G)); ok(`Zeigen ${i + 1}: Stelle hell`, !(await lage(G)), await lage(G)); await G.p.click('.rg-aus'); await neuDa(G); await pause(G, 400); }
   await G.p.click('[data-neu="zu"]'); await pause(G, 600); ok('zu', await nichts(G)); await G.p.reload(); await G.da(); await G.frisch(); await pause(G, 1500); ok('nur einmal', await nichts(G)); return G;
 };
 F['Update über mehrere Versionen und ohne Sichtbares'] = async (ok) => {
@@ -75,7 +76,7 @@ F['Tastatur, Sprachausgabe, „Weniger Bewegung“'] = async (ok) => {
   await G.p.focus('.rg-weiter'); for (let i = 0; i < 5; i++) await G.p.keyboard.press('Enter'); ok('mit Eingabe bis zum Ende', await nichts(G)); return G;
 };
 F['„Ich“: Schalter einzeilig auf dem SE, „Mehr“ zugeklappt'] = async (ok) => {
-  for (const o of [SE, KLEIN]) { const G = await auf(nutztSchon(), { ...o, neues: false }); await G.reiter('ich'); ok('kein Schalter bricht um', await G.p.evaluate(() => [...document.querySelectorAll('#erinnerung wa-switch')].every((s) => { const r = document.createRange(); r.selectNodeContents(s); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size === 1; }))); ok('Seltenes ist zu', !(await G.p.isVisible('#abmelden')) && !(await G.p.isVisible('#daten-sichern'))); await G.p.click('#mehr > summary'); ok('und lässt sich öffnen', await G.p.isVisible('#abmelden') && await G.p.isVisible('#version')); ok('„Probe schicken“ nur mit Schalter an', !(await G.p.isVisible('#er-probe'))); if (o === KLEIN) return G; await G.zu(); }
+  for (const [o, stups] of [[SE, 1], [SE], [KLEIN, 1], [KLEIN]]) { const DB = nutztSchon(); if (stups) DB.stups = []; const G = await auf(DB, { ...o, neues: false }); await G.reiter('ich'); ok('Schalter „Anstupser“ nur mit umbau-anstupsen.sql', (await G.p.isVisible('#er-anstupser')) === false || !!stups); ok('kein Schalter bricht um', await G.p.evaluate(() => [...document.querySelectorAll('#erinnerung wa-switch')].filter((s) => s.checkVisibility()).every((s) => { const r = document.createRange(); r.selectNodeContents(s); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size === 1; }))); ok('Seltenes ist zu', !(await G.p.isVisible('#abmelden')) && !(await G.p.isVisible('#daten-sichern'))); await G.p.click('#mehr > summary'); ok('und lässt sich öffnen', await G.p.isVisible('#abmelden') && await G.p.isVisible('#version')); ok('„Probe schicken“ nur mit Schalter an', !(await G.p.isVisible('#er-probe'))); if (o === KLEIN && !stups) return G; await G.zu(); }
 };
 F['Türme: gleiche Zeilen auf gleicher Höhe, nichts bricht um'] = async (ok) => {
   for (const o of [{}, SE, KLEIN, { mac: true }]) for (const [n, lageName] of [[1], [3], [4], [4, 'gleich'], [12, 'lang']]) { const G = await auf(gruppe(n, { tage: 60, lage: lageName }), { ...o, neues: false }); await G.reiter('vergleich'); await pause(G, 150);

@@ -14,7 +14,7 @@ function neu(mit = [LUCAS, PATONG]) { const DB = datenbank(); DB.alleArten = tru
 async function auf(DB, o = {}) { const G = await geraet(DB, { netz: { ms: 20, kbs: 1e5 }, ...o }); await G.vorher(o.uid); if (o.reiter !== false) { await G.reiter('vergleich'); await blattAuf(G); } return G; }
 
 F['Umbau fehlt: wie bisher'] = async (ok) => {
-  const DB = neu(null), G = await auf(DB); ok('keine Bande zu sehen', !(await sichtbar(G, '#bande')) && !(await sichtbar(G, '#v-kopf')) && !(await sichtbar(G, '#v-ohne')) && !(await sichtbar(G, '#v-ziel'))); await G.reiter('ich'); ok('alte Texte', /^Alle Konten sehen/.test(await text(G, '#gw-text'))); ok('Version steht da', (await G.p.textContent('#version')) === 'Version 40'); ok('andere da', /Zweite/.test(JSON.stringify(await G.p.evaluate(() => window.__hase.Z.profile))));
+  const DB = neu(null), G = await auf(DB); ok('keine Bande zu sehen', !(await sichtbar(G, '#bande')) && !(await sichtbar(G, '#v-kopf')) && !(await sichtbar(G, '#v-ohne')) && !(await sichtbar(G, '#v-ziel'))); await G.reiter('ich'); ok('alte Texte', /^Alle Konten sehen/.test(await text(G, '#gw-text'))); ok('Version steht da', (await G.p.textContent('#version')) === 'Version 41'); ok('andere da', /Zweite/.test(JSON.stringify(await G.p.evaluate(() => window.__hase.Z.profile))));
   DB.banden = neu().banden; await G.vorher(); await G.reiter('vergleich'); ok('nach dem SQL: Bande da', /Unsere Bande/.test(await text(G, '#v-kopf'))); await G.reiter('ich'); ok('in „Ich“ steht nichts doppelt', !/Unsere Bande|Code zum Beitreten/.test(await text(G, '#ansicht-ich'))); return G;
 };
 F['Mitglied sieht Leute, Code und keine fremden Rechte'] = async (ok) => {

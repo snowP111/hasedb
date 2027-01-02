@@ -4,7 +4,7 @@ const j = (status, inhalt, kopf = {}) => ({ status, kopf: { 'content-type': 'app
 
 /** Funktionen aus supabase/umbau-banden.sql mit ihren Angaben (laden.test.mjs vergleicht sie mit dem SQL) */
 export const RUFE = { stand_laden: ['p_kennt', 'p_heute', 'p_arten'], preis_setzen: ['p_art', 'p_preis'], bande_gruenden: ['p_name', 'p_zeichen'], bande_ansehen: ['p_code'], bande_beitreten: ['p_code'], bande_verlassen: [], bande_entfernen: ['p_mitglied'],
-  bande_leitung_abgeben: ['p_mitglied'], bande_aendern: ['p_name', 'p_zeichen'], bande_code_neu: [], bande_ziel_setzen: ['p_art', 'p_monat', 'p_tage'] };
+  bande_leitung_abgeben: ['p_mitglied'], bande_aendern: ['p_name', 'p_zeichen'], bande_code_neu: [], bande_ziel_setzen: ['p_art', 'p_monat', 'p_tage'], anstupsen: ['p_an', 'p_spruch'], anstupser_laden: [], anstupser_gesehen: ['p_ids'] };
 
 export class Nachbau {
   constructor(tabellen = {}) { this.tage = new Map(); this.tabellen = tabellen; this.protokoll = []; this.gesperrt = new Set(); this.vorher = null; this.umbau = true; this.alleArten = false; this.arten = new Map(); this.wahl = []; this.ziele = []; this.banden = null; }
@@ -36,6 +36,7 @@ export class Nachbau {
       this[feld] = [...this[feld].filter((z) => !gleich(z)), { ...alt, ...b }]; return j(201, []);
     }
     if (t === 'challenges' && methode === 'GET' && !this.alleArten && u.searchParams.get('select') === 'art') return j(400, { code: '42703', message: 'column challenges.art does not exist' });
+    if (t === 'geraete' && methode === 'GET' && !this.stups && /anstupser/.test(u.searchParams.get('select') || '')) return j(400, { code: '42703', message: 'column geraete.anstupser does not exist' });
     if (this.alleArten && methode !== 'GET' && ['challenge_starten', 'challenge_teilnahme', 'challenges'].includes(t)) return this.challenge(t, methode, u, wer, text);
     if (t !== 'rauchtage' && t !== 'zaehltage') {
       if (methode !== 'GET' && methode !== 'HEAD') return j(methode === 'POST' ? 201 : 200, []);
@@ -66,10 +67,20 @@ export class Nachbau {
   bandeVon(uid) { return (this.banden || []).find((b) => b.mitglieder.includes(uid)) || null; }
   ruf(t, wer, b) {
     const nein = (code, message, status = 400) => j(status, { code, message });
+    if (/^anstups/.test(t) && !this.stups) return nein('PGRST202', `Could not find the function public.${t} in the schema cache`, 404);
     if (!this.banden || Object.keys(b).some((k) => !RUFE[t].includes(k))) return nein('PGRST202', `Could not find the function public.${t} in the schema cache`, 404);
     if (!wer) return nein('42501', 'permission denied for function ' + t, 401);
     this.protokoll.push({ methode: 'POST', tabelle: t, wer, text: JSON.stringify(b) });
     const B = this.bandeVon(wer), leitung = !!B && B.leitung === wer, neuerCode = () => Array.from({ length: 10 }, (_, i) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[(i * 7 + (this.nr = (this.nr || 0) + 1)) % 32]).join('');
+    // umbau-anstupsen.sql: this.stups = Liste von { id, von, an, spruch, tag, gesehen }, undefined = fehlt. Die Regeln prüft anstupsen-sql.test.mjs
+    if (/^anstups/.test(t)) {
+      const tag = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date()), dabei = (x) => !!B && B.mitglieder.includes(x);
+      if (t === 'anstupser_laden') return j(200, { tag, heute: this.stups.filter((x) => x.von === wer && x.tag === tag).map((x) => x.an), neu: this.stups.filter((x) => x.an === wer && !x.gesehen && dabei(x.von)).map(({ id, von, spruch }) => ({ id, von, spruch })) });
+      if (t === 'anstupser_gesehen') { for (const x of this.stups) if (x.an === wer && b.p_ids.includes(x.id)) x.gesehen = true; return j(204, null); }
+      if (!(Number.isInteger(b.p_spruch) && b.p_spruch >= 1 && b.p_spruch <= 4)) return nein('22023', 'Diesen Spruch gibt es nicht.'); if (b.p_an === wer || !dabei(b.p_an)) return nein('P0002', 'Diese Person ist nicht in deiner Bande.');
+      if (this.stups.some((x) => x.von === wer && x.an === b.p_an && x.tag === tag)) return j(200, { status: 'schon' });
+      this.stups.push({ id: 's' + (this.nr = (this.nr || 0) + 1), von: wer, an: b.p_an, spruch: b.p_spruch, tag }); return j(200, { status: 'ok' });
+    }
     if (t === 'stand_laden') return j(200, this.stand(wer, b.p_kennt || {}));
     if (t === 'preis_setzen') { const alt = this.wahl.find((z) => z.user_id === wer && z.art === b.p_art); this.verfolge(wer, b.p_art, alt ? alt.verfolgt : b.p_art === 'gras', b.p_preis); return j(204, null); }
     if (t === 'bande_gruenden') { if (B) return nein('22023', 'Du bist schon in einer Bande.'); const id = 'b' + (this.nr = (this.nr || 0) + 1); this.banden.push({ id, name: b.p_name.trim(), zeichen: b.p_zeichen, leitung: wer, mitglieder: [wer], code: neuerCode() }); return j(200, id); }

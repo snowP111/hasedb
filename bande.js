@@ -16,6 +16,8 @@ export const MOTIVE = {
   anker: ['Anker', f('<path d="M12 2.500a2.800 2.800 0 0 0-1.300 5.300V10H7.500v2.500h3.200V19c-3-.4-5-2.300-5.700-5L2.500 15.500C3.500 19.500 7.300 22 12 22s8.500-2.500 9.500-6.500L19 14c-.7 2.700-2.700 4.600-5.700 5V12.500h3.200V10h-3.200V7.800A2.800 2.800 0 0 0 12 2.500Z"/>')],
   herz: ['Herz', f('<path d="M12 21C4 15 2.500 11.500 2.500 8.500a5 5 0 0 1 9.500-2 5 5 0 0 1 9.500 2C21.500 11.500 20 15 12 21Z"/>')],
 };
+/** Anstupsen: Die App schickt nur die Nummer (1 bis 4), den Text der Mitteilung setzt die Funktion „erinnerung“ ein. Nie ein Vorwurf, nie eine Art: Man liest es auf dem Sperrbildschirm mit */
+export const SPRUECHE = ['Du schaffst das!', 'Stark, weiter so!', 'Denk an dich!', 'Ich glaub an dich!'];
 export const motivName = (z) => (MOTIVE[z] || MOTIVE.pfote)[0], motivSvg = (z) => (MOTIVE[z] || MOTIVE.pfote)[1];
 
 /** So steht der Code in der Datenbank: groß, ohne Strich und Leerzeichen */

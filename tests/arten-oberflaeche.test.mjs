@@ -100,7 +100,7 @@ F['ohne Netz und zwei Geräte'] = async () => {
 F['Vergleich je Art'] = async () => {
   const DB = mitArten('zigaretten', 'bier'); DB.verfolge(PATONG, 'bier'); DB.setzArt(PATONG, 'bier', G1, 2); DB.setzArt(PATONG, 'zigaretten', G1, 9); const G = await auf(DB); await G.reiter('vergleich'); await art(G, 'bier', 'vgl'); await warte(G, 300);
   const oben = () => text(G, '#tuerme'); pruefe('Bier: beide', /Zweite/.test(await text(G, '#ansicht-vergleich')));
-  await G.p.click(`#ansicht-vergleich [data-person="${PATONG}"]`); await G.p.waitForSelector('#duell'); await warte(G, 400); pruefe('die Anzahl steht im Zweiervergleich', /2×/.test(await text(G, '#duell'))); await G.blattZu(); await art(G, 'zigaretten', 'vgl'); await warte(G, 200); gleich('Zigaretten: Zweite zählt sie nicht mehr', await text(G, '#vergleich'), 'Zweitezählt das nicht');
+  await G.p.click(`#ansicht-vergleich [data-person="${PATONG}"]`); await G.p.waitForSelector('#duell'); await warte(G, 400); gleich('der Schnitt steht im Zweiervergleich', await G.p.textContent('#duell [data-zeile="schnitt"] b:last-of-type'), '2'); await G.blattZu(); await art(G, 'zigaretten', 'vgl'); await warte(G, 200); gleich('Zigaretten: Zweite zählt sie nicht mehr', await text(G, '#vergleich'), 'Zweitezählt das nicht');
   await art(G, 'gras', 'vgl'); await warte(G, 200); pruefe('Gras: alle', /Zweite/.test(await text(G, '#ansicht-vergleich')) && !/zählt das nicht/.test(await text(G, '#ansicht-vergleich')), await oben()); return G;
 };
 F['Meine Daten sichern'] = async () => {
@@ -199,6 +199,11 @@ F['Gras aus, Erinnerung: Ausschalten'] = async () => {
 F['Gras aus, Erinnerung aus: Challenge-Mitteilungen bleiben'] = async () => {
   const G = await mitErinnerung({ challenges: true, dabei: true }); await schalte(G, 'gras'); await dialog(G); gleich('erst die Challenge', await G.p.evaluate(() => document.querySelector('#bestaetigen').label), 'Gras ausschalten?'); await warte(G, 350); await ja(G); await fragt(G); await ja(G); await bis(() => G.geraete.length); await warte(G, 500);
   gleich('nur die Erinnerung geht aus', [await grasAus(G), await erAn(G), await G.p.evaluate(() => document.querySelector('#er-challenges').checked), await abo(G), G.geraete.map(([n, b]) => [n, b.p_erinnerung, b.p_challenges])], [true, false, true, 'da', [['POST geraet_eintragen', false, true]]]); return G;
+};
+F['Schalter „Anstupser“: nach dem Update an, wo Mitteilungen an sind'] = async () => {
+  const DB = mitArten('bier'); DB.stups = []; const G = await mitErinnerung({ DB }), steht = (w) => wenn(G, (x) => { const s = document.querySelector('#er-anstupser'); return s.checkVisibility() && !s.disabled && s.checked === x; }, w);
+  pruefe('sichtbar und an', await steht(true)); gleich('einmal gemeldet, die Erinnerung bleibt', G.geraete.map(([n, b]) => [n, b.p_erinnerung, b.p_challenges, b.p_anstupser]), [['POST geraet_schalter', true, false, true]]); DB.tabellen.geraete[0].anstupser = true;
+  await G.p.click('#er-anstupser'); pruefe('ausgeschaltet', await steht(false)); gleich('nur dieser Schalter geht aus', G.geraete.slice(1).map(([, b]) => [b.p_erinnerung, b.p_challenges, b.p_anstupser]), [[true, false, false]]); return G;
 };
 F['Gras aus ohne Erinnerung: keine Frage'] = async () => {
   const G = await mitErinnerung({ an: false, challenges: true }); await schalte(G, 'gras'); await grasAus(G); await warte(G, 500); gleich('keine Frage, nichts geändert', [await G.p.evaluate(() => document.querySelector('#bestaetigen').open), G.geraete], [false, []]); return G;
