@@ -3,18 +3,22 @@
 Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß vorher HaseBau, Hasenbau und Hasezähler, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
-- v38 (2027-01-01): Banden. Jede Person sieht nur sich und die eigene Bande. **SQL nötig, Schritt für Schritt in `supabase/ANLEITUNG-BANDEN.md`.** App und Funktion `erinnerung` laufen mit altem und neuem SQL, v37 auch.
+- v39 (2027-01-02): Vergleich als „Siegertreppe“, alles zur Bande steht jetzt dort. Kein SQL nötig. Regeln in `DESIGN.md` (Abschnitt Vergleich).
+  - `vergleich.js`: Rangfolge, gemeinsames Ziel, Vorschlag, Feierregel und alle Zeichnungen, ohne Zugriff auf `Z`. `app.js` verbindet nur (`zeichneVergleich`, `zeigeDuell`, `zeigeBande`, `zeigeChallenge`).
+  - Ziel: je Art und Monat in `bande_ziele`, es zählt nur, wer die Art zählt. Gefeiert wird je Gerät einmal (`feierPruefen`, Schlüssel `hasezaehler.ziel.<Konto>`), nur bei einem neuen freien Tag.
+  - Leiste mit dem eigenen Platz: `pruefeMein`. `--weg` kürzt die Seite, der Abstand unten gleicht es aus, darum bleibt der Scrollweg gleich.
+  - Nachbarreiter im Voraus gezeichnet (`vorab`): Auf der offenen Seite darf sich dabei nichts ändern (`ruht`, `halte`), sonst springt sie.
+- v38 (2027-01-01): Banden. Jede Person sieht nur sich und die eigene Bande. SQL ist eingerichtet (2027-01-02, `supabase/ANLEITUNG-BANDEN.md`), nur `sperre-preise.sql` kommt später. App und Funktion `erinnerung` laufen mit altem und neuem SQL, v37 auch.
   - Rechte nur in `supabase/umbau-banden.sql`: einschränkende Regeln („…: nur die Bande“), damit alte SQL-Dateien nichts wieder öffnen. Listen wie `meine_leute()` werden je Abfrage einmal geholt, nicht je Zeile. `profile.gruppe` = Sortenliste, hat mit der Bande nichts zu tun.
   - Laden: `stand_laden` liefert alles in einem Ruf, `laden.js` macht daraus den Stand. Eigene Einträge ganz, von den anderen 90 Tage plus Übertrag: `vor` (Serie, Rekord, Wochentage) und `praegt` (Kater). **Wer `rauch` oder `aussehen` in `logik.js` ändert, ändert auch `stand_laden`**, `banden-laden-sql` vergleicht beide.
   - Nur Geändertes: Marke (md5) je Person und für die Sorten, die Basis liegt nur im Arbeitsspeicher (`stapel` in `app.js`). Fehlt die Funktion (PGRST202), lädt `ausEinzelnen` die Tabellen wie bis v37.
   - Oberfläche: Abschnitt Bande in `app.js`, Zeichen, Code und Link in `bande.js` (Motivliste steht auch als Prüfregel im SQL). `Z.bande`: undefined = Umbau fehlt, null = keine. Link `#bande=CODE`.
   - Preise: `preis_setzen` schreibt, `stand_laden` liefert nur die eigenen. Ganz gesperrt erst mit `supabase/sperre-preise.sql`, wenn alle auf v38 sind.
-  - Mitteilungen: `geraete_portion` und `challenge_portion` belegen in Portionen, `erinnerung_laeufe` sagt dem Zeitplan (jede Minute), wie oft er rufen soll. `bande_ziele` (gemeinsames Ziel) ist gespeichert, aber noch nicht zu sehen.
+  - Mitteilungen: `geraete_portion` und `challenge_portion` belegen in Portionen, `erinnerung_laeufe` sagt dem Zeitplan (jede Minute), wie oft er rufen soll.
 - v37 (2027-01-01): Boris bewegt sich abwechslungsreich und verändert sich mit den letzten 30 Tagen. Kein SQL nötig. Regeln und Stufen stehen in `DESIGN.md` (Abschnitt Kater).
   - Rechnung: `aussehen(arten, heute)` in `logik.js`, rein und nur aus den Einträgen. Die Grenzen (`stufeVon`, `DECKEL`) hängen zusammen: Wer eine ändert, lässt `tests/aussehen.test.mjs` laufen, sonst springt Boris an einem Tag um zwei Stufen.
   - Zeichnung: `kater(h, { zeug, fell, look, stufe, augen })` in `welt/figur.js`, Worte daneben (`beschreibe`, `woher`). `data-m` = Teil, der beim Wechsel fließt. Müde und wach brauchen gleich viele Punkte je Linie.
   - Bewegung: `kater.js`. `zeige` setzt Haltung, Zubehör und Aussehen auf einmal, `antworte` beim Antippen, `spiele` eine Regung. Ein Takt für alle Kater der Seite.
-  - Im Vergleich bleiben die Figuren je Person stehen (`vergleichKater` in `app.js`), sonst flösse dort nichts.
 - v36 (2027-01-01): Boris fragt um 14:30 und 21:00 Uhr, die Häuser im Kalender sind dieselben wie auf Start. **SQL nötig: `supabase/umbau-boris.sql`**, danach die Funktion `erinnerung` im Dashboard ersetzen. Alte und neue Funktion laufen mit altem und neuem SQL.
   - Zeiten, Fenster (30 Minuten) und Verfall stehen nur in `geraete_belegen`. `geraete.zuletzt_zeit` = Beginn des zuletzt belegten Fensters, `geraete.seit` = Zeile angelegt oder umgebaut. Kommt eine Zeile im laufenden Fenster dazu und wurde heute schon erinnert, lässt sie dieses Fenster aus.
   - Wer `geraete_belegen` ändert, tut das in `umbau-boris.sql`. `umbau-alle-arten.sql` und die älteren Dateien erkennen den Stand und lassen ihn stehen. `zeit_woche` und `zeit_ende` wirken nicht mehr, `geraet_anmelden` verlangt sie aber noch.
@@ -23,7 +27,7 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
   - `Z.alleArten` = das SQL ist gelaufen (Spalte `challenges.art` ist da). Daran hängen Artwahl, Überschriften („Bier-Challenge“) und ob beim Ausschalten von Gras noch nach der Erinnerung gefragt wird.
   - `challenge_starten` gibt es nur einmal, mit Vorgabe Gras für alte Browser. Die älteren Dateien `umbau-challenge`, `umbau-erinnerung` und `umbau-challenge-mitteilungen` erkennen das und lassen die neue Fassung stehen. Wer `challenge_starten` ändert, tut das in `umbau-alle-arten.sql`.
 - v34 (2027-01-01): Neue Oberfläche nach Entwurf A „Über den Dächern“, neuer Name, Kater statt Hase. Regeln in `DESIGN.md`.
-  - Vier Reiter: Start (Häuserreihe), Kalender (Monat, Bilanz je Art, Rückblick), Vergleich (Türme, Challenge, Tabelle), Ich (Arten, Zubehör, Konto, Mitteilungen). Sorten, Statistik und Karte sind Seiten dahinter (`HINTER`, `reihe()` in `app.js`).
+  - Vier Reiter: Start (Häuserreihe), Kalender (Monat, Bilanz je Art, Rückblick), Vergleich (v39), Ich (Arten, Zubehör, Konto, Mitteilungen). Sorten, Statistik und Karte sind Seiten dahinter (`HINTER`, `reihe()` in `app.js`).
   - Zeichnungen sind reine Funktionen, die SVG-Text liefern: `welt/figur.js` (Kater), `welt/haeuser.js` (Häuser, Fenster, Himmel, Türme, Dachboden), `welt/formen.js` (Zeichen, Symbole). `einmal()` macht Kennungen eindeutig, `setz()` und `gleicheAb()` in `app.js` tauschen nur, was sich geändert hat.
   - Regeln des Katers: `haltung` und `vergleichHaltung` in `logik.js`. Fensterzustand: `zustand` in `welt/haeuser.js`. Takt, Hüpfen, Feier: `kater.js` (früher `snoop.js`).
   - Eingetragen wird in einem Blatt (`zeigeTag`, `zeichneTag`), weiter nur über `speichereTag`. ±1 ist darin still, die Meldung mit „Rückgängig“ kommt beim Schließen.
@@ -38,20 +42,19 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - Mitteilungen: `erinnerung.js`, `sw.js`, Funktion `erinnerung`, `supabase/umbau-erinnerung.sql` und `umbau-challenge-mitteilungen.sql` (`geraet_anmelden` steht in beiden wortgleich, `geraete_belegen` in der alten Fassung auch). Antippen öffnet `#tag=JJJJ-MM-TT` oder `#smoke` (= Vergleich, der Name bleibt wegen alter Mitteilungen).
 - Challenge: `challenge()` in `logik.js`, `supabase/umbau-challenge.sql`. Rückblick: `rueckblick()` in `logik.js`, Bild in `rueckblick.js`.
 - Karte: MapLibre 5.24.1, lädt mit der Karte oder in Ruhe voraus (`darfVoraus`).
-- Tests ohne Browser: `node tests/<name>` für `logik.test.js`, `aussehen.test.mjs`, `graph.test.js`, `welt.test.mjs` (Häuser, Kater, Kontrast, Namen, Versionen), `wischen`, `ablage`, `arten`, `speichern`, `laden`, `erinnerung` (je `.test.mjs`).
-- Tests im Browser (Aufruf im Kopf von `tests/browser.mjs`): `boris` (Aussehen, Antippen, Ruhe), `haeuser` (Häuserreihe, 44 px, Geräte), `arten-oberflaeche` (Arten, Update von v33, „Tage offen“), `alle-arten` (v35, mit und ohne SQL, v34 daneben), `schneller` (auch mit `MAC=1`), `feinschliff`, `bande` (v38), dazu `tests/tempo.mjs` (Wartezeiten, Bildrate). `BANDEN=1` stellt das neue SQL nach, `BREMSE=6` einen langsamen Rechner.
+- Tests ohne Browser: `node tests/<name>` für `logik.test.js`, `aussehen.test.mjs`, `graph.test.js`, `welt.test.mjs` (Häuser, Kater, Kontrast, Namen, Versionen), `wischen`, `ablage`, `arten`, `speichern`, `laden`, `erinnerung`, `rang` (Rechnung zum Vergleich, je `.test.mjs`).
+- Tests im Browser (Aufruf im Kopf von `tests/browser.mjs`): `boris` (Aussehen, Antippen, Ruhe), `haeuser` (Häuserreihe, 44 px, Geräte), `arten-oberflaeche` (Arten, Update von v33, „Tage offen“), `alle-arten` (v35, mit und ohne SQL, v34 daneben), `schneller` (auch mit `MAC=1`), `feinschliff`, `bande` (v38), `vergleich` (v39, 1 bis 50 Personen aus `tests/gruppe.mjs`), dazu `tests/tempo.mjs` (Wartezeiten, Bildrate). `BANDEN=1` stellt das neue SQL nach, `BREMSE=6` einen langsamen Rechner.
 - Tests für SQL (PGlite, Aufruf im Kopf der Datei): `erinnerung-sql`, `gewohnheiten-sql`, `challenge-sql`, `challenge-mitteilungen-sql`, `boris-sql` (zwei Zeiten, Zeitumstellung, Tag der Umstellung, v35), `alle-arten-sql` (Reihenfolge, Rechte, Erinnerung, Tag der Umstellung). Banden: `banden-sql` (Rechte, Austritt, Vorher/Nachher, Rückweg), `banden-laden-sql`, `sicherung-sql`, Messung `banden-messung.mjs` (10 000 Konten, 3 Mio. Einträge). Gleichzeitiges prüfen `gleichzeitig-sql` und `gleichzeitig-banden-sql` gegen echtes PostgreSQL, das geht nicht in der Sandbox.
-- Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `kater.js`, `rueckblick.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen. Icons und Ladebild: `werkzeug/bilder.mjs`.
+- Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `kater.js`, `rueckblick.js`, `vergleich.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen. Icons und Ladebild: `werkzeug/bilder.mjs`.
 
 ## Aufgaben
+- [ ] Auf dem echten iPhone: Vergleich rollen (kommt und geht die Leiste ruhig?), Zweiervergleich, Ziel festlegen ➕ 2027-01-02
 - [ ] Auf dem echten iPhone: Läuft Boris flüssig, auch im Vergleich? Gemessen ist nur im Browser am Mac ➕ 2027-01-01
 - [ ] Nach ein paar Wochen: Passen die Grenzen 25, 50 und 75 % zum Gefühl? ➕ 2027-01-01
 - [ ] iPhone: Update auf v34 prüfen, danach Homescreen-Symbol erneuern (Anleitung im PR) ➕ 2027-01-01
 - [ ] iPhone: Läuft das Wischen durch die Häuser flüssig? Gemessen ist nur im Browser am Mac ➕ 2027-01-01
 - [ ] iPhone: VoiceOver auf Start, Kalender und im Blatt ausprobieren ➕ 2027-01-01
-- [ ] Banden einrichten nach `supabase/ANLEITUNG-BANDEN.md` (prüft auch, ob `umbau-boris.sql` schon lief, Lucas) ➕ 2027-01-01
 - [ ] Wenn alle auf v38 sind: `supabase/sperre-preise.sql` (Schritt 7), nach zwei Wochen Sicherung löschen (Schritt 8, Lucas) ➕ 2027-01-01
-- [ ] Gemeinsames Ziel der Bande anzeigen (Tabelle `bande_ziele`, `bande_ziel_setzen` sind da) ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: Link der Bande öffnen und teilen. Er öffnet Safari, nicht die Homescreen-App, dort gibt man den Code ein ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: Kommen die Mitteilungen um 14:30 und 21:00 von „Boris“, und ersetzt die zweite die erste? Ist Boris im Kalender gut zu erkennen? ➕ 2027-01-01
 - [ ] `gleichzeitig-sql`, `gleichzeitig-banden-sql` und `banden-messung.mjs` gegen echtes PostgreSQL ausführen, noch nicht gelaufen ➕ 2027-01-01
@@ -67,6 +70,7 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - [ ] Am Mac mit dem echten Trackpad wischen: Schwung und Nachrollen, getestet ist bisher nur mit nachgestellten Ereignissen ➕ 2026-12-29
 
 ## Entscheidungen
+- 2027-01-02: Vergleich: Platz nur nach freien Tagen, Sortieren nach Serie oder Anzahl fällt weg. Der Vorschlag füllt den Mond, gefeiert wird nur ein festes Ziel. Nach einem Austritt fehlen die Tage im Mond, Gefeiertes bleibt gefeiert. Kommt jemand dazu, darf der Mond voll werden, gefeiert wird erst beim nächsten neuen freien Tag (Lucas).
 - 2027-01-01: Jede Person sieht nur die eigene Bande (Lucas). Reviews und private Orte bleiben in der Sortengruppe sichtbar, auch über Banden hinweg, dann ohne Namen. Orte „für alle“ gelten für die Bande.
 - 2027-01-01: Eine Challenge geht auch ohne Bande, allein. Sie kommt beim Gründen mit und ruht beim Beitreten. Austritt verlässt die laufende Challenge (Lucas), die letzte Person löst die Bande samt Challenges auf.
 - 2027-01-01: Änderungen erkennt ein Fingerabdruck statt einer Zähltabelle mit Auslösern: Beim Eintragen kann so nichts Zusätzliches schiefgehen.
