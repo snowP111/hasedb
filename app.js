@@ -3,22 +3,24 @@
  * Zählen je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Gezählt werden Gras (rauchtage), Zigaretten, Bier … (zaehltage), siehe arten.js.
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, zaehltage, gewohnheiten, ziele, profile, orte, challenges, challenge_teilnahme). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=39';
-import * as W from './welt/haeuser.js?v=39';
-import { katerSvg, einmal, FREMD } from './welt/figur.js?v=39';
-import { Seiten } from './seiten.js?v=39';
-import { rege } from './symbole.js?v=39';
-import { griff } from './griff.js?v=39';
-import { gefuehl } from './gefuehl.js?v=39';
-import { erinnerung, SATZ } from './erinnerung.js?v=39';
-import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=39';
-import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=39';
-import { ausTabellen, ausStand, kennt, ortSichtbar } from './laden.js?v=39';
-import { MOTIVE, motivName, motivSvg, zeigeCode, codeLink, codeAus, STATUS } from './bande.js?v=39';
-import * as V from './vergleich.js?v=39';
-import { hintergrund } from './speichern.js?v=39';
-import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=39';
-import { bildAlsPng, teile, teileText, texte, BREITE, HOEHE } from './rueckblick.js?v=39';
+import * as F from './welt/formen.js?v=40';
+import * as W from './welt/haeuser.js?v=40';
+import { katerSvg, einmal, FREMD } from './welt/figur.js?v=40';
+import { Seiten } from './seiten.js?v=40';
+import { rege } from './symbole.js?v=40';
+import { griff } from './griff.js?v=40';
+import { gefuehl } from './gefuehl.js?v=40';
+import { erinnerung, SATZ } from './erinnerung.js?v=40';
+import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=40';
+import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=40';
+import { ausTabellen, ausStand, kennt, ortSichtbar } from './laden.js?v=40';
+import { MOTIVE, motivName, motivSvg, zeigeCode, codeLink, codeAus, STATUS } from './bande.js?v=40';
+import * as V from './vergleich.js?v=40';
+import { GESEHEN, wasZeigen, gesehenAus } from './neues.js?v=40';
+import { Buehne, rundgang, hilfe } from './rundgang.js?v=40';
+import { hintergrund } from './speichern.js?v=40';
+import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=40';
+import { bildAlsPng, teile, teileText, texte, BREITE, HOEHE } from './rueckblick.js?v=40';
 
 const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht in „Ich“ ganz unten, damit man sieht, ob ein Gerät schon neu ist
 
@@ -283,7 +285,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   addEventListener('scroll', () => { beruehrt = Date.now(); }, { capture: true, passive: true });
   function beschaeftigt() {
     const f = document.activeElement;
-    return finger || Date.now() - beruehrt < 350 || wisch.aktiv || wisch.finger || $('wa-drawer[open], wa-dialog[open]') || $('#app [aria-busy="true"]')
+    return finger || Date.now() - beruehrt < 350 || wisch.aktiv || wisch.finger || Fuehrung.offen || $('wa-drawer[open], wa-dialog[open]') || $('#app [aria-busy="true"]')
       || (f && f.matches('input, textarea, select') && $('#app').contains(f));
   }
   /** Jetzt oder, solange die Person etwas tut, gleich danach. */
@@ -294,6 +296,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     if (neuesBild) zieheNach(); else { halte(zeichneHinweis); bereiteVor(); }
     klaere();
     if (namenFragen && !$('wa-drawer[open], wa-dialog[open]')) { namenFragen = false; fragNachName(); }
+    entscheide();
   }
   /** Ein Element nach dem Neuzeichnen wiederfinden: eigene id oder Merkmale unter dem nächsten Element mit id. */
   function merkmal(el) {
@@ -332,7 +335,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   const gefragt = new Set(), wertText = (n, art) => (n === null ? 'kein Eintrag' : n === 0 ? freiWort(art) : n + '×');
   /** Von selbst höchstens einmal je Widerspruch, und nie über ein offenes Fenster. Danach erinnert der Hinweis. */
   function klaere() {
-    const q = A.konflikte().map((x) => JSON.stringify(x)); if (!bereit || Z.laedt || $('wa-drawer[open], wa-dialog[open]') || q.every((x) => gefragt.has(x))) return;
+    const q = A.konflikte().map((x) => JSON.stringify(x)); if (!bereit || Z.laedt || Fuehrung.offen || $('wa-drawer[open], wa-dialog[open]') || q.every((x) => gefragt.has(x))) return;
     zeigeKlaerung();
   }
   function zeigeKlaerung() {
@@ -372,13 +375,14 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
 
   // ------------------------------------------------------------------ Ansichten
   /** Die Ansicht wechselt sofort. fokus = auf die neue Seite (Dachboden und „Zurück“), damit Tastatur und VoiceOver dort weitergehen. */
+  const wartetAuf = {};                                                       // Rundgang und „Neu“ warten auf Start, statt dauernd nachzusehen
   function zeigeAnsicht(a, fokus) {
     merkeStelle();
     if (wisch.aktiv) { const r = wisch.r; wisch.weg(); if (r !== nummer(Z.ansicht)) Z.ansicht = reihe()[r]; aufraeumen(); }   // Tipp mitten im Einrasten
     const alt = $('#ansicht-' + Z.ansicht), neu = $('#ansicht-' + a), wechsel = alt !== neu;
     setzeAnsicht(a);
     neu.hidden = false; zeichneAnsicht(a);
-    roll(a, wechsel ? stelle(a) : 0); rollt();
+    roll(a, wechsel ? stelle(a) : 0); rollt(); if (a === 'start' && wartetAuf.start) { setTimeout(wartetAuf.start); delete wartetAuf.start; }
     nurDiese(neu); if (a === 'karte') karteAuf();
     if (fokus && wechsel) (typeof fokus === 'string' && $(fokus) || neu).focus({ preventScroll: true });
   }
@@ -436,7 +440,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   function zeichne() { if (wisch.aktiv) { nachholen = true; return; } neuesBild = false; frisch.clear(); zeichneAnsicht(Z.ansicht); zeichneTag(); }
   /** still = im Voraus für den Wisch: ohne Feier, ohne Einblenden der Diagramme. */
   function zeichneAnsicht(a, still) {
-    vorab = !!still; frisch.set(a, stand()); zeichneHinweis();
+    vorab = !!still; frisch.set(a, stand()); zeichneHinweis(); for (const h of $$('.hilfe')) h.hidden = Z.getrennt;
     const werk = $('#ansicht-' + a).querySelector('.platte'), leer = Z.getrennt && ['sorten', 'statistik', 'kalender', 'vergleich'].includes(a);
     if (werk) { werk.classList.toggle('getrennt', leer); if (leer && !werk.querySelector('.ruhe')) werk.append(ruheBlock()); }
     ({ start: zeichneStart, kalender: zeichneKalender, vergleich: zeichneVergleich, ich: zeichneIch, sorten: zeichneSorten, statistik: zeichneStatistik })[a]?.();
@@ -631,7 +635,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
 
   // Pfeiltasten: Haus für Haus. Steht der Fokus auf einem Haus, wandert er mit
   document.addEventListener('keydown', (e) => {
-    if (Z.ansicht !== 'start' || e.altKey || e.ctrlKey || e.metaKey || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) || e.target.closest?.('input, textarea, select, wa-drawer, wa-dialog, #reiter, .reihe, .wahl') || $('wa-drawer[open], wa-dialog[open]') || $('#app').hidden) return;
+    if (Z.ansicht !== 'start' || e.altKey || e.ctrlKey || e.metaKey || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) || e.target.closest?.('input, textarea, select, wa-drawer, wa-dialog, #reiter, .reihe, .wahl') || Fuehrung.offen || $('wa-drawer[open], wa-dialog[open]') || $('#app').hidden) return;
     e.preventDefault();
     const alle = [...$$('#zeile > button.haus'), haus], fokus = document.activeElement.closest('#zeile > .haus'), mitte = strasse.getBoundingClientRect().left + strasse.clientWidth / 2;
     const lage = (x) => { const r = x.getBoundingClientRect(); return r.left + r.width / 2 - mitte; }, jetzt = fokus ? alle.indexOf(fokus) : tastenZiel >= 0 && Date.now() - tastenZeit < 700 ? tastenZiel : alle.reduce((b, x, i) => (Math.abs(lage(x)) < Math.abs(lage(alle[b])) ? i : b), 0);
@@ -1033,14 +1037,14 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
         const d = z * 7 + i - versatz + 1; if (d < 1 || d > tageImMonat) { k += `<i style="width:${zb}px"></i>`; continue; }
         const dat = new Date(j, mo, d), iso = L.iso(dat), zuk = dat > heute, fe = fensterAm(iso, arten), w = tagWartet(iso, arten), n = tageVon(ich(), arten[0])[iso];
         if (arten.some((a) => L.grenzeAm(meineZiele(a), iso) > 0)) ziele = true; if (fe.some((x) => x.z === 'zu')) zu = true;
-        k += `<button class="tag${iso === hIso ? ' heute' : ''}${w ? ' wartet' : ''}" data-tag="${iso}" aria-label="${esc(zuk ? `${WT[dat.getDay()]}, ${d}. ${MONATE[mo]}` : sageTag(iso, arten))}${w ? ', wartet' : ''}" style="width:${zb}px;height:${zh}px" ${zuk ? 'disabled' : ''}>${W.kalenderHaus(fe, tagNr(iso), zb, zh - 22, { zu: zuk, heute: iso === hIso, zahl: arten.length === 1 && n > 0 ? n : 0 })}<span>${d}</span></button>`;
+        k += `<button class="tag${iso === hIso ? ' heute' : ''}${w ? ' wartet' : ''}" data-tag="${iso}" aria-label="${esc(zuk ? `${WT[dat.getDay()]}, ${d}. ${MONATE[mo]}` : sageTag(iso, arten))}${w ? ', wartet' : ''}" style="width:${zb}px;height:${zh}px" ${zuk ? 'disabled' : ''}>${W.kalenderHaus(fe, tagNr(iso), zb, zh - 22, { zu: zuk, heute: iso === hIso, zahl: arten.length === 1 && n > 0 ? n : 0 }).replaceAll('§', `§t${d}-`)}<span>${d}</span></button>`;   // der ganze Monat ist ein Stück: ohne die Tagesnummer hätten alle Häuser dieselben Kennungen
       }
       k += '</div>';
     }
     const kal = $('#kalender'), fokus = kal.contains(document.activeElement) ? document.activeElement.dataset.tag : '';
     if (setz(kal, k) && fokus) kal.querySelector(`[data-tag="${fokus}"]`)?.focus({ preventScroll: true });
     szene.style.minHeight = sz + 'px'; const h = Math.max(sz, szene.offsetHeight) + 40;
-    setz($('#kalender-himmel'), W.himmel(B, h, lichter().slice(0, 60), { unten: h - 250, mond: [B * 0.84, 64, 34], frei: 20 }));
+    setz($('#kalender-himmel'), W.himmel(B, h, lichter().slice(0, 60), { unten: h - 250, mond: [B * 0.13, 40, 24], frei: 20 }));
     const a0 = fensterAm(hIso, arten)[0].art; setz($('#kal-legende'), LEGENDE.filter(([z]) => z === 'frei' || z === 'offen' || (z === 'zu' ? zu : ziele)).map(([z, t], i) => `<span><svg width="20" height="26" viewBox="0 0 20 26" aria-hidden="true">${W.fenster(a0, z, 20, 26, { k: i })}</svg>${z === 'frei' && nurGras() ? 'rauchfrei' : z === 'zu' && !ziele ? 'gezählt' : t}</span>`).join(''));
     $('#kal-rueckblick').hidden = arten.every((a) => rueckblickVon(a).leer);
     zeichneBilanz(arten, heute);
@@ -1214,7 +1218,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     const g = s.gewinner; return `${undListe(g.map((r) => name(r.id)))} ${g.length === 1 ? 'hat' : 'haben'} gewonnen`;
   };
   const chTabelle = (s, art) => (!s.reihe.length ? '' : `<table class="vgl-tabelle rangliste ch-tabelle"><thead><tr><th>Platz</th><th>${chFrei(art) === 'rauchfrei' ? 'Rauch&shy;frei' : 'Frei'}</th><th>Fehlt noch</th></tr></thead><tbody>${s.reihe.map((r) =>
-    `<tr class="${r.id === ich() ? 'ich' : ''}"><td><span class="platz">${r.platz <= 3 || r.id === ich() ? r.platz : ''}</span>${r.platz === 1 && r.frei ? F.SYMBOL.fahne : ''}${esc(name(r.id))}</td><td>${r.frei}</td><td>${r.fehlt}</td></tr>`).join('')}</tbody></table>`);
+    `<tr class="${r.id === ich() ? 'ich' : ''}"><td><span class="platz">${r.platz <= 3 || r.id === ich() ? r.platz : ''}${s.reihe.filter((x) => x.platz === r.platz).length > 1 && (r.platz <= 3 || r.id === ich()) ? '<span class="nur-vorlesen">, geteilt</span>' : ''}</span>${r.platz === 1 && r.frei ? F.SYMBOL.fahne : ''}${esc(name(r.id))}</td><td>${r.frei}</td><td>${r.fehlt}</td></tr>`).join('')}</tbody></table>`);
   /** Der Kater mit einem Satz: der eigene Stand oder das Ergebnis. */
   const chStand = (haltung, haupt, text) => `<div class="ch-stand"><div class="kater-figur" data-h="${haltung}" aria-hidden="true">${einmal(katerSvg(haltung, { zeug: zubehoerVon(ich()) }))}</div><p>${haupt ? `<b>${esc(haupt)}</b>` : ''}<span class="leise">${esc(text)}</span></p></div>`;
 
@@ -1231,9 +1235,9 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   }
   function chKarte(c) {
     const s = c.stand, r = s.reihe.find((x) => x.id === ich()), geplant = s.phase === 'geplant', teilt = r && s.reihe.filter((x) => x.platz === r.platz).length > 1;
-    const text = geplant ? `Startet ${wann(c.beginn, s.heute)}, ${r ? 'du bist dabei' : 'mach mit'}` : s.phase === 'auswertung' ? (c.ohneErgebnis ? 'Ergebnis gibt es mit Netz' : 'Auswertung ab 12:00') : r ? `Platz ${r.platz}${teilt ? ', geteilt' : ''}, ${r.frei} von ${s.tagNr} ${s.tagNr === 1 ? 'Tag' : 'Tagen'} frei`
+    const text = geplant ? `Startet ${wann(c.beginn, s.heute)}, ${r ? 'du bist dabei' : 'mach mit'}` : s.phase === 'auswertung' ? (c.ohneErgebnis ? 'Ergebnis gibt es mit Netz' : 'Auswertung ab 12:00') : r ? `Platz ${r.platz}, ${r.frei} von ${s.tagNr} ${s.tagNr === 1 ? 'Tag' : 'Tagen'} frei`
       : s.mitmachen ? 'Mitmachen geht nur noch heute' : s.reihe.length ? `${V.mz(s.reihe.length, 'Person ist', 'Personen sind')} dabei` : 'Gerade macht niemand mit';
-    return V.challengeKarte({ art: c.art, titel: chName(c.art), text, fahne: s.phase === 'laeuft' && r && r.platz === 1, tagNr: geplant ? 0 : s.tagNr, dauer: s.dauer });
+    return V.challengeKarte({ art: c.art, titel: chName(c.art), text, leise: s.phase === 'laeuft' && teilt ? ', Platz geteilt' : '', fahne: s.phase === 'laeuft' && r && r.platz === 1, tagNr: geplant ? 0 : s.tagNr, dauer: s.dauer });
   }
   const chInnen = (aktuell, letzte) => (aktuell ? chAktuell(aktuell) : '') + (letzte && (!aktuell || aktuell.stand.phase === 'geplant') ? chErgebnis(letzte, !!aktuell) : '')
       + (aktuell || (letzte && letzte.kommt) ? '' : '<div class="knopfreihe"><button class="knopf" data-ch="neu">Challenge starten</button></div>');
@@ -1243,14 +1247,14 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     const kopf = geplant ? tageWort(s.dauer) : auswertung ? (c.ohneErgebnis ? 'Ergebnis gibt es mit Netz' : 'Auswertung ab 12:00') : `Tag ${s.tagNr} von ${s.dauer}`;
     let stand = '';
     if (geplant) stand = chStand('fragt', `Startet ${wann(c.beginn, s.heute)}`, s.reihe.length ? `Dabei: ${undListe(s.reihe.map((r) => name(r.id)))}` : 'Noch macht niemand mit.');
-    else if (ichR) stand = chStand(ichR.heuteOffen ? 'fragt' : 'fit', `Platz ${ichR.platz}${s.reihe.filter((r) => r.platz === ichR.platz).length > 1 ? ', geteilt' : ''}`,
+    else if (ichR) stand = chStand(ichR.heuteOffen ? 'fragt' : 'fit', `Platz ${ichR.platz}`,
       `${ichR.frei} von ${s.tagNr} ${s.tagNr === 1 ? 'Tag' : 'Tagen'} ${chFrei(c.art)}${ichR.fehlt ? `, ${ichR.fehlt === 1 ? '1 Eintrag fehlt' : ichR.fehlt + ' Einträge fehlen'} noch` : ichR.heuteOffen ? ', heute ist noch offen' : ''}`);
     else if (!s.reihe.length) stand = chStand('fragt', '', 'Gerade macht niemand mit.');
     const knopf = [!ichR && s.mitmachen && '<button class="knopf" data-ch="mit">Mitmachen</button>', ichR && '<button class="knopf" data-ch="raus">Verlassen</button>',
       c.ersteller === ich() && '<button class="knopf gefahr" data-ch="weg">Löschen</button>'].filter(Boolean).join('');
     return `<div class="box-kopf">${chTitel(c.art)}<span class="leise">${kopf}</span></div>${stand}${geplant ? '' : chTabelle(s, c.art)}
       ${!ichR && s.mitmachen && !geplant ? '<p class="hinweis">Mitmachen geht nur noch heute.</p>' : ''}${auswertung && !c.ohneErgebnis ? '<p class="hinweis">Fehlende Tage lassen sich noch bis 12:00 nachtragen.</p>' : ''}
-      ${!geplant && s.reihe.length > 1 ? '<p class="hinweis">Bei Gleichstand zählen weniger fehlende Einträge, dann weniger ' + ARTEN[c.art].getan + '.</p>' : ''}
+      ${!geplant && s.reihe.some((r, i) => i && r.frei === s.reihe[i - 1].frei) ? '<p class="hinweis">Bei Gleichstand zählen weniger fehlende Einträge, dann weniger ' + ARTEN[c.art].getan + '.</p>' : ''}
       ${knopf ? `<div class="knopfreihe">${knopf}</div>` : ''}`;
   }
   function chErgebnis(c, darunter) {
@@ -1290,7 +1294,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
       <input class="eingabe" id="ch-eigene" type="number" inputmode="numeric" min="1" max="100" step="1" placeholder="1 bis 100" aria-label="Eigene Dauer in Tagen" hidden disabled>
       <p class="fehler" id="ch-fehler" role="alert"></p>
       <div class="knopfreihe"><button class="knopf voll" type="submit">Starten</button></div>
-      <p class="hinweis" style="margin-top:16px">${jeBande('Alle sehen die Challenge und können bis zum Ende des Starttags mitmachen. Du bist automatisch dabei.', 'Deine Bande sieht die Challenge, alle darin können bis zum Ende des Starttags mitmachen. Du bist automatisch dabei.', 'Du bist in keiner Bande und machst sie für dich allein.')}</p></form>`);
+      <p class="hinweis" style="margin-top:16px">${jeBande('Alle sehen sie und können bis zum Ende des Starttags mitmachen.', 'Deine Bande sieht sie und kann bis zum Ende des Starttags mitmachen.', 'Ohne Bande machst du sie allein.')}</p></form>`);
     const eigene = $('#ch-eigene'), artWahl = $('#ch-art');
     if (artWahl) { const rat = () => { $('#ch-rat').textContent = (ARTEN[artWahl.value] || {}).hinweis || ''; }; artWahl.addEventListener('change', rat); rat(); }
     $('#ch-dauer').addEventListener('change', (e) => { const an = e.currentTarget.value === 'eigene'; eigene.hidden = eigene.disabled = !an; eigene.required = an; if (an) eigene.focus(); });
@@ -1370,16 +1374,16 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     const r = r0.mit.length ? r0 : { ...r0, mit: [r0.ich], leer: r0.leer.filter((p) => !p.du) }, oben = V.aufTuermen(r.mit), drin = r.mit.slice(0, oben).some((p) => p.du), rest = r.mit.length > oben || r.leer.length > 0 || r.fern.length > 0, zwei = breit() && rest, allein = leute.length === 1;
     const knapp = !breit() && (W0 < 374 || $('#app').clientHeight < 720); seite.classList.toggle('zwei', zwei); seite.classList.toggle('knapp', knapp);
     setz($('#v-kopf'), b ? `<span class="bande-zeichen">${motivSvg(b.zeichen)}</span><span><b>${esc(b.name)}</b><small>${V.mz(b.mitglieder.length, 'Mitglied', 'Mitglieder')}</small></span>${F.SYMBOL.rechts}` : ''); $('#v-kopf').hidden = !b;
-    setz($('#v-mond'), g ? W.zielMond(g.summe / g.ziel, zwei ? 116 : breit() ? 150 : knapp ? 78 : 104) : ''); $('#v-mond').classList.toggle('voll', !!g && g.geschafft);
+    setz($('#v-mond'), g ? W.zielMond(g.summe / g.ziel, zwei ? 116 : breit() ? 150 : knapp ? 56 : 104) : ''); $('#v-mond').classList.toggle('voll', !!g && g.geschafft);
     // Der eigene Platz, solange man nicht auf einem Turm steht: am Mac fest unter den Türmen, am iPhone als Leiste, sobald die eigene Zeile nicht zu sehen ist
     const platz = !drin && !!r.ich, fest = platz && zwei; for (const [el, da] of [[$('#v-mein-fest'), fest], [$('#v-mein'), platz && !breit()]]) { setz(el, da ? V.meinPlatz(r.ich, katerSvg('fit', { zeug: zubehoerVon(ich()), fell: fellVon(ich()) })) : ''); el.setAttribute('aria-label', platz ? `${V.ansage(r.ich, false)} Zu deiner Zeile` : ''); }
     $('#v-mein-fest').hidden = !fest; mein = { an: platz && !breit(), hoch: 0 }; if (mein.an) { $('#v-mein').hidden = false; mein.hoch = $('#v-mein').offsetHeight; }
     const szene = $('#vergleich-szene'), B = zwei ? Math.round(W0 / 2) : W0, sz = zwei ? $('#app').clientHeight : szenenHoehe() - (mein.an ? mein.hoch + 8 : breit() ? 70 : 0), zahl = allein ? 3 : Math.max(oben, 1);
     const tb = Math.round(Math.min(breit() ? 128 : allein ? 88 : 96, (B - 20 - zahl * 14) / zahl)), frueher = [...szene.children].filter((x) => x.id !== 'tuerme' && x.id !== 'v-mond').reduce((a, x) => a + x.offsetHeight, 0) + parseFloat(getComputedStyle(szene).paddingTop);
-    const frei = sz - frueher - (zwei ? 206 : 184), kb = Math.round(Math.max(56, Math.min(breit() ? 108 : 100, tb * 0.9, frei * 0.4))), max = Math.max(knapp ? 62 : 90, frei - kb * 1.16), t = V.tuerme(r, art, { b: tb, max, kb });
+    const frei = sz - frueher - (zwei ? 182 : 160), kb = Math.round(Math.max(56, Math.min(breit() ? 108 : 100, tb * 0.9, frei * 0.4))), max = Math.max(knapp ? 62 : 90, frei - kb * 1.16), t = V.tuerme(r, art, { b: tb, max, kb });
     const el = $('#tuerme'); el.setAttribute('aria-label', `${ARTEN[art].name}: vorn in ${n} Tagen`); el.classList.toggle('eng', tb < 74); setz(el, allein ? V.freierTurm(tb, 128) + t + V.freierTurm(tb, 96) : t);
     szene.style.minHeight = sz + 'px'; const hh = Math.max(sz, szene.offsetHeight) + 40;
-    setz($('#vergleich-himmel'), W.himmel(B, hh, lichter().slice(0, 60), { unten: 200, mond: g ? undefined : knapp ? [B - 46, 52, 32] : [B * 0.84, 92, 46], frei: 40 }));
+    setz($('#vergleich-himmel'), W.himmel(B, hh, lichter().slice(0, 60), { unten: 200, mond: g ? undefined : knapp ? [B - 92, 38, 23] : [B * 0.84, breit() ? 92 : 122, 46], frei: 40 }));
     const ohne = $('#v-ohne'); ohne.hidden = b === undefined || (!!b && b.mitglieder.length > 1); setz(ohne, ohne.hidden ? '' : b ? einladen(b) : OHNE_BANDE);
     setz($('#v-ziel'), g ? V.zielKarte(g, leitung()) : ''); $('#v-ziel').hidden = !g; zeichneChallenge(); setz($('#vergleich'), rest ? V.liste(r, art, Z.vglAlle) : ''); $('#vergleich').hidden = !rest;
     const da = new Map([...r.mit, ...r.leer].map((p) => [p.id, p])); for (const x of seite.querySelectorAll('[data-kater]')) { const k = vergleichKater(da.get(x.dataset.kater)); if (x.firstChild !== k) x.append(k); }
@@ -1443,7 +1447,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   const katerIch = window.Kater.erzeuge(); $('#ich-kater').append(katerIch);
   $('#ich-kater').addEventListener('click', () => {
     Gefuehl.tipp(8);
-    blatt('Zubehör', `<div class="kater-teile" role="group" aria-label="Zubehör für Boris">${[['', 'Ohne'], ...Object.entries(window.Kater.ZUBEHOER).map(([k, z]) => [k, z.name])].map(([k, t]) => `<button type="button" class="kater-teil" data-zub="${k}" aria-pressed="${k === zubehoerVon(ich())}">${einmal(katerSvg('fit', { zeug: k }))}${esc(t)}</button>`).join('')}</div><p class="hinweis" style="margin-top:16px">${jeBande('Alle Konten sehen ihn so im Vergleich.', 'Deine Bande sieht ihn so im Vergleich.', 'Nur du siehst ihn.')}</p>`);
+    blatt('Zubehör', `<div class="kater-teile" role="group" aria-label="Zubehör für Boris">${[['', 'Ohne'], ...Object.entries(window.Kater.ZUBEHOER).map(([k, z]) => [k, z.name])].map(([k, t]) => `<button type="button" class="kater-teil" data-zub="${k}" aria-pressed="${k === zubehoerVon(ich())}">${einmal(katerSvg('fit', { zeug: k }))}${esc(t)}</button>`).join('')}</div>`);
     $('#blatt-inhalt').onclick = (e) => {
       const b = e.target.closest('[data-zub]'); if (!b || nurMitNetz()) return;
       const k = b.dataset.zub;
@@ -1459,7 +1463,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   const zielHeute = (art) => { const g = L.grenzeAm(meineZiele(art), L.iso(L.heute())); return { g, ziel: g === null ? 'keins' : g ? 'hoechstens' : 'aufhoeren', preis: ((Z.gewohnheiten[ich()] || {})[art] || {}).preis ?? null }; };
   function zeichneGewohnheiten() {
     const el = $('#gw-liste'); el.hidden = !Z.mehr;
-    $('#gw-text').textContent = Z.mehr ? jeBande('Alle Konten sehen, was du oben einschaltest: Einträge, Ziel und Preis.', 'Deine Bande sieht, was du oben einschaltest: Einträge und Ziel. Der Preis erscheint nur bei dir.', 'Nur du siehst deine Einträge, Ziele und Preise.') + ' Ausschalten blendet nur aus und löscht nichts.'
+    $('#gw-text').textContent = Z.mehr ? jeBande('Alle Konten sehen Einträge, Ziel und Preis.', 'Deine Bande sieht Einträge und Ziel.', 'Nur du siehst das.')
       : Z.mehrFehlt ? 'Zigaretten und Bier sind noch nicht eingerichtet. Dafür fehlt supabase/umbau-gewohnheiten.sql.' : 'Gerade nicht geladen.';
     if (!el.firstChild) el.innerHTML = ALLE.map((a) => `<button data-gw="${a}"><span class="art-bild"></span><span>${ARTEN[a].name}</span></button>`).join('');
     for (const b of el.children) { const an = meineArten().includes(b.dataset.gw); b.setAttribute('aria-pressed', String(an)); setz(b.firstChild, F.zeichenSvg(b.dataset.gw, an, 34)); }
@@ -1498,10 +1502,10 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
       <wa-radio-group id="ziel-art" label="Ziel" orientation="horizontal" value="${ziel}">${[['keins', 'Keins'], ['hoechstens', 'Höchstens'], ['aufhoeren', 'Aufhören']].map(([w, t]) => `<wa-radio appearance="button" value="${w}"${w === 'aufhoeren' ? ' aria-label="Ganz aufhören"' : ''}>${t}</wa-radio>`).join('')}</wa-radio-group>
       <div id="ziel-mit-grenze"><label class="beschr" for="ziel-grenze">Höchstens am Tag</label><input class="eingabe" id="ziel-grenze" type="text" inputmode="numeric" maxlength="3" autocomplete="off" value="${g || ''}"></div>
       <p class="hinweis" id="ziel-rat" role="status"></p>
-      <label class="beschr" for="ziel-preis">${T.stueck} in € (freiwillig)</label><input class="eingabe" id="ziel-preis" type="text" inputmode="decimal" maxlength="7" autocomplete="off" value="${preis === null ? '' : zahl(preis, 2)}">
+      <label class="beschr" for="ziel-preis">${T.stueck} in €, ${jeBande('freiwillig', 'nur für dich', 'nur für dich')}</label><input class="eingabe" id="ziel-preis" type="text" inputmode="decimal" maxlength="7" autocomplete="off" value="${preis === null ? '' : zahl(preis, 2)}">
       <p class="fehler" id="ziel-fehler" role="alert"></p>
       <div class="knopfreihe"><button class="knopf voll" type="submit">Speichern</button></div>
-      <p class="hinweis" style="margin-top:16px">Ein neues Ziel gilt ab heute. Die Tage davor zählen weiter nach dem alten. ${jeBande('Alle Konten sehen Ziel und Preis.', 'Deine Bande sieht das Ziel, den Preis nur du.', 'Beides siehst nur du.')}</p></form>`);
+      <p class="hinweis" style="margin-top:16px">Gilt ab heute.${jeBande(' Alle Konten sehen Ziel und Preis.', ' Deine Bande sieht das Ziel.', '')}</p></form>`);
     const wahl = $('#ziel-art'), zeige = () => { $('#ziel-mit-grenze').hidden = wahl.value !== 'hoechstens'; $('#ziel-rat').textContent = wahl.value === 'aufhoeren' ? T.hinweis || '' : ''; };
     wahl.addEventListener('change', zeige); zeige();
     $('#ziel-form').onsubmit = (e) => {
@@ -1520,7 +1524,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   function jeBande(vorher, drin, allein) { return Z.bande === undefined ? vorher : Z.bande ? drin : allein; }
   const leute = (n) => (n === 1 ? '1 Person' : n + ' Personen'), leitung = () => !!Z.bande && Z.bande.leitung === ich();
   const bandeFehler = (f) => (!navigator.onLine || netzFehler(f) ? 'Keine Verbindung. Versuch es gleich noch einmal.' : /^(22023|23505|42501|P0002)$/.test(f.code || '') ? f.message : 'Das hat nicht geklappt: ' + f.message);
-  const OHNE_BANDE = `<div class="kammer"><h2>Noch keine Bande</h2><p class="hinweis">Mit einer Bande vergleicht ihr euch und startet Challenges. Ohne siehst nur du deine Einträge.</p>
+  const OHNE_BANDE = `<div class="kammer"><h2>Noch keine Bande</h2><p class="hinweis">Vergleicht euch und startet Challenges.</p>
         <div class="knopfreihe"><button class="knopf voll" data-bande="gruenden">Bande gründen</button><button class="knopf" data-bande="code">Mit Code beitreten</button></div></div>`;
   const codeTeil = (b) => `<p class="beschr" id="bande-code-text">Code zum Beitreten</p><div class="bande-code"><output aria-labelledby="bande-code-text">${esc(zeigeCode(b.code || ''))}</output>`;
   const einladen = (b) => `<div class="kammer"><h2>Hol jemanden dazu</h2>${codeTeil(b)}</div><div class="knopfreihe"><button class="knopf voll" data-bande="teilen">Link teilen</button></div></div>`;
@@ -1528,9 +1532,9 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   /** Gemeinsames Ziel im Blatt: je Art, nur die Leitung stellt es ein */
   function zielTeil() {
     const art = bandeZiel.art, g = zielVon(art); if (!g) return ''; const arten = meineArten(), T = ARTEN[art], n = bandeZiel.tage ?? g.ziel, h = `<h3 id="bande-ziel">Ziel im ${V.monatName(g.monat)}</h3>${arten.length > 1 ? `<div class="wahl" role="group" aria-label="Ziel für">${arten.map((a) => `<button data-bande="ziel-art" data-art="${a}" aria-pressed="${a === art}" aria-label="${ARTEN[a].name}">${F.zeichenSvg(a, a === art)}</button>`).join('')}</div>` : ''}`;
-    if (!leitung()) return `${h}<p>${g.ziel} Tage ${T.ohne}, alle zusammen. ${V.mz(g.summe, 'ist', 'sind')} geschafft.</p><p class="hinweis">${g.vorschlag ? 'Ein Vorschlag von Boris. ' : ''}Die Leitung legt es fest.</p>`;
+    if (!leitung()) return `${h}<p>${g.ziel} Tage ${T.ohne}, alle zusammen. ${V.mz(g.summe, 'ist', 'sind')} geschafft.</p><p class="hinweis">Die Leitung legt es fest.</p>`;
     return `${h}<div class="v-steller"><button data-bande="ziel-weniger" aria-label="Weniger">${F.SYMBOL.minus}</button><span role="status"><b>${n}</b><small>Tage ${T.ohne}, zusammen</small></span><button data-bande="ziel-mehr" aria-label="Mehr">${F.SYMBOL.plus}</button></div>
-      <p class="hinweis">${V.mz(g.summe, 'ist', 'sind')} geschafft. ${V.mz(g.mit, 'Person zählt', 'Personen zählen')} mit.${g.vorschlag ? ' Das ist ein Vorschlag von Boris, gefeiert wird erst ein Ziel, das du festlegst.' : ''}</p>
+      <p class="hinweis">${V.mz(g.summe, 'ist', 'sind')} geschafft. ${V.mz(g.mit, 'Person zählt', 'Personen zählen')} mit.</p>
       <div class="knopfreihe"><button class="knopf voll" data-bande="ziel-setzen" ${!g.vorschlag && n === g.ziel ? 'disabled' : ''}>${g.vorschlag && n === g.ziel ? 'Vorschlag übernehmen' : 'Ziel festlegen'}</button>${g.vorschlag ? '' : '<button class="knopf" data-bande="ziel-weg">Ziel entfernen</button>'}</div>`;
   }
   /** Das Blatt der Bande. Ist es offen, zeigt es nach einer eigenen Tat den neuen Stand */
@@ -1594,7 +1598,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     const b = alt ? Z.bande : { name: '', zeichen: 'pfote' }; let zeichen = MOTIVE[b.zeichen] ? b.zeichen : 'pfote';
     blatt(alt ? 'Bande ändern' : 'Bande gründen', `<form id="bande-form" novalidate><label class="beschr" for="bande-name">Name</label><input class="eingabe" id="bande-name" maxlength="40" autocomplete="off" value="${esc(b.name)}">
       <p class="beschr" id="bande-motiv">Zeichen</p><div class="motive" role="group" aria-labelledby="bande-motiv">${Object.keys(MOTIVE).map((k) => `<button type="button" data-motiv="${k}" aria-label="${motivName(k)}" aria-pressed="${k === zeichen}">${motivSvg(k)}</button>`).join('')}</div>
-      <p class="fehler" id="bande-fehler" role="alert"></p><div class="knopfreihe"><button class="knopf voll" type="submit">${alt ? 'Speichern' : 'Gründen'}</button></div>${alt ? '' : '<p class="hinweis" style="margin-top:16px">Du leitest die Bande und lädst die anderen mit einem Link ein.</p>'}</form>`);
+      <p class="fehler" id="bande-fehler" role="alert"></p><div class="knopfreihe"><button class="knopf voll" type="submit">${alt ? 'Speichern' : 'Gründen'}</button></div></form>`);
     $('#blatt-inhalt').onclick = (e) => { const m = e.target.closest('[data-motiv]'); if (!m) return; zeichen = m.dataset.motiv; for (const x of $$('[data-motiv]')) x.setAttribute('aria-pressed', String(x === m)); };
     $('#bande-form').onsubmit = async (e) => {
       e.preventDefault(); if (nurMitNetz()) return; const n = $('#bande-name').value.trim(), F = $('#bande-fehler'); F.textContent = '';
@@ -1611,7 +1615,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   /** Zwei Schritte: erst der Code, dann Name der Bande und was sie zu sehen bekommt. Beigetreten wird erst im zweiten */
   function beitreten(code, gleich) {
     blatt('Bande beitreten', `<form id="code-form" novalidate><label class="beschr" for="bande-eingabe">Code</label><input class="eingabe" id="bande-eingabe" maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK" value="${code ? esc(zeigeCode(code)) : ''}">
-      <p class="fehler" id="bande-fehler" role="alert"></p><div class="knopfreihe"><button class="knopf voll" type="submit">Weiter</button></div><p class="hinweis" style="margin-top:16px">Den Code bekommst du von jemandem aus der Bande. Im nächsten Schritt siehst du, was sie von dir sieht.</p></form>`);
+      <p class="fehler" id="bande-fehler" role="alert"></p><div class="knopfreihe"><button class="knopf voll" type="submit">Weiter</button></div><p class="hinweis" style="margin-top:16px">Bevor du beitrittst, siehst du, was die Bande von dir sieht.</p></form>`);
     const form = $('#code-form');
     form.onsubmit = async (e) => {
       e.preventDefault(); if (nurMitNetz()) return; const c = codeAus($('#bande-eingabe').value), F = $('#bande-fehler'); F.textContent = '';
@@ -1644,12 +1648,11 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     setz($('#ich-regal'), W.regal(Z.hases.length ? Z.hases.slice(0, 3).map((x) => x.thc / 35) : []));
     setz($('#ich-fernrohr'), W.fernrohr);
     meinKater(katerIch); $('#ich-kater').setAttribute('aria-label', `${window.Kater.beschreibe(katerHaltung(), aussehenVon(ich()), 'Boris', zaehltag() !== L.iso(L.heute()))} Zubehör wählen`);
-    $('#ich-woher').textContent = window.Kater.woher(aussehenVon(ich())) || 'Boris verändert sich mit deinen letzten 30 Tagen.';
     const feld = $('#profil-name'), E = entwuerfe(window, ich()); let alt = H.laeuft('name') ? null : E.lies('name');
     if (alt === name(ich())) { E.weg('name'); alt = null; }
     if (document.activeElement !== feld && !feld.dataset.getippt) feld.value = alt ?? name(ich());
     $('#name-entwurf').hidden = !alt;
-    $('#profil-mail').textContent = 'Angemeldet als ' + (Z.user.email || '');
+    $('#profil-mail').textContent = Z.user.email || '';
     try { $('#opt-3d').checked = JSON.parse(localStorage.getItem('hasedb.karte.3d') ?? 'true'); } catch (e) { /* Standard */ }
   }
   $('#profil-name').addEventListener('input', (e) => { e.target.dataset.getippt = '1'; });   // angefangen: Nachladen überschreibt es nicht
@@ -1683,7 +1686,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   function zeigeErinnerung(s) {
     $('#er-an').checked = s.an; $('#er-an').disabled = !s.bereit;
     $('#er-challenges').checked = s.challenges; $('#er-challenges').disabled = !(s.bereit && s.mitChallenges);
-    $('#er-probe').disabled = !((s.an || s.challenges) && s.bereit);
+    $('#er-probe').hidden = !(s.an || s.challenges); $('#er-probe').disabled = !s.bereit;
     const satz = s.satz || (s.bereit && !s.mitChallenges ? SATZ.challenges : '');
     $('#er-satz').textContent = satz; $('#er-satz').hidden = !satz;
   }
@@ -1700,11 +1703,65 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
 
   function fragNachName() {
     blatt('Wie heißt du?', `<form id="name-form">
-      <p class="hinweis">Erscheint bei Reviews, im Vergleich und bei deinen Orten.</p>
+      <p class="hinweis">So sehen dich die anderen.</p>
       <label class="beschr" for="name-neu">Name</label><input class="eingabe" id="name-neu" name="n" maxlength="40" value="${esc(name(ich()))}" autocomplete="off">
       <div class="knopfreihe"><button class="knopf voll" type="submit">Speichern</button></div></form>`);
     $('#name-form').onsubmit = (e) => { e.preventDefault(); if (nameSpeichern(e.target.n.value)) blattZu(); };
   }
+
+  // ------------------------------------------------------------------ Rundgang, „Neu“ und Fragezeichen (Texte: neues.js und rundgang.js)
+  const Fuehrung = new Buehne($('#rundgang'), { ruhig, gehe: (a) => { if (Z.ansicht !== a) zeigeAnsicht(a); }, boden: () => $('#reiter').getBoundingClientRect().top, figur: () => window.Kater.erzeuge({ haltung: 'fit', zeug: zubehoerVon(ich()), aussehen: aussehenVon(ich()) }) });
+  /** Was die Sätze wissen müssen: Bande, Fenster von heute, woher das Aussehen kommt, welche Zeichen im Vergleich stehen */
+  const lage = () => ({ bande: Z.bande === undefined ? 'fehlt' : !Z.bande ? 'keine' : Z.bande.mitglieder.length > 1 ? 'da' : 'allein', woher: window.Kater.woher(aussehenVon(ich())),
+    fenster: [...$('#fenster').children].map((b) => b.dataset.z), serie: !!$('#ansicht-vergleich .v-serie'), fehlt: !!$('#ansicht-vergleich .v-fehlt') });
+  // vorhaben = was beim Öffnen noch zu zeigen ist: undefined = noch nicht entschieden, 'rundgang', Liste für „Neu“ oder null
+  let vorhaben, momentT = 0, gemerktWar = null;
+  const liesGesehen = () => { try { return gesehenAus(localStorage.getItem(GESEHEN(ich()))); } catch (e) { return null; } };
+  /** true = steht wirklich auf dem Gerät. Ohne Merken lieber nichts zeigen als jedes Mal */
+  const merkeGesehen = (v) => { try { const k = GESEHEN(ich()); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, String(v)); return liesGesehen() === v; } catch (e) { return false; } };
+  /** Ob ein Konto neu ist, zeigt erst der frische Stand vom Server. Ohne Netz oder nach einem Fehler bleibt es offen bis zum nächsten Laden, das klappt */
+  function entscheide() {
+    if (vorhaben === undefined) {
+      if (!Z.geladen || Z.laedt || Z.ohne || Z.getrennt) return;
+      const gesehen = liesGesehen(), eintraege = A.anzahl() > 0 || ALLE.some((a) => Object.keys(tageVon(ich(), a) || {}).length > 0);
+      vorhaben = wasZeigen({ gesehen, version: +VERSION, eintraege });
+      if (vorhaben === 'rundgang' ? !merkeGesehen(0) : !vorhaben && (gesehen ?? 0) < +VERSION) { vorhaben = null; merkeGesehen(+VERSION); }
+    }
+    if (vorhaben) ruhigerMoment();
+  }
+  /** Mitteilung, Einladung, Rückfragen und der Name kommen zuerst. Danach, auf Start und wenn niemand gerade tippt */
+  function ruhigerMoment() {
+    clearTimeout(momentT); if (!vorhaben || document.hidden || geht) return;
+    if (Z.ansicht !== 'start') { wartetAuf.start = ruhigerMoment; return; }
+    if (ziel || namenFragen || Date.now() - beruehrt < 600 || beschaeftigt() || !$('#meldung').hidden || $$('wa-drawer, wa-dialog').some((d) => d.open)) { momentT = setTimeout(ruhigerMoment, 400); return; }
+    if (!jetztGesehen()) { vorhaben = null; return; }
+    if (vorhaben === 'rundgang') ganzerRundgang(); else zeigeNeu(vorhaben);
+  }
+  /** Ab jetzt gesehen, auch wenn jemand abbricht oder die App schließt */
+  const jetztGesehen = () => { const war = liesGesehen(); if (war !== +VERSION) gemerktWar = war; return merkeGesehen(+VERSION); };
+  /** Kommt eine Mitteilung oder Einladung dazwischen, geht sie vor. Rundgang oder „Neu“ warten dann auf den nächsten ruhigen Moment */
+  function machPlatz() {
+    const neu = $('#blatt').open && $('#blatt-inhalt .neu-liste'); if (!Fuehrung.offen && !neu) return;
+    const war = vorhaben; if (Fuehrung.offen) Fuehrung.ende('weg'); if (neu) { neuOffen = false; blattZu(); }
+    if (war && merkeGesehen(gemerktWar)) { vorhaben = war; ruhigerMoment(); }
+  }
+  function ganzerRundgang() {
+    jetztGesehen(); blattZu(); zeigeAnsicht('start'); roll('start', 0);
+    Fuehrung.zeige(rundgang(lage()), { aus: 'Überspringen', fertig: (wie) => { if (wie !== 'weg') vorhaben = null; zeigeAnsicht('start'); roll('start', 0); $('#ansicht-start .hilfe').focus({ preventScroll: true }); if (wie === 'durch') meldung('Das Fragezeichen oben erklärt jeden Reiter', 4000); } });
+  }
+  let neuOffen = false; $('#blatt').addEventListener('wa-after-hide', (e) => { if (e.target.id === 'blatt' && neuOffen && !e.target.open) { neuOffen = false; vorhaben = null; } });
+  function zeigeNeu(punkte) {
+    blatt('Neu', `<ul class="neu-liste">${punkte.map((p, i) => `<li><span>${esc(p.text)}</span><button class="knopf" data-neu="${i}" aria-label="Zeigen: ${esc(p.text)}">Zeigen</button></li>`).join('')}</ul><div class="knopfreihe"><button class="knopf voll" data-neu="zu">Alles klar</button></div>`);
+    neuOffen = true;
+    $('#blatt-inhalt').onclick = (e) => {
+      const b = e.target.closest('[data-neu]'); if (!b) return; const p = punkte[+b.dataset.neu]; if (p) neuOffen = false; blattZu(); if (!p) return;
+      Fuehrung.zeige([{ ...p, text: p.dort, boris: undefined }], { aus: punkte.length > 1 ? 'Zur Liste' : '', letzter: 'Alles klar', fertig: (wie) => { if (wie === 'aus') zeigeNeu(punkte); else if (wie !== 'weg') vorhaben = null; } });
+    };
+  }
+  for (const h of $$('.hilfe')) h.addEventListener('click', (e) => {
+    Gefuehl.tipp(8); const a = Z.ansicht, s = $('#ansicht-' + a), y = a === 'start' ? reihenWeg : s.scrollTop;
+    Fuehrung.zeige(hilfe[a](lage()).filter((x) => Fuehrung.stelle(x)), { aus: 'Schließen', ganz: true, taste: !e.detail, fertig: (wie) => { if (wie === 'weg') return; if (wie === 'ganz') { ganzerRundgang(); return; } roll(a, y); h.focus({ preventScroll: true }); } });
+  });
 
   // ------------------------------------------------------------------ Anmeldung & Start
   // Anmeldung: Der Kater sitzt auf dem Dach und macht beim Passwort die Augen zu
@@ -1747,8 +1804,8 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     const k = ziel; ziel = ''; customElements.whenDefined('wa-drawer').then(() => zeigeErinnert(k));
   }
   document.addEventListener('wa-after-hide', () => setTimeout(zumZiel));
-  function setzeZiel(d) { const z = d.ansicht === 'smoke' ? 'smoke' : istTag(d.tag) ? d.tag : ''; if (z) { ziel = z; zumZiel(); } }
-  function ausAdresse() { const t = location.hash.match(/^#(smoke|tag=(.+)|bande=(.+))$/); if (!t) return; history.replaceState(null, '', location.pathname + location.search); if (t[3]) { ziel = 'bande=' + codeAus(t[3]); zumZiel(); } else setzeZiel({ ansicht: t[1], tag: t[2] }); }
+  function setzeZiel(d) { const z = d.ansicht === 'smoke' ? 'smoke' : istTag(d.tag) ? d.tag : ''; if (z) { ziel = z; machPlatz(); zumZiel(); } }
+  function ausAdresse() { const t = location.hash.match(/^#(smoke|tag=(.+)|bande=(.+))$/); if (!t) return; history.replaceState(null, '', location.pathname + location.search); if (t[3]) { ziel = 'bande=' + codeAus(t[3]); machPlatz(); zumZiel(); } else setzeZiel({ ansicht: t[1], tag: t[2] }); }
   ausAdresse(); window.addEventListener('hashchange', ausAdresse);
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data) setzeZiel(e.data); });
   async function starten(user) {

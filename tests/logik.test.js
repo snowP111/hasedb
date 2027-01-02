@@ -90,7 +90,15 @@ eq('Challenge: Gewinner', c.gewinner.map((r) => r.name), ['Ben']);
 eq('Challenge: Gleichstand, weniger ohne Eintrag', kurz(ch(B, 3, { Anna: [0, null, null], Ben: [0, 7, null], Cem: [0, 9, 9] }, NACH)), ['1 Cem 1/0/18', '2 Ben 1/1/7', '3 Anna 1/2/0']);
 eq('Challenge: Gleichstand, weniger geraucht', kurz(ch(B, 3, { Anna: [0, 3, 1], Ben: [0, 1, 2] }, NACH)), ['1 Ben 1/0/3', '2 Anna 1/0/4']);
 c = ch(B, 3, { Cem: [0, 1, 2], Anna: [2, 0, 1], Ben: [9, 9, 9], Dana: [0, 2, 2] }, NACH);
-eq('Challenge: ganz gleich, Platz geteilt', kurz(c), ['1 Anna 1/0/3', '1 Cem 1/0/3', '3 Dana 1/0/4', '4 Ben 0/0/27']);
+eq('Challenge: ganz gleich, Platz geteilt', kurz(c), ['1 Anna 1/0/3', '1 Cem 1/0/3', '2 Dana 1/0/4', '3 Ben 0/0/27']);
+// Plätze zählen 1, 2, 2, 3. Wer gewinnt, ändert sich dadurch nicht: gegen die alte Zählung (1, 2, 2, 4) geprüft, laufend und beendet
+{ let same = 0, dicht = 0, n = 0, z = 7; const wuerfel = (k) => { z = (z * 48271) % 2147483647; return z % k; };
+  for (let r = 0; r < 400; r++) for (const jetzt of ['2027-02-03T12:00:00+01:00', NACH]) {
+    const leute = {}; for (let k = 0, m = 1 + wuerfel(6); k < m; k++) leute['P' + k] = [0, 0, 0].map(() => [0, 0, 1, 2, null][wuerfel(5)]);
+    const s = ch(B, 3, leute, jetzt), gleich = (x, y) => x.frei === y.frei && x.fehlt === y.fehlt && x.geraucht === y.geraucht, alt = []; s.reihe.forEach((x, k) => alt.push(k && gleich(x, s.reihe[k - 1]) ? alt[k - 1] : k + 1));
+    n++; if (JSON.stringify(s.gewinner.map((x) => x.name)) === JSON.stringify(s.reihe.filter((x, k) => alt[k] === 1).map((x) => x.name).slice(0, s.gewinner.length ? undefined : 0))) same++;
+    if (s.reihe.every((x, k) => x.platz === (k ? s.reihe[k - 1].platz + (gleich(x, s.reihe[k - 1]) ? 0 : 1) : 1))) dicht++; }
+  eq('Challenge: 1, 2, 2, 3 in jedem Fall', dicht, n); eq('Challenge: Gewinner wie mit der alten Zählung', same, n); }
 eq('Challenge: mehrere Gewinner', c.gewinner.map((r) => r.name), ['Anna', 'Cem']);
 eq('Challenge: ohne Eintrag ist nie rauchfrei', kurz(ch(B, 3, { Anna: [] }, NACH)), ['1 Anna 0/3/0']);
 c = ch(B, 3, { Anna: [0], Ben: [0, 0], Cem: [0, 4] }, '2027-02-02T20:00:00+01:00');

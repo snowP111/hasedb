@@ -15,24 +15,26 @@
 <!-- Web Awesome (Dialog, Drawer, Schalter, Auswahl): nur Theme + Loader, lokal in vendor/ -->
 <link rel="stylesheet" href="vendor/webawesome/styles/themes/default.css">
 <script type="module" src="vendor/webawesome/webawesome.loader.js" data-webawesome="vendor/webawesome/"></script>
-<link rel="stylesheet" href="style.css?v=39">
+<link rel="stylesheet" href="style.css?v=40">
 <!-- Ohne diese Liste fände der Browser die Module erst eins nach dem anderen -->
-<link rel="modulepreload" href="kater.js?v=39">
-<link rel="modulepreload" href="seiten.js?v=39">
-<link rel="modulepreload" href="wischen.js?v=39">
-<link rel="modulepreload" href="symbole.js?v=39">
-<link rel="modulepreload" href="griff.js?v=39">
-<link rel="modulepreload" href="gefuehl.js?v=39">
-<link rel="modulepreload" href="erinnerung.js?v=39">
-<link rel="modulepreload" href="ablage.js?v=39">
-<link rel="modulepreload" href="arten.js?v=39">
-<link rel="modulepreload" href="vergleich.js?v=39">
-<link rel="modulepreload" href="speichern.js?v=39">
-<link rel="modulepreload" href="warten.js?v=39">
-<link rel="modulepreload" href="rueckblick.js?v=39">
-<link rel="modulepreload" href="welt/formen.js?v=39">
-<link rel="modulepreload" href="welt/figur.js?v=39">
-<link rel="modulepreload" href="welt/haeuser.js?v=39">
+<link rel="modulepreload" href="kater.js?v=40">
+<link rel="modulepreload" href="seiten.js?v=40">
+<link rel="modulepreload" href="wischen.js?v=40">
+<link rel="modulepreload" href="symbole.js?v=40">
+<link rel="modulepreload" href="griff.js?v=40">
+<link rel="modulepreload" href="gefuehl.js?v=40">
+<link rel="modulepreload" href="erinnerung.js?v=40">
+<link rel="modulepreload" href="ablage.js?v=40">
+<link rel="modulepreload" href="arten.js?v=40">
+<link rel="modulepreload" href="vergleich.js?v=40">
+<link rel="modulepreload" href="neues.js?v=40">
+<link rel="modulepreload" href="rundgang.js?v=40">
+<link rel="modulepreload" href="speichern.js?v=40">
+<link rel="modulepreload" href="warten.js?v=40">
+<link rel="modulepreload" href="rueckblick.js?v=40">
+<link rel="modulepreload" href="welt/formen.js?v=40">
+<link rel="modulepreload" href="welt/figur.js?v=40">
+<link rel="modulepreload" href="welt/haeuser.js?v=40">
 <!-- Homescreen-App am iPhone: WebKit meldet die Höhe dort um die Statusleiste zu klein, darunter blieb ein leerer Streifen.
      Darum die Bildschirmhöhe direkt nehmen (--hoch), noch vor dem ersten Bild. -->
 <script>if (navigator.standalone) { const setz = () => { const q = innerWidth > innerHeight, s = q ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height); document.documentElement.style.setProperty('--hoch', s + 'px'); }; setz(); addEventListener('resize', setz); }</script>
@@ -60,6 +62,7 @@
 <main>
   <!-- Start: die Häuserreihe. Jeder Tag ein Haus, heute das große mit dem Kater -->
   <section class="ansicht" id="ansicht-start" tabindex="-1" aria-label="Start">
+    <button class="hilfe" data-hilfe aria-label="Hilfe zu Start" data-s="frage"></button>
     <div class="himmel" id="start-himmel"></div>
     <div class="strasse" id="strasse"><div class="zeile" id="zeile" role="group" aria-label="Deine Tage, heute ganz rechts"></div></div>
     <div class="meldungen">
@@ -71,6 +74,7 @@
 
   <!-- Kalender: je Woche eine Gasse -->
   <section class="ansicht werk" id="ansicht-kalender" tabindex="-1" aria-label="Kalender" hidden>
+    <button class="hilfe" data-hilfe aria-label="Hilfe zu Kalender" data-s="frage"></button>
     <div class="himmel" id="kalender-himmel"></div>
     <div class="szene" id="kalender-szene">
       <div class="meldungen"><button class="stand" hidden></button>
@@ -92,6 +96,7 @@
 
   <!-- Vergleich: oben die ersten drei als Türme unter dem Mond, darunter die anderen als Zeilen. Alles zur Bande steht hier -->
   <section class="ansicht werk" id="ansicht-vergleich" tabindex="-1" aria-label="Vergleich" hidden>
+    <button class="hilfe" data-hilfe aria-label="Hilfe zu Vergleich" data-s="frage"></button>
     <div class="v-links">
       <div class="himmel" id="vergleich-himmel"></div>
       <div class="szene" id="vergleich-szene">
@@ -113,6 +118,7 @@
 
   <!-- Ich: der Dachboden. Regal = Sorten, Fernrohr = Karte, der Kater = Zubehör -->
   <section class="ansicht werk" id="ansicht-ich" tabindex="-1" aria-label="Ich" hidden>
+    <button class="hilfe" data-hilfe aria-label="Hilfe zu Ich" data-s="frage"></button>
     <div class="himmel" id="ich-himmel"></div>
     <div class="szene" id="ich-szene">
       <div class="meldungen"><button class="stand" hidden></button></div>
@@ -122,46 +128,37 @@
       <div class="arten" id="gw-liste" role="group" aria-label="Was du zählst" hidden></div>
     </div>
     <div class="platte">
-      <p class="hinweis woher" id="ich-woher"></p>
       <div class="raster">
         <div class="kammer" id="gewohnheiten">
           <h2>Was du zählst</h2>
           <p class="hinweis" id="gw-text"></p>
           <div id="gw-ziele"></div>
         </div>
+        <div class="kammer" id="erinnerung">
+          <h2>Mitteilungen auf diesem Gerät</h2>
+          <wa-switch id="er-an" disabled>An offene Tage erinnern</wa-switch>
+          <wa-switch id="er-challenges" disabled>Challenge: Start und Ende</wa-switch>
+          <button class="knopf" id="er-probe" data-wartet="Wird geschickt …" hidden disabled>Probe schicken</button>
+          <p class="hinweis" id="er-satz" role="status" hidden></p>
+        </div>
         <div class="kammer">
           <label class="beschr" for="profil-name">Dein Name</label>
           <div class="leiste"><input class="eingabe" id="profil-name" maxlength="40" autocomplete="off"><button class="knopf voll" id="profil-speichern">Speichern</button></div>
           <div class="entwurf" id="name-entwurf" hidden><span>Noch nicht gespeichert</span><button class="verlinkt" id="name-verwerfen">Verwerfen</button></div>
-          <p class="leise" id="profil-mail"></p>
-          <button class="knopf" id="abmelden" data-wartet="Wird abgemeldet …">Abmelden</button>
         </div>
-        <div class="kammer">
-          <h2>Deine Daten</h2>
-          <p class="hinweis">Deine Einträge und deine Sortenliste als Datei.</p>
-          <button class="knopf" id="daten-sichern">Meine Daten sichern</button>
-        </div>
-        <div class="kammer" id="erinnerung">
-          <h2>Mitteilungen</h2>
-          <p class="hinweis">Gelten nur für dieses Gerät.</p>
-          <wa-switch id="er-an" disabled>An offene Tage erinnern</wa-switch>
-          <p class="hinweis er-wann">Um 14:30 und 21:00 Uhr, wenn noch etwas fehlt.</p>
-          <wa-switch id="er-challenges" disabled>Challenges</wa-switch>
-          <button class="knopf" id="er-probe" data-wartet="Wird geschickt …" disabled>Probe schicken</button>
-          <p class="hinweis" id="er-satz" role="status" hidden></p>
-        </div>
-        <div class="kammer" id="gefuehl" hidden>
-          <h2>Bedienung</h2>
-          <wa-switch id="opt-vibration">Vibration beim Tippen</wa-switch>
-        </div>
-        <div class="kammer">
-          <h2>Karte</h2>
-          <wa-switch id="opt-3d" checked>3D-Gebäude</wa-switch>
+        <!-- Was man selten braucht -->
+        <details class="kammer mehr" id="mehr">
+          <summary><h2>Mehr</h2><span data-s="unten"></span></summary>
+          <div id="gefuehl" hidden><wa-switch id="opt-vibration">Vibration beim Tippen</wa-switch></div>
+          <wa-switch id="opt-3d" checked>3D-Gebäude auf der Karte</wa-switch>
           <button class="knopf" id="knopf-daten">Straßendaten neu laden</button>
           <p class="hinweis" id="daten-info"></p>
-        </div>
+          <button class="knopf" id="daten-sichern">Meine Daten sichern</button>
+          <button class="knopf" id="abmelden" data-wartet="Wird abgemeldet …">Abmelden</button>
+          <p class="leise" id="profil-mail"></p>
+          <p class="hinweis" id="version"></p>
+        </details>
       </div>
-      <p class="hinweis" id="version"></p>
     </div>
   </section>
 
@@ -299,6 +296,12 @@
   </div>
 </wa-drawer>
 
+<!-- Rundgang und Fragezeichen (rundgang.js): Die Stelle bleibt hell, Boris sitzt mit einem Satz daneben -->
+<dialog class="rundgang" id="rundgang" aria-labelledby="rg-text"><div class="rg-loch" aria-hidden="true"></div>
+  <div class="rg-karte"><div class="rg-kater" aria-hidden="true"></div><p class="rg-text" id="rg-text" aria-live="polite"></p>
+    <div class="rg-fuss"><button class="knopf rg-aus"></button><span class="rg-punkte" aria-hidden="true"></span><button class="knopf voll rg-weiter">Weiter</button></div>
+    <button class="verlinkt rg-ganz" hidden>Ganzer Rundgang</button></div></dialog>
+
 <!-- Rückfrage vor dem Löschen -->
 <wa-dialog id="bestaetigen" label="Löschen?">
   <p id="bestaetigen-text"></p>
@@ -311,11 +314,11 @@
 
 <script src="vendor/supabase/supabase.js"></script>
 <script src="vendor/chartjs/chart.umd.min.js"></script>
-<script src="config.js?v=39"></script>
-<script src="logik.js?v=39"></script>
-<script src="graph.js?v=39"></script>
-<script src="karte.js?v=39"></script>
-<script type="module" src="kater.js?v=39"></script>
-<script type="module" src="app.js?v=39"></script>
+<script src="config.js?v=40"></script>
+<script src="logik.js?v=40"></script>
+<script src="graph.js?v=40"></script>
+<script src="karte.js?v=40"></script>
+<script type="module" src="kater.js?v=40"></script>
+<script type="module" src="app.js?v=40"></script>
 </body>
 </html>

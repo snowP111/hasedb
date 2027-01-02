@@ -20,7 +20,7 @@ const verdeckt = (G, v) => G.p.evaluate((h) => { Object.defineProperty(document,
 
 F['Aussehen: überall derselbe Boris, mit Satz und Grund'] = async (ok) => {
   const G = await auf(); ok('Start', (await kater(G)) === 'muede bier3/0', await kater(G)); ok('Satz für die Sprachausgabe', (await G.p.getAttribute('#kater', 'aria-label')) === 'Boris ist müde und hat einen runden Bauch mit Schaumbart.', await G.p.getAttribute('#kater', 'aria-label'));
-  await G.reiter('ich'); ok('Ich', (await kater(G, '#ich-kater')) === 'muede bier3/0'); ok('Ich sagt, woher', (await G.p.textContent('#ich-woher')) === 'Bauch und Schaumbart kommen vom Bier der letzten 30 Tage.'); ok('und was ein Tipp dort tut', /Zubehör wählen$/.test(await G.p.getAttribute('#ich-kater', 'aria-label')));
+  await G.reiter('ich'); ok('Ich', (await kater(G, '#ich-kater')) === 'muede bier3/0'); await G.p.click('#ansicht-ich .hilfe'); ok('Das Fragezeichen sagt, woher', (await G.p.textContent('#rg-text')).includes('Bauch und Schaumbart kommen vom Bier der letzten 30 Tage.')); await G.p.click('.rg-aus'); ok('und was ein Tipp dort tut', /Zubehör wählen$/.test(await G.p.getAttribute('#ich-kater', 'aria-label')));
   await G.reiter('sorten'); ok('Sorten', (await kater(G, '#sorten-kater')) === 'muede bier3/0'); await G.reiter('vergleich'); ok('Vergleich', /bier3\/0$/.test(await kater(G, '#tuerme .du')), await kater(G, '#tuerme .du')); return G;
 };
 F['Antippen: jedes Mal anders, kurzer Satz, „Rückgängig“ bleibt'] = async (ok) => {
@@ -28,7 +28,7 @@ F['Antippen: jedes Mal anders, kurzer Satz, „Rückgängig“ bleibt'] = async 
   ok('vier verschiedene Antworten', new Set(art).size === 4, art.join(' | ')); ok('der Satz steht da', (await G.p.textContent('#meldung-text')) === 'Bauch und Schaumbart kommen vom Bier der letzten 30 Tage.');
   await pause(G, 4200); await G.plus('bier'); ok('nach dem Eintragen steht „Rückgängig“ da', await G.p.isVisible('#meldung-knopf')); await G.p.click('#kater'); ok('Boris verdrängt es nicht', await G.p.isVisible('#meldung-knopf')); return G;
 };
-F['Antippen: wie immer heißt ohne Satz'] = async (ok) => { const G = await auf(daten({ bier: 5 })); ok('wie immer', (await kater(G)) === 'muede 0/0', await kater(G)); await G.p.click('#kater'); ok('antwortet', (await laeuft(G)) > 0); ok('ohne Satz', await G.p.isHidden('#meldung')); await G.reiter('ich'); ok('Ich erklärt es', (await G.p.textContent('#ich-woher')) === 'Boris verändert sich mit deinen letzten 30 Tagen.'); return G; };
+F['Antippen: wie immer heißt ohne Satz'] = async (ok) => { const G = await auf(daten({ bier: 5 })); ok('wie immer', (await kater(G)) === 'muede 0/0', await kater(G)); await G.p.click('#kater'); ok('antwortet', (await laeuft(G)) > 0); ok('ohne Satz', await G.p.isHidden('#meldung')); await G.reiter('ich'); await G.p.click('#ansicht-ich .hilfe'); ok('Das Fragezeichen erklärt es', (await G.p.textContent('#rg-text')).includes('Ich verändere mich mit deinen letzten 30 Tagen.')); return G; };
 F['Heute Gras: rote Augen sofort, zurück beim Ändern'] = async (ok) => {
   const G = await auf(); await G.auf('gras'); await G.p.click('[data-ed="plus"]'); await G.blattZu(); ok('mindestens Stufe 1, der Bauch bleibt', (await kater(G)) === 'muede bier3/1', await kater(G)); await G.minus('gras'); ok('wieder weg', / bier3\/0$/.test(await kater(G)), await kater(G)); return G;
 };
@@ -52,7 +52,7 @@ F['Vergleich: die anderen verändern sich auch, ohne Wort darüber'] = async (ok
 };
 F['Regungen: nie zwei zugleich, mit Pausen, hinterher wie gezeichnet'] = async (ok) => {
   const G = await auf(daten({ bier: 0 }), { flott: true }); const r = await G.p.evaluate(async () => {
-    const e = document.querySelector('#kater .kater-figur'), { kater } = await import('./welt/figur.js?v=39'), rein = (s) => { const t = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); t.innerHTML = s; for (const x of t.querySelectorAll('*')) { x.removeAttribute('style'); for (const a of [...x.attributes]) x.setAttribute(a.name, a.value.replace(/p\d+(?=[a-z)]|$)/g, '').replace(/§/g, '')); } return t.innerHTML.replace(/>\s+</g, '><'); };
+    const e = document.querySelector('#kater .kater-figur'), { kater } = await import('./welt/figur.js?v=40'), rein = (s) => { const t = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); t.innerHTML = s; for (const x of t.querySelectorAll('*')) { x.removeAttribute('style'); for (const a of [...x.attributes]) x.setAttribute(a.name, a.value.replace(/p\d+(?=[a-z)]|$)/g, '').replace(/§/g, '')); } return t.innerHTML.replace(/>\s+</g, '><'); };
     const soll = () => rein(kater(e.dataset.h, { zeug: e.dataset.z, look: e.dataset.look, stufe: +e.dataset.stufe, augen: +e.dataset.augen })), ist = () => rein(e.querySelector('svg').innerHTML), bad = [], warte = (ms) => new Promise((f) => setTimeout(f, ms));
     // Der Takt ruht, solange hier einzelne Regungen gespielt werden: spiele auf eine laufende ließe deren Zutaten stehen, in der App kommt das nicht vor. antworte räumt den schon geplanten Takt und eine laufende Regung weg
     const setz = window.setTimeout; window.setTimeout = (f, ms, ...r) => (f?.name === 'takt' ? 0 : setz(f, ms, ...r));

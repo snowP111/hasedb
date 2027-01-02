@@ -169,7 +169,7 @@ F['Kater: Weniger Bewegung'] = async (ok) => {
 F['Knopf: Challenge verlassen, Nachladen dazwischen'] = async (ok) => {
   const DB = datenbank(); DB.tabellen.challenges = [{ id: 'c1', ersteller: PATONG, beginn: iso(-2), dauer: 7, challenge_teilnahme: [{ user_id: LUCAS }] }]; const G = await auf({ DB }); await G.los(); await G.da(); await G.frisch(); await G.reiter('vergleich'); G.netz = { ms: 900, kbs: 1e5 }; G.rufe.length = 0;
   await G.p.click('#challenge [data-ch="auf"]'); await pause(G, 500); await G.p.click('[data-ch="raus"]'); await pause(G, 400); await G.p.click('#bestaetigen-ja'); await pause(G, 900); await G.p.evaluate(() => { dispatchEvent(new Event('online')); }); await pause(G, 300); ok('Knopf wartet weiter', (await text(G, '[data-ch="raus"]')) === 'Wird verlassen …', await text(G, '#ch-blatt'));
-  await pause(G, 2600); ok('einmal geschickt, Knopf frei', G.rufe.filter((r) => r === 'DELETE challenge_teilnahme').length === 1 && (await text(G, '[data-ch="raus"]')) === 'Verlassen', G.rufe.join()); return G;
+  await pause(G, 2600); ok('einmal geschickt, Knopf frei', G.rufe.filter((r) => r === 'DELETE challenge_teilnahme').length === 1 && (await text(G, DB.banden ? '#ch-blatt [data-ch="mit"]' : '[data-ch="raus"]')) === (DB.banden ? 'Mitmachen' : 'Verlassen')   /* mit Banden kommt der Stand ohne mich schon zurück */, G.rufe.join()); return G;
 };
 F['Knopf: Anmelden'] = async (ok) => {
   const G = await geraet(datenbank(), { netz: { ms: 0, kbs: 1e6 } }); await G.los(); await G.p.waitForSelector('#login:not([hidden])'); G.netz = { ms: 700, kbs: 1e6 }; await G.p.fill('#login-mail', 'lucas@example.org'); await G.p.fill('#login-pw', 'x'); await G.p.click('#login-form [type="submit"]'); await pause(G, 1100);
@@ -177,7 +177,7 @@ F['Knopf: Anmelden'] = async (ok) => {
 };
 
 // ------------------------------------------------------------------ 6 Abmelden
-const abmelden = async (G) => { await G.reiter('ich'); const weg = G.p.waitForEvent('request', { predicate: (r) => r.isNavigationRequest(), timeout: 20000 }), t = Date.now(); await G.p.click('#abmelden'); await weg; const ms = Date.now() - t; await G.p.waitForSelector('#login:not([hidden])'); return ms; };
+const abmelden = async (G) => { await G.reiter('ich'); const weg = G.p.waitForEvent('request', { predicate: (r) => r.isNavigationRequest(), timeout: 20000 }), t = Date.now(); await G.p.evaluate(() => { document.querySelector('#mehr').open = true; }); await G.p.click('#abmelden'); await weg; const ms = Date.now() - t; await G.p.waitForSelector('#login:not([hidden])'); return ms; };
 const spurlos = (G) => G.p.evaluate(() => !Object.keys(localStorage).some((k) => /auth-token|^hasebau\.(stand|entwurf|wartet)/.test(k)));
 F['Abmelden: ohne Service Worker, Server tot'] = async (ok) => {
   const G = await auf(); await G.los(); await G.da(); await G.frisch(); const s = await abmelden(G); ok('schnell', s < 1000, s + ' ms'); ok('nichts bleibt', await spurlos(G));
@@ -195,8 +195,8 @@ F['Abmelden: Abo endet, auch mitten in einer Prüfung'] = async (ok) => {
   ok('höchstens etwa 3 s', t < 3400, t + ' ms'); ok('Abo beendet', await G.p.evaluate(() => localStorage.getItem('abo') === 'beendet')); ok('nichts gemerkt', await G.p.evaluate(() => !localStorage.getItem('hasedb.erinnerung'))); return G;
 };
 F['Abmelden: Ungespeichertes wird genannt'] = async (ok) => {
-  const G = await auf(); await G.los(); await G.da(); await G.frisch(); G.stoerung = async (n) => (n === 'POST profile' ? 'tot' : null); await G.reiter('ich'); await G.p.fill('#profil-name', 'Neu'); await G.p.click('#profil-speichern'); await G.p.click('#abmelden'); await pause(G, 1700);
-  ok('fragt nach', /noch nicht gespeichert/.test(await text(G, '#bestaetigen-text')) && await G.p.evaluate(() => document.querySelector('#bestaetigen').open)); ok('der Kater ruht dabei', await G.p.evaluate(() => !document.querySelector('.warte-kater:not([hidden])'))); await G.p.click('#bestaetigen-nein'); await pause(G, 500); ok('Knopf wieder frei', (await text(G, '#abmelden')) === 'Abmelden'); return G;
+  const G = await auf(); await G.los(); await G.da(); await G.frisch(); G.stoerung = async (n) => (n === 'POST profile' ? 'tot' : null); await G.reiter('ich'); await G.p.fill('#profil-name', 'Neu'); await G.p.click('#profil-speichern'); await G.p.evaluate(() => { document.querySelector('#mehr').open = true; }); await G.p.click('#abmelden'); await pause(G, 1700);
+  ok('fragt nach', /noch nicht gespeichert/.test(await text(G, '#bestaetigen-text')) && await G.p.evaluate(() => document.querySelector('#bestaetigen').open)); ok('der Kater ruht dabei', await G.p.evaluate(() => !document.querySelector('.warte-kater:not([hidden])'))); await G.p.click('#bestaetigen-nein'); await pause(G, 500); ok('Knopf wieder frei', (await G.p.textContent('#abmelden')) === 'Abmelden'); return G;
 };
 
 F['Karte: öffnen, der Kater wartet nur dort'] = async (ok) => {
