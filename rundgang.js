@@ -37,6 +37,12 @@ export const hilfe = {
     { ziel: '#v-mond:not(:empty)', text: 'Der Mond füllt sich mit euren freien Tagen. Gefeiert wird ein Ziel, das die Leitung festlegt.' },
     { ziel: '#challenge', text: 'In einer Challenge gewinnt, wer die meisten freien Tage schafft.' },
   ],
+  /** Im Blatt zu zweit. fenster = Zustände, die dort zu sehen sind, ohne Balken: Über andere steht kein Urteil */
+  duell: (lage) => [
+    { ziel: '.d-fenster', text: `${liste(FENSTER.filter(([z]) => z !== 'drueber' && lage.fenster.some((x) => (x === 'drueber' ? 'zu' : x) === z)).map(([z, t]) => (z === 'offen' ? 'nur ein Rahmen heißt offen' : t)))}. Tippe einen Tag an oder zieh seitwärts.` },
+    { ziel: '.d-namen:has(.d-fehlt)', text: 'Beim Stift fehlen Einträge, daneben steht, wie viele Tage da sind.' },
+    { ziel: '.d-zeilen', text: 'Hell ist der bessere Wert. Beim Schnitt ist weniger besser, und es zählen nur eingetragene Tage.' },
+  ],
   ich: (lage) => [
     { ziel: '#ich-kater', text: `${lage.woher || 'Ich verändere mich mit deinen letzten 30 Tagen.'} Tippe mich an für Zubehör${lage.bande === 'da' ? ', deine Bande sieht mich auch so' : ''}.`, boris: false },
     { ziel: '#gw-liste', text: 'Was du ausschaltest, wird nur ausgeblendet. Deine Einträge bleiben.' },

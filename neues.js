@@ -2,6 +2,9 @@
  * Jede Version braucht hier einen Eintrag, auch wenn niemand etwas bemerkt: dann [] (der Test wird sonst rot).
  * Ein Punkt: { rang: 1 = am wichtigsten, text = ein Satz in der Liste, ansicht und ziel = wohin „Zeigen“ führt, dort = der Satz an der Stelle selbst }. Höchstens drei je Version */
 export const NEUES = {
+  41: [
+    { rang: 1, text: 'Im Vergleich zu zweit siehst du sofort, wer wo vorn liegt.', ansicht: 'vergleich', ziel: '#tuerme .v-turm:not(.du)', dort: 'Tippe jemanden an, um euch zu vergleichen.' },
+  ],
   40: [
     { rang: 2, text: 'Unter den Türmen stehen nur noch Zahl, Name und kleine Zeichen.', ansicht: 'vergleich', ziel: '#tuerme .v-turm .schrift', dort: 'Das Schild am Turm ist der Platz, der Blitz zählt freie Tage in Folge.' },
     { rang: 3, text: '„Ich“ ist aufgeräumt, Seltenes steckt unter „Mehr“.', ansicht: 'ich', ziel: '#mehr', dort: 'Hier findest du jetzt Sicherung, Karte und Abmelden.' },

@@ -3,24 +3,24 @@
  * Zählen je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Gezählt werden Gras (rauchtage), Zigaretten, Bier … (zaehltage), siehe arten.js.
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, zaehltage, gewohnheiten, ziele, profile, orte, challenges, challenge_teilnahme). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=40';
-import * as W from './welt/haeuser.js?v=40';
-import { katerSvg, einmal, FREMD } from './welt/figur.js?v=40';
-import { Seiten } from './seiten.js?v=40';
-import { rege } from './symbole.js?v=40';
-import { griff } from './griff.js?v=40';
-import { gefuehl } from './gefuehl.js?v=40';
-import { erinnerung, SATZ } from './erinnerung.js?v=40';
-import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=40';
-import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=40';
-import { ausTabellen, ausStand, kennt, ortSichtbar } from './laden.js?v=40';
-import { MOTIVE, motivName, motivSvg, zeigeCode, codeLink, codeAus, STATUS } from './bande.js?v=40';
-import * as V from './vergleich.js?v=40';
-import { GESEHEN, wasZeigen, gesehenAus } from './neues.js?v=40';
-import { Buehne, rundgang, hilfe } from './rundgang.js?v=40';
-import { hintergrund } from './speichern.js?v=40';
-import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=40';
-import { bildAlsPng, teile, teileText, texte, BREITE, HOEHE } from './rueckblick.js?v=40';
+import * as F from './welt/formen.js?v=41';
+import * as W from './welt/haeuser.js?v=41';
+import { katerSvg, einmal, FREMD } from './welt/figur.js?v=41';
+import { Seiten } from './seiten.js?v=41';
+import { rege } from './symbole.js?v=41';
+import { griff } from './griff.js?v=41';
+import { gefuehl } from './gefuehl.js?v=41';
+import { erinnerung, SATZ } from './erinnerung.js?v=41';
+import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=41';
+import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=41';
+import { ausTabellen, ausStand, kennt, ortSichtbar } from './laden.js?v=41';
+import { MOTIVE, motivName, motivSvg, zeigeCode, codeLink, codeAus, STATUS } from './bande.js?v=41';
+import * as V from './vergleich.js?v=41';
+import { GESEHEN, wasZeigen, gesehenAus } from './neues.js?v=41';
+import { Buehne, rundgang, hilfe } from './rundgang.js?v=41';
+import { hintergrund } from './speichern.js?v=41';
+import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=41';
+import { bildAlsPng, teile, teileText, texte, BREITE, HOEHE } from './rueckblick.js?v=41';
 
 const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht in „Ich“ ganz unten, damit man sieht, ob ein Gerät schon neu ist
 
@@ -752,7 +752,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   $('#sorte-neu').addEventListener('click', () => formular(null));
 
   // ------------------------------------------------------------------ Blatt: Details, Formular
-  function blatt(titel, html) { const d = $('#blatt'), i = $('#blatt-inhalt'); d.label = titel; delete i.dataset.sorte; delete i.dataset.erinnert; i.onclick = i.oninput = i.onchange = null; i.innerHTML = html; d.open = true; }
+  function blatt(titel, html) { const d = $('#blatt'), i = $('#blatt-inhalt'); d.label = titel; d.querySelector('.blatt-hilfe')?.remove(); delete i.dataset.sorte; delete i.dataset.erinnert; i.onclick = i.oninput = i.onchange = null; i.innerHTML = html; d.open = true; }
   function blattZu() { $('#blatt').open = false; }
   $('#blatt').addEventListener('wa-after-hide', (e) => { if (e.target.id === 'blatt') { $('#blatt-inhalt').innerHTML = ''; delete $('#blatt-inhalt').dataset.erinnert; } });
 
@@ -1409,15 +1409,18 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
     if (t.dataset.vgl === 'zu-mir') { const z = $('#vergleich .v-zeile.du'); if (z) { z.scrollIntoView({ block: 'center', behavior: ruhig() ? 'instant' : 'smooth' }); z.focus({ preventScroll: true }); } }
   });
   $('#vgl-n').addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (!b) return; Gefuehl.tipp(8); Z.vglTage = +b.dataset.n; zeichneVergleich(); });
-  /** Zweiervergleich: die Häuser mit jedem Tag, die Zahlen und beide Diagramme. Die Kater antworten hier, über das Aussehen der anderen steht kein Text */
+  /** Zweiervergleich: Häuser, Namen, Zeilen, Verlauf. Die Kater antworten hier, über das Aussehen der anderen steht kein Text */
   function zeigeDuell(p) {
     const art = aktArt(), r = V.rangfolge(L, leuteFuer(art), Z.vglTage, L.heute()), x = [...r.mit, ...r.leer].find((q) => q.id === p); if (!x || !r.ich) return;
     blatt(`${ARTEN[art].name}, ${Z.vglTage} Tage`, `<div class="duell" id="duell">${einmal(V.duell(r.ich, x, art))}</div>`);
+    const d = $('#duell'), h = document.createElement('button'); h.type = 'button'; h.slot = 'header-actions'; h.className = 'blatt-hilfe'; h.setAttribute('aria-label', 'Hilfe zum Zweiervergleich'); h.innerHTML = F.SYMBOL.frage; $('#blatt').append(h);
+    h.onclick = (e) => { Gefuehl.tipp(8); const k = $('#blatt').shadowRoot.querySelector('[part="body"]'), y = k.scrollTop; Fuehrung.zeige(hilfe.duell({ fenster: [...r.ich.tag, ...x.tag].map((t) => t.z), fehlt: r.ich.luecke || x.luecke }).filter((s) => Fuehrung.stelle(s)), { aus: 'Schließen', taste: !e.detail, fertig: () => { k.scrollTop = y; h.focus({ preventScroll: true }); } }); };
     for (const q of [r.ich, x]) {
-      const k = window.Kater.erzeuge({ fell: fellVon(q.id), haltung: L.vergleichHaltung(q.frei, q.n, q.da), zeug: zubehoerVon(q.id), aussehen: aussehenVon(q.id) }), b = $(`#duell [data-kater="${CSS.escape(q.id)}"]`);
+      const k = window.Kater.erzeuge({ fell: fellVon(q.id), haltung: L.vergleichHaltung(q.frei, q.n, q.da), zeug: zubehoerVon(q.id), aussehen: aussehenVon(q.id) }), b = d.querySelector(`[data-kater="${CSS.escape(q.id)}"]`);
       b.append(k); b.setAttribute('aria-label', window.Kater.beschreibe(k.dataset.h, aussehenVon(q.id), q.du ? 'Boris' : `Der Kater von ${q.name}`)); b.onclick = () => { Gefuehl.tipp(8); window.Kater.antworte(k); };
     }
-    const el = $('#vgl-tag'); let alt = 0; if (el) new ResizeObserver(() => { const w = el.clientWidth; if (w && w !== alt) { alt = w; V.tagesbild(el, r.ich, x); } }).observe(el);   // das Blatt hat erst offen eine Breite
+    V.ablesen(d, r.ich, x);
+    const el = $('#vgl-tag'); let alt = 0; new ResizeObserver(() => { const w = el.clientWidth; if (w && w !== alt) { alt = w; V.verlauf(el, r.ich, x); } }).observe(el);   // erst aufgeklappt hat es eine Breite
   }
 
   /** Nie zwei Feiern zugleich */
@@ -1710,7 +1713,7 @@ const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht
   }
 
   // ------------------------------------------------------------------ Rundgang, „Neu“ und Fragezeichen (Texte: neues.js und rundgang.js)
-  const Fuehrung = new Buehne($('#rundgang'), { ruhig, gehe: (a) => { if (Z.ansicht !== a) zeigeAnsicht(a); }, boden: () => $('#reiter').getBoundingClientRect().top, figur: () => window.Kater.erzeuge({ haltung: 'fit', zeug: zubehoerVon(ich()), aussehen: aussehenVon(ich()) }) });
+  const Fuehrung = new Buehne($('#rundgang'), { ruhig, gehe: (a) => { if (Z.ansicht !== a) zeigeAnsicht(a); }, boden: () => ($('#blatt').open ? innerHeight : $('#reiter').getBoundingClientRect().top), figur: () => window.Kater.erzeuge({ haltung: 'fit', zeug: zubehoerVon(ich()), aussehen: aussehenVon(ich()) }) });
   /** Was die Sätze wissen müssen: Bande, Fenster von heute, woher das Aussehen kommt, welche Zeichen im Vergleich stehen */
   const lage = () => ({ bande: Z.bande === undefined ? 'fehlt' : !Z.bande ? 'keine' : Z.bande.mitglieder.length > 1 ? 'da' : 'allein', woher: window.Kater.woher(aussehenVon(ich())),
     fenster: [...$('#fenster').children].map((b) => b.dataset.z), serie: !!$('#ansicht-vergleich .v-serie'), fehlt: !!$('#ansicht-vergleich .v-fehlt') });
