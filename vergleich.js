@@ -85,7 +85,7 @@ function fensterchen(tag, art, sp, b, h, lx, ly) {
     else d.offen += bogen(x + 0.7, y + 0.7, b - 1.4, h - 1.4, r);
   });
   const B = sp * (b + lx) - lx, zeilen = Math.ceil(tag.length / sp), H = zeilen * (h + ly) - ly;
-  return [B, H, `<path d="${d.frei}" fill="${licht(art)[1]}"/><path d="${d.kreuz}" stroke="#2a2468" stroke-width="1.2" fill="none"/><path d="${d.drin}" fill="#a56bb4"/><path d="${d.zu}" fill="#a56bb4"/><path d="${d.falte}" fill="#4a2f72"/><path d="${d.offen}" fill="none" stroke="#a79fdc" stroke-width="1.3"/>`];
+  return [B, H, `<path d="${d.frei}" fill="${licht(art)[1]}"/><path d="${d.kreuz}" stroke="#2a2468" stroke-width="1.2" fill="none"/><path d="${d.drin}" fill="#b87cc6"/><path d="${d.zu}" fill="#b87cc6"/><path d="${d.falte}" fill="#4a2f72"/><path d="${d.offen}" fill="none" stroke="#a79fdc" stroke-width="1.3"/>`];
 }
 /** 90 Tage: ein Feld je Woche, das sich von unten mit den freien Tagen füllt. Der Vorhang dahinter heißt: eingetragen, aber nicht frei. Ganz ohne Einträge bleibt der Umriss */
 function wochenfelder(tag, art, b, h, lx) {

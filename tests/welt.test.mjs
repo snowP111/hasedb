@@ -80,11 +80,13 @@ const heute = W.heuteHaus(W.heuteMasse(390, 844, 3, false, false)); ok('Schrift 
 
 // Versionen und Offline-Speicher
 const lies = (d) => fs.readFileSync(new URL('../' + d, import.meta.url), 'utf8'), html = lies('index.html'), sw = lies('sw.js'), v = sw.match(/V = '(\d+)'/)[1];
-const verweise = ['index.html', 'app.js', 'seiten.js', 'kater.js', 'rueckblick.js', ...fs.readdirSync(new URL('../welt/', import.meta.url)).map((d) => 'welt/' + d)].flatMap((d) => [...lies(d).matchAll(/(?:src="|href="|from '|import ')[^"']+\.(?:js|css)\?v=(\d+)/g)].map((t) => [d, t[1]]));
+const verweise = ['index.html', 'app.js', 'vergleich.js', 'seiten.js', 'kater.js', 'rueckblick.js', ...fs.readdirSync(new URL('../welt/', import.meta.url)).map((d) => 'welt/' + d)].flatMap((d) => [...lies(d).matchAll(/(?:src="|href="|from '|import ')[^"']+\.(?:js|css)\?v=(\d+)/g)].map((t) => [d, t[1]]));
+// Kleine Fenster in den Zeilen des Vergleichs: Vorhang, Falte und Umriss heben sich ab, auch auf der eigenen Zeile
+for (const [n, a, b] of [['Vorhang auf der Liste', '#b87cc6', '#2a2468'], ['Vorhang auf der eigenen Zeile', '#b87cc6', '#37308a'], ['Umriss', '#a79fdc', '#37308a'], ['Zahl auf der Fahne', '#4a2a13', '#ffcf4a'], ['du gegen die andere Person', '#9f92f2', '#37308a']]) ok('Vergleich: ' + n, kontrast(a, b) >= (n.startsWith('Zahl') ? 4.5 : 3) && lies(n.startsWith('Zahl') ? 'welt/haeuser.js' : 'vergleich.js').includes(a), kontrast(a, b).toFixed(2));
 ok('überall dieselbe Version', verweise.length > 10 && verweise.every((x) => x[1] === v), JSON.stringify(verweise.filter((x) => x[1] !== v)));
 const liste = [...sw.slice(sw.indexOf('DATEIEN'), sw.indexOf('self.add')).matchAll(/'([^']+\.[a-z0-9]+)(?:\?v=\d+)?'/g)].map((t) => t[1]);
 ok('alle Offline-Dateien gibt es', liste.every((d) => fs.existsSync(new URL('../' + d, import.meta.url))), liste.filter((d) => !fs.existsSync(new URL('../' + d, import.meta.url))).join());
-ok('alle Module im Offline-Speicher', ['seiten.js', 'wischen.js', 'symbole.js', 'griff.js', 'gefuehl.js', 'erinnerung.js', 'ablage.js', 'rueckblick.js', 'warten.js', 'speichern.js', 'kater.js', ...fs.readdirSync(new URL('../welt/', import.meta.url)).map((d) => 'welt/' + d)].every((d) => liste.includes(d)));
+ok('alle Module im Offline-Speicher', ['vergleich.js', 'seiten.js', 'wischen.js', 'symbole.js', 'griff.js', 'gefuehl.js', 'erinnerung.js', 'ablage.js', 'rueckblick.js', 'warten.js', 'speichern.js', 'kater.js', ...fs.readdirSync(new URL('../welt/', import.meta.url)).map((d) => 'welt/' + d)].every((d) => liste.includes(d)));
 ok('jedes Skript der Seite im Offline-Speicher', [...html.matchAll(/<script[^>]* src="([^"?]+)/g)].every((t) => liste.includes(t[1])), [...html.matchAll(/<script[^>]* src="([^"?]+)/g)].map((t) => t[1]).filter((d) => !liste.includes(d)).join());
 // Web Awesome lädt Dialog, Blatt und Schalter nach: Ohne Netz muss jedes Teil schon da sein
 const wa = new Set(), folge = (d) => { if (wa.has(d) || !fs.existsSync(new URL('../' + d, import.meta.url))) return; wa.add(d); for (const t of lies(d).matchAll(/(?:from|import)\s*["'](\.[^"']+\.js)["']/g)) folge(new URL(t[1], 'x:/' + d).pathname.slice(1)); };
@@ -101,7 +103,7 @@ ok('auch die zusammengesetzten Namen gibt es', alleDateien.every((d) => d === '.
 ok('Name Purrpose', /<title>Purrpose</.test(html) && /"name": "Purrpose"/.test(lies('manifest.webmanifest')) && /"short_name": "Purrpose"/.test(lies('manifest.webmanifest')) && /apple-mobile-web-app-title" content="Purrpose"/.test(html));
 const ohneKommentar = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/(^|\s)\/\/ .*$/gm, '$1');
 const erlaubt = /„Purrpose“ \(ältere Symbole heißen „HaseBau“\)/;
-for (const d of ['index.html', 'app.js', 'kater.js', 'warten.js', 'symbole.js', 'seiten.js', 'karte.js', 'rueckblick.js', 'erinnerung.js', 'logik.js', 'manifest.webmanifest']) { const t = ohneKommentar(lies(d)).replace(erlaubt, '').match(/.{0,40}(HaseBau|Hasenbau|Hasezähler|Snoop\b|🐰|Hoppel).{0,30}/); ok(`${d}: kein alter Name im Text`, !t, t && t[0]); }
+for (const d of ['index.html', 'app.js', 'vergleich.js', 'kater.js', 'warten.js', 'symbole.js', 'seiten.js', 'karte.js', 'rueckblick.js', 'erinnerung.js', 'logik.js', 'manifest.webmanifest']) { const t = ohneKommentar(lies(d)).replace(erlaubt, '').match(/.{0,40}(HaseBau|Hasenbau|Hasezähler|Snoop\b|🐰|Hoppel).{0,30}/); ok(`${d}: kein alter Name im Text`, !t, t && t[0]); }
 const funktion = lies('supabase/functions/erinnerung/index.ts'), TEXTE = [/'Boris'/, /'Na, heute schon eingetragen\?'/];
 ok('Mitteilungen kommen von Boris, Ersatztext gleich', [sw, funktion].every((d) => TEXTE.every((t) => t.test(d)) && !/'Purrpose'|Der Kater fragt|Snoop|HaseBau|🐰/.test(d)));
 ok('„Ich“ nennt die zwei Zeiten, keine Auswahl mehr', html.includes('Um 14:30 und 21:00 Uhr, wenn noch etwas fehlt.') && !/er-woche|er-ende/.test(html + lies('app.js') + css));
