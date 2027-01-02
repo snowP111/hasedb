@@ -71,7 +71,9 @@
 
   // ---------------------------------------------------------------- Smoke-Counter
   // tage: { "2026-11-20": 0 (rauchfrei) | n (n-mal geraucht) }; fehlender Tag = nicht eingetragen
-  function rauch(tage, h) {
+  // vor: { bis, serie, rekord, woche } = was vor diesen Tagen liegt, zusammengefasst (stand_laden in umbau-banden.sql). In tage steht dann nichts bis einschließlich bis.
+  // Das Ergebnis ist dasselbe wie mit allen Einträgen, nur monat() und eingetragen kennen bloß die Tage, die da sind
+  function rauch(tage, h, vor) {
     h = h || heute();
     const hIso = iso(h);
     const sortiert = Object.keys(tage).sort();
@@ -80,10 +82,10 @@
       if (w > 0) return 0;
       let d = w == null ? plusTage(h, -1) : h, n = 0;
       while (tage[iso(d)] === 0) { n++; d = plusTage(d, -1); }
-      return n;
+      return vor && iso(d) === vor.bis ? n + vor.serie : n;
     }
     function laengsteSerie() {
-      let best = 0, akt = 0, vorher = null;
+      let best = vor ? vor.rekord : 0, akt = vor ? vor.serie : 0, vorher = akt ? ausIso(vor.bis) : null;
       for (const k of sortiert) {
         if (tage[k] === 0) {
           const d = ausIso(k);
@@ -112,7 +114,7 @@
       return out;
     }
     function proWochentag() { // Montag zuerst
-      const v = [0, 0, 0, 0, 0, 0, 0];
+      const v = vor ? vor.woche.slice() : [0, 0, 0, 0, 0, 0, 0];
       for (const k of sortiert) v[(ausIso(k).getDay() + 6) % 7] += tage[k];
       return v;
     }
@@ -127,11 +129,11 @@
 
   /**
    * Vergleich zweier (oder mehr) Personen über die letzten n Tage.
-   * personen: [{ id, name, tage }] → { tage:[{iso, werte:[…]}], summen:[…], rauchfrei:[…], serien:[…], rekorde:[…] }
+   * personen: [{ id, name, tage, vor }] → { tage:[{iso, werte:[…]}], summen:[…], rauchfrei:[…], serien:[…], rekorde:[…] }
    */
   function vergleich(personen, n, h) {
     h = h || heute();
-    const r = personen.map((p) => rauch(p.tage, h));
+    const r = personen.map((p) => rauch(p.tage, h, p.vor));
     const tage = r[0] ? r[0].letzteTage(n).map((t, i) => ({ iso: t.iso, datum: t.datum, werte: r.map((x) => x.letzteTage(n)[i].anzahl) })) : [];
     const summen = personen.map((_, pi) => tage.reduce((a, t) => a + (t.werte[pi] || 0), 0));
     const rauchfrei = personen.map((_, pi) => tage.filter((t) => t.werte[pi] === 0).length);
@@ -338,10 +340,12 @@
    * Liefert { look: '' | 'fit' | Art, stufe: 0 bis 3, augen: 0 bis 3 rote Augen, heute: die Augen kommen nur vom heutigen Gras }.
    * Nur aus den Einträgen gerechnet, damit er auf jedem Gerät gleich aussieht. Welche Art prägt, wird darum vom ersten Eintrag an Tag für Tag mitgezählt: Sie wechselt erst, wenn eine andere zwei Tage Vorsprung hat.
    * Je Art steht alles für sich, nichts wird über Arten zusammengezählt.
+   * praegt: { bis, art } = welche Art am Tag bis prägte, wenn ältere Einträge fehlen. Die 30 Tage bis dahin müssen da sein. Ab dem Tag danach wird wie immer weitergezählt.
    */
-  function aussehen(arten, h) {
+  function aussehen(arten, h, praegt) {
     h = h || heute();
-    const hIso = iso(h), anfang = arten.flatMap((a) => Object.keys(a.tage)).filter((k) => k <= hIso).sort()[0];
+    const hIso = iso(h); let anfang = arten.flatMap((a) => Object.keys(a.tage)).filter((k) => k <= hIso).sort()[0];
+    if (praegt && (!anfang || anfang > praegt.bis) && praegt.bis <= hIso) anfang = praegt.bis;
     const stand = arten.map((a) => ({ a, werte: [], n: 0, schlecht: 0, anteil: null })); let vorn = null;
     if (anfang) for (let d = ausIso(anfang), k = anfang; k <= hIso; d = plusTage(d, 1), k = iso(d)) {
       for (const s of stand) {
@@ -349,6 +353,7 @@
         const alt = s.werte.length > FENSTER ? s.werte[s.werte.length - 1 - FENSTER] : null; if (alt !== null) { s.n--; s.schlecht -= alt; }
         s.anteil = s.n < AB_TAGEN ? null : Math.min(s.schlecht / s.n, DECKEL[s.n] || 1);
       }
+      if (praegt && k <= praegt.bis) { vorn = stand.find((s) => s.a.art === praegt.art) || null; continue; }
       const da = stand.filter((s) => s.anteil !== null), erster = da.reduce((b, s) => (!b || s.anteil > b.anteil ? s : b), null);
       if (!vorn || vorn.anteil === null) vorn = erster;
       else if ((erster.anteil - vorn.anteil) * Math.min(erster.n, vorn.n) >= 2 - 1e-9) vorn = erster;

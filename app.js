@@ -3,19 +3,23 @@
  * Zählen je Person mit Vergleich aller, Karte (Orte für alle oder für die eigene Gruppe).
  * Gezählt werden Gras (rauchtage), Zigaretten, Bier … (zaehltage), siehe arten.js.
  * Daten: Supabase (Tabellen hases, reviews, rauchtage, zaehltage, gewohnheiten, ziele, profile, orte, challenges, challenge_teilnahme). Logik ohne Oberfläche: logik.js */
-import * as F from './welt/formen.js?v=37';
-import * as W from './welt/haeuser.js?v=37';
-import { katerSvg, einmal, FREMD } from './welt/figur.js?v=37';
-import { Seiten } from './seiten.js?v=37';
-import { rege } from './symbole.js?v=37';
-import { griff } from './griff.js?v=37';
-import { gefuehl } from './gefuehl.js?v=37';
-import { erinnerung, SATZ } from './erinnerung.js?v=37';
-import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=37';
-import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=37';
-import { hintergrund } from './speichern.js?v=37';
-import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=37';
-import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
+import * as F from './welt/formen.js?v=38';
+import * as W from './welt/haeuser.js?v=38';
+import { katerSvg, einmal, FREMD } from './welt/figur.js?v=38';
+import { Seiten } from './seiten.js?v=38';
+import { rege } from './symbole.js?v=38';
+import { griff } from './griff.js?v=38';
+import { gefuehl } from './gefuehl.js?v=38';
+import { erinnerung, SATZ } from './erinnerung.js?v=38';
+import { ablagen, verbindung, netzFehler, fremdeEintraege, verwirfFremde, vergissStaende, hatStand, entwuerfe, vergissEntwuerfe } from './ablage.js?v=38';
+import { ARTEN, ALLE, zaehlt, verfolgte } from './arten.js?v=38';
+import { ausTabellen, ausStand, kennt, ortSichtbar } from './laden.js?v=38';
+import { MOTIVE, motivName, motivSvg, zeigeCode, codeLink, codeAus, STATUS } from './bande.js?v=38';
+import { hintergrund } from './speichern.js?v=38';
+import { warteAuf, katerWartet, wartet, pause } from './warten.js?v=38';
+import { bildAlsPng, teile, teileText, texte, BREITE, HOEHE } from './rueckblick.js?v=38';
+
+const VERSION = new URL(import.meta.url).searchParams.get('v') || '';   // steht in „Ich“ ganz unten, damit man sieht, ob ein Gerät schon neu ist
 
 (function () {
   const C = window.HASE_CONFIG, L = window.Logik;
@@ -39,7 +43,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
     laedt: false, dauert: false, roh: null,   // laedt = der gemerkte steht da, der frische ist unterwegs. dauert = ein Laden braucht über 3 s. roh = Serverstand ohne Ungespeichertes
     filter: { name: '', thcMin: null, thcMax: null, terpene: [], bestrahlt: null, mitReview: null },
     art: 'gras', nacht: '', alle: true, mehr: null, mehrFehlt: false, gewohnheiten: {}, ziele: {},   // art = gewählt in Kalender und Vergleich, alle = der Kalender zeigt alle Arten. nacht = gestern, solange nachts dafür gezählt wird. mehr = Tage je weiterer Art und Person, null = gibt es nicht
-    monat: null, vglTage: 30, vglSort: 'serie', vglMit: null,
+    monat: null, vglTage: 30, vglSort: 'serie', vglMit: null, vor: {}, praegt: {},   // vor, praegt = was vor den geladenen 90 Tagen der anderen lag (laden.js)
   };
 
   let meldungT = 0;
@@ -185,6 +189,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
 
   // ------------------------------------------------------------------ Laden
   let A = null, H = null, ladeNr = 0;   // A = Ablage je Art: gemerkter Stand und wartende Einträge des angemeldeten Kontos (ablage.js). H = was gerade dahinter gespeichert wird (speichern.js)
+  const ortIstDa = (o) => ortSichtbar(o, ich(), Z.orteVon);
   const ohneNetz = () => !navigator.onLine || Z.ohne;
   /** Sorten, Reviews, Karte, Challenge und Profil sind ohne Netz nur lesbar. */
   function nurMitNetz() { if (!ohneNetz()) return false; meldung('Geht nur mit Netz'); if (navigator.onLine) neuZeichnen(); return true; }
@@ -206,10 +211,24 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
   }
   let ladeMs = Infinity;
   /** Alles, was die Anzeige bestimmt. Kommt dasselbe noch einmal, wird nichts neu gezeichnet. */
-  const bildVon = () => JSON.stringify([Z.hases, Z.profile, Z.gruppe, Z.zubehoer, Z.challenges, Z.challengeFehlt, Z.alleArten, Z.snoopSpalte, Z.tage, Z.mehr, Z.mehrFehlt, Z.gewohnheiten, Z.ziele, Z.ohne, Z.dauert, Z.getrennt]);
+  const bildVon = () => JSON.stringify([Z.hases, Z.profile, Z.gruppe, Z.zubehoer, Z.challenges, Z.challengeFehlt, Z.alleArten, Z.snoopSpalte, Z.bande, Z.vor, Z.praegt, Z.tage, Z.mehr, Z.mehrFehlt, Z.gewohnheiten, Z.ziele, Z.ohne, Z.dauert, Z.getrennt]);
   async function holeStand() {
     // Ohne gültige Anmeldung käme eine leere Liste statt eines Fehlers. Die darf den gemerkten Stand nicht ersetzen.
     if (!navigator.onLine || (await Promise.race([A.sitzung(), warte(15000)])) !== ich()) return null;
+    // Ein Ruf für alles (supabase/umbau-banden.sql). Kennt die Datenbank ihn noch nicht, kommen die Tabellen einzeln, gefragt wird nach fünf Minuten wieder
+    for (let da = stapel.uid === ich() ? stapel.basis : null, mal = 0; Date.now() >= stapel.ohneBis && mal < 2; da = null, mal++) {
+      const { data, error } = await sb.rpc('stand_laden', { p_kennt: kennt(da), p_heute: L.iso(L.heute()), p_arten: ALLE });
+      if (error && error.code === 'PGRST202') { stapel.ohneBis = Date.now() + 300000; break; }
+      if (error) { if (navigator.onLine && !netzFehler(error)) meldung('Laden fehlgeschlagen: ' + error.message, 8000); return null; }
+      if ((await A.sitzung()) !== ich()) return null;
+      const e = ausStand(data, da); if (!e) continue;                          // passt nicht zu dem, was hier liegt: noch einmal ganz
+      stapel.uid = ich(); stapel.basis = e.basis; return e.stand;
+    }
+    return Date.now() < stapel.ohneBis ? ausEinzelnen() : null;
+  }
+  const stapel = { uid: '', basis: null, ohneBis: 0 };   // basis = was der Server beim nächsten Mal weglassen darf. Liegt nur im Arbeitsspeicher, der erste Ruf nach dem Start holt alles
+  /** Der Weg bis v37, solange umbau-banden.sql nicht gelaufen ist */
+  async function ausEinzelnen() {
     const [h, r, t, p, zb, ch, chArt, ...mehr] = await Promise.all([
       L.alleZeilen((von, bis) => sb.from('hases').select('id,name,thc,terpene,bestrahlt', { count: 'exact' }).order('id').range(von, bis)),
       L.alleZeilen((von, bis) => sb.from('reviews').select('hase_id,user_id,text,geaendert', { count: 'exact' }).order('hase_id').order('user_id').range(von, bis)),
@@ -233,30 +252,20 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
       return null;
     }
     if ((await A.sitzung()) !== ich()) return null;
-    const rev = new Map(), tage = {}, je = (zeilen, wert) => Object.fromEntries(zeilen.map((x) => [x.user_id, wert(x)]));
-    for (const x of r.data) { if (!rev.has(x.hase_id)) rev.set(x.hase_id, []); rev.get(x.hase_id).push(x); }
-    for (const x of t.data) { (tage[x.user_id] = tage[x.user_id] || {})[x.datum] = x.anzahl; }
-    const [zt, gw, zl] = mehr.map((x) => x.data), m = mehrFehlt ? null : { tage: {}, gewohnheiten: {}, ziele: {} };
-    if (m) {
-      for (const x of zt) ((m.tage[x.art] ||= {})[x.user_id] ||= {})[x.datum] = x.anzahl;
-      for (const x of gw) (m.gewohnheiten[x.user_id] ||= {})[x.art] = { verfolgt: x.verfolgt, preis: x.preis };
-      for (const x of zl) ((m.ziele[x.user_id] ||= {})[x.art] ||= []).push({ ab: x.ab, ziel: x.ziel, grenze: x.grenze });
-    }
-    return {
-      mehr: m, mehrFehlt,
-      hases: h.data.map((x) => ({ ...x, reviews: (rev.get(x.id) || []).filter((y) => y.text && y.text.trim()) })), tage,
-      profile: je(p.data, (x) => x.name), gruppe: je(p.data, (x) => x.gruppe), snoopSpalte: !zb.error, zubehoer: zb.error ? {} : je(zb.data, (x) => x.snoop || ''),
+    const [zaehltage, gewohnheiten, ziele] = mehr.map((x) => x.data);
+    return ausTabellen({ hases: h.data, reviews: r.data, rauchtage: t.data, profile: p.data, zubehoer: zb.error ? null : zb.data, mehr: mehrFehlt ? null : { zaehltage, gewohnheiten, ziele },
       challenges: ch.error ? null : ch.data, challengeFehlt: !!ch.error && /^(42P01|42501|PGRST200|PGRST205)$/.test(ch.error.code || ''),
-      alleArten: !mehrFehlt && (chArt.error && !/^(42703|42P01|42501|PGRST205)$/.test(chArt.error.code || '') ? !!Z.alleArten : !chArt.error),   // umbau-alle-arten.sql ist gelaufen. Bei einem anderen Fehler gilt, was zuletzt galt
-    };
+      alleArten: !mehrFehlt && (chArt.error && !/^(42703|42P01|42501|PGRST205)$/.test(chArt.error.code || '') ? !!Z.alleArten : !chArt.error) });   // umbau-alle-arten.sql ist gelaufen. Bei einem anderen Fehler gilt, was zuletzt galt
   }
   /** Stand vom Server oder aus dem Gerät anzeigen. Wartende Einträge liegen darüber, sonst spränge die Zahl zurück. */
   function uebernimm(d, zeit) {
-    for (const k of ['gruppe', 'snoopSpalte', 'challenges', 'challengeFehlt', 'alleArten']) Z[k] = d[k];
+    for (const k of ['gruppe', 'snoopSpalte', 'challenges', 'challengeFehlt', 'alleArten', 'bande', 'orteVon']) Z[k] = d[k];
+    Z.vor = d.vor || {}; Z.praegt = d.praegt || {};                            // ein gemerkter Stand von v37 kennt beides nicht
     Z.roh = d; belege(); Z.mehrFehlt = !!d.mehrFehlt;
     Z.tage = { ...d.tage, [ich()]: A.je('gras').tage() };
     Z.mehr = d.mehr ? { ...d.mehr.tage, ...Object.fromEntries(Object.entries(A.mehrTage()).map(([art, t]) => [art, { ...d.mehr.tage[art], [ich()]: t }])) } : null; Z.geladen = zeit; Z.getrennt = false;
     if (Z.snoopSpalte && Z.zubehoer[ich()] !== undefined) window.Kater.merkeZubehoer(Z.zubehoer[ich()]);
+    if (Z.orteVon) window.Karte.nurSichtbare(ich(), ortIstDa);                 // nach einem Austritt verschwinden auch die gemerkten Orte der anderen
   }
   /** Was noch gespeichert wird, liegt über dem Stand vom Server. */
   function belege() { Object.assign(Z, H.auf({ hases: Z.roh.hases, profile: { ...Z.roh.profile }, zubehoer: { ...Z.roh.zubehoer },
@@ -408,7 +417,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
     if (!karteDa) {
       if (karteEnde) karteEnde();
       const ende = karteEnde = katerWartet('Karte wird geladen …');
-      window.Karte.start({ sb, user: Z.user, name, gruppeVon, meldung, frage, nurMitNetz, ohneNetz, warteAuf }).then((da) => { karteDa = da; ende(); });
+      window.Karte.start({ sb, user: Z.user, name, gruppeVon, meldung, frage, nurMitNetz, ohneNetz, warteAuf, sichtbar: ortIstDa, fuerWen: () => jeBande('alle', 'die Bande', 'die Bande') }).then((da) => { karteDa = da; ende(); });
     }
     window.Karte.zeigen();
   }
@@ -519,7 +528,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
   }
   /** Aussehen des Katers einer Person nach ihren letzten 30 Tagen (Regel: aussehen in logik.js). Gezählt wird nur, was sie verfolgt */
   const artenVon = (p) => (p === ich() ? meineArten() : Z.mehr ? verfolgte(Z.gewohnheiten[p]) : ['gras']);
-  const aussehenVon = (p) => (Z.getrennt ? {} : L.aussehen(artenVon(p).map((art) => ({ art, tage: tageVon(p, art), ziele: (Z.ziele[p] || {})[art] || [] })), L.heute()));
+  const aussehenVon = (p) => (Z.getrennt ? {} : L.aussehen(artenVon(p).map((art) => ({ art, tage: tageVon(p, art), ziele: (Z.ziele[p] || {})[art] || [] })), L.heute(), Z.praegt[p]));
   /** Einen der eigenen Kater auf den neuesten Stand bringen */
   const meinKater = (el) => window.Kater.zeige(el, { haltung: katerHaltung(), zeug: zubehoerVon(ich()), aussehen: aussehenVon(ich()) });
   const zustand = (art, k) => W.zustand(tageVon(ich(), art)[k], L.grenzeAm(meineZiele(art), k));
@@ -1180,7 +1189,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
   const tageWort = (n) => `${n} ${n === 1 ? 'Tag' : 'Tage'}`;
   /** Mit Stand versehen: aktuell = geplant, laufend oder in Auswertung, letzte = jüngstes Ergebnis. */
   function challengeStand() {
-    const alle = (Z.challenges || []).map((x) => ({ ...x, art: ARTEN[x.art] ? x.art : 'gras' })).map((c) => ({ ...c, stand: L.challenge(c, c.challenge_teilnahme.map((t) => ({ id: t.user_id, name: name(t.user_id), tage: tageVon(t.user_id, c.art) })), new Date()) }));
+    const alle = (Z.challenges || []).map((x) => ({ ...x, art: ARTEN[x.art] ? x.art : 'gras' })).map((c) => ({ ...c, stand: L.challenge(c, c.challenge_teilnahme.map((t) => ({ id: t.user_id, name: name(t.user_id), tage: { ...(c.tage || {})[t.user_id], ...tageVon(t.user_id, c.art) } })), new Date()) }));
     // Aus einem Stand von vor dem Ende lässt sich kein Ergebnis ablesen: Einträge der anderen fehlen vielleicht
     for (const c of alle) if (c.stand.phase === 'beendet' && Z.laedt) c.kommt = true; else if (c.stand.phase === 'beendet' && L.challenge(c, [], new Date(Z.geladen)).phase !== 'beendet') { c.stand.phase = 'auswertung'; c.stand.gewinner = []; c.ohneErgebnis = true; }
     return { aktuell: alle.find((c) => c.stand.phase !== 'beendet'), letzte: alle.find((c) => c.stand.phase === 'beendet') };
@@ -1251,7 +1260,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
     belege(); await H.ruhe(); belege(); neuesBild = true;
     return fehler || (meineArten().includes(art) ? null : { message: 'Inzwischen wieder ausgeschaltet.' });
   }
-  const chEinschalten = (art) => `${ARTEN[art].name} zählst du noch nicht. Für die Challenge wird es eingeschaltet, alle Konten sehen es.`;
+  const chEinschalten = (art) => `${ARTEN[art].name} zählst du noch nicht. Für die Challenge wird es eingeschaltet, ${jeBande('alle Konten sehen es', 'deine Bande sieht es', 'nur du siehst es')}.`;
   function challengeFormular() {
     const heute = L.berlin().tag, wahl = (id, l, wert) => `<wa-radio-group id="${id}" aria-labelledby="${id}-t" orientation="horizontal" value="${wert}">${l.map(([w, t]) => `<wa-radio appearance="button" value="${w}">${t}</wa-radio>`).join('')}</wa-radio-group>`;
     blatt('Challenge starten', `<form id="ch-form">
@@ -1262,7 +1271,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
       <input class="eingabe" id="ch-eigene" type="number" inputmode="numeric" min="1" max="100" step="1" placeholder="1 bis 100" aria-label="Eigene Dauer in Tagen" hidden disabled>
       <p class="fehler" id="ch-fehler" role="alert"></p>
       <div class="knopfreihe"><button class="knopf voll" type="submit">Starten</button></div>
-      <p class="hinweis" style="margin-top:16px">Alle sehen die Challenge und können bis zum Ende des Starttags mitmachen. Du bist automatisch dabei.</p></form>`);
+      <p class="hinweis" style="margin-top:16px">${jeBande('Alle sehen die Challenge und können bis zum Ende des Starttags mitmachen. Du bist automatisch dabei.', 'Deine Bande sieht die Challenge, alle darin können bis zum Ende des Starttags mitmachen. Du bist automatisch dabei.', 'Du bist in keiner Bande und machst sie für dich allein.')}</p></form>`);
     const eigene = $('#ch-eigene'), artWahl = $('#ch-art');
     if (artWahl) { const rat = () => { $('#ch-rat').textContent = (ARTEN[artWahl.value] || {}).hinweis || ''; }; artWahl.addEventListener('change', rat); rat(); }
     $('#ch-dauer').addEventListener('change', (e) => { const an = e.currentTarget.value === 'eigene'; eigene.hidden = eigene.disabled = !an; eigene.required = an; if (an) eigene.focus(); });
@@ -1345,7 +1354,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
     if (ps.length < 2) { el.hidden = true; return; }
     el.hidden = false;
     const n = Z.vglTage;
-    const v = L.vergleich(ps.map((p) => ({ id: p, name: name(p), tage: tageVon(p, art) })), n, L.heute());
+    const v = L.vergleich(ps.map((p) => ({ id: p, name: name(p), tage: tageVon(p, art), vor: (Z.vor[p] || {})[art] })), n, L.heute());
     // Rangliste: Personen als Zeilen – funktioniert für beliebig viele Personen und jede Displaybreite
     const SP = [
       { k: 'serie', t: 'Serie', w: v.serien, hoch: true, f: (x) => x },
@@ -1384,7 +1393,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
   const katerIch = window.Kater.erzeuge(); $('#ich-kater').append(katerIch);
   $('#ich-kater').addEventListener('click', () => {
     Gefuehl.tipp(8);
-    blatt('Zubehör', `<div class="kater-teile" role="group" aria-label="Zubehör für Boris">${[['', 'Ohne'], ...Object.entries(window.Kater.ZUBEHOER).map(([k, z]) => [k, z.name])].map(([k, t]) => `<button type="button" class="kater-teil" data-zub="${k}" aria-pressed="${k === zubehoerVon(ich())}">${einmal(katerSvg('fit', { zeug: k }))}${esc(t)}</button>`).join('')}</div><p class="hinweis" style="margin-top:16px">Alle Konten sehen ihn so im Vergleich.</p>`);
+    blatt('Zubehör', `<div class="kater-teile" role="group" aria-label="Zubehör für Boris">${[['', 'Ohne'], ...Object.entries(window.Kater.ZUBEHOER).map(([k, z]) => [k, z.name])].map(([k, t]) => `<button type="button" class="kater-teil" data-zub="${k}" aria-pressed="${k === zubehoerVon(ich())}">${einmal(katerSvg('fit', { zeug: k }))}${esc(t)}</button>`).join('')}</div><p class="hinweis" style="margin-top:16px">${jeBande('Alle Konten sehen ihn so im Vergleich.', 'Deine Bande sieht ihn so im Vergleich.', 'Nur du siehst ihn.')}</p>`);
     $('#blatt-inhalt').onclick = (e) => {
       const b = e.target.closest('[data-zub]'); if (!b || nurMitNetz()) return;
       const k = b.dataset.zub;
@@ -1400,14 +1409,18 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
   const zielHeute = (art) => { const g = L.grenzeAm(meineZiele(art), L.iso(L.heute())); return { g, ziel: g === null ? 'keins' : g ? 'hoechstens' : 'aufhoeren', preis: ((Z.gewohnheiten[ich()] || {})[art] || {}).preis ?? null }; };
   function zeichneGewohnheiten() {
     const el = $('#gw-liste'); el.hidden = !Z.mehr;
-    $('#gw-text').textContent = Z.mehr ? 'Alle Konten sehen, was du oben einschaltest: Einträge, Ziel und Preis. Ausschalten blendet nur aus und löscht nichts.'
+    $('#gw-text').textContent = Z.mehr ? jeBande('Alle Konten sehen, was du oben einschaltest: Einträge, Ziel und Preis.', 'Deine Bande sieht, was du oben einschaltest: Einträge und Ziel. Der Preis erscheint nur bei dir.', 'Nur du siehst deine Einträge, Ziele und Preise.') + ' Ausschalten blendet nur aus und löscht nichts.'
       : Z.mehrFehlt ? 'Zigaretten und Bier sind noch nicht eingerichtet. Dafür fehlt supabase/umbau-gewohnheiten.sql.' : 'Gerade nicht geladen.';
     if (!el.firstChild) el.innerHTML = ALLE.map((a) => `<button data-gw="${a}"><span class="art-bild"></span><span>${ARTEN[a].name}</span></button>`).join('');
     for (const b of el.children) { const an = meineArten().includes(b.dataset.gw); b.setAttribute('aria-pressed', String(an)); setz(b.firstChild, F.zeichenSvg(b.dataset.gw, an, 34)); }
     setz($('#gw-ziele'), !Z.mehr ? '' : meineArten().map((art) => { const { g, preis } = zielHeute(art); return `<div class="gw" data-gw="${art}"><div><b>${ARTEN[art].name}</b><span>${[g === null ? 'Kein Ziel' : g ? `Höchstens ${g} am Tag` : 'Ganz aufhören', preis !== null && `${zahl(preis, 2)}\u00a0€`].filter(Boolean).join(' · ')}</span></div><button class="verlinkt" aria-label="Ziel und Preis für ${ARTEN[art].name} ändern">Ändern</button>${g === 0 && ARTEN[art].hinweis ? `<p class="hinweis">${ARTEN[art].hinweis}</p>` : ''}</div>`; }).join(''));
   }
   /** Eine Zeile in gewohnheiten oder ziele. feld = nur was sich ändert, damit zwei Geräte sich nicht das andere Feld überschreiben. */
-  const schickeWahl = (tabelle) => (w) => sb.from(tabelle).upsert({ user_id: ich(), ...w }, { onConflict: tabelle === 'ziele' ? 'user_id,art,ab' : 'user_id,art' });
+  const schickeWahl = (tabelle) => async (w) => {
+    // Der Preis geht über eine eigene Funktion, damit ihn nur die Person selbst lesen muss. Vor umbau-banden.sql gibt es sie nicht
+    if ('preis' in w) { const r = await sb.rpc('preis_setzen', { p_art: w.art, p_preis: w.preis }); if (!r.error || r.error.code !== 'PGRST202') return r; }
+    return sb.from(tabelle).upsert({ user_id: ich(), ...w }, { onConflict: tabelle === 'ziele' ? 'user_id,art,ab' : 'user_id,art' });
+  };
   function speichereWahl(key, tabelle, zeile, lege) {
     H.setz(key, zeile, { lege, gut: () => nachladen(),
       schicke: schickeWahl(tabelle),
@@ -1425,7 +1438,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
       if (c && c.art === art && c.stand.reihe.some((x) => x.id === ich()) && !(await frage(`${n} ausschalten?`, 'Du machst bei der Challenge mit. Tage ohne Eintrag zählen dort als fehlend. Die Challenge bleibt im Vergleich sichtbar.', 'Ausschalten'))) return;
     }
     speichereWahl('an.' + art, 'gewohnheiten', { art, verfolgt: an }, legeWahl);
-    meldung(an ? `${n} eingeschaltet, alle Konten sehen es` : `${n} ausgeblendet, deine Einträge bleiben`, 4000);
+    meldung(an ? `${n} eingeschaltet, ${jeBande('alle Konten sehen es', 'deine Bande sieht es', 'nur du siehst es')}` : `${n} ausgeblendet, deine Einträge bleiben`, 4000);
     if (!an && art === 'gras' && !Z.alleArten && Erinnerung.stand.an && (await frage('Erinnerung auch ausschalten?', 'Sie fragt auf diesem Gerät weiter nach Gras.', 'Ausschalten', false, 'Anlassen'))) Erinnerung.schalten(ich(), 'an', false);   // Mit umbau-alle-arten.sql folgt die Erinnerung den Arten von selbst
   });
   $('#gw-ziele').addEventListener('click', (e) => { const b = e.target.closest('.gw button'); if (b && !nurMitNetz()) zielFormular(b.closest('.gw').dataset.gw); });
@@ -1438,7 +1451,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
       <label class="beschr" for="ziel-preis">${T.stueck} in € (freiwillig)</label><input class="eingabe" id="ziel-preis" type="text" inputmode="decimal" maxlength="7" autocomplete="off" value="${preis === null ? '' : zahl(preis, 2)}">
       <p class="fehler" id="ziel-fehler" role="alert"></p>
       <div class="knopfreihe"><button class="knopf voll" type="submit">Speichern</button></div>
-      <p class="hinweis" style="margin-top:16px">Ein neues Ziel gilt ab heute. Die Tage davor zählen weiter nach dem alten. Alle Konten sehen Ziel und Preis.</p></form>`);
+      <p class="hinweis" style="margin-top:16px">Ein neues Ziel gilt ab heute. Die Tage davor zählen weiter nach dem alten. ${jeBande('Alle Konten sehen Ziel und Preis.', 'Deine Bande sieht das Ziel, den Preis nur du.', 'Beides siehst nur du.')}</p></form>`);
     const wahl = $('#ziel-art'), zeige = () => { $('#ziel-mit-grenze').hidden = wahl.value !== 'hoechstens'; $('#ziel-rat').textContent = wahl.value === 'aufhoeren' ? T.hinweis || '' : ''; };
     wahl.addEventListener('change', zeige); zeige();
     $('#ziel-form').onsubmit = (e) => {
@@ -1452,9 +1465,104 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
       blattZu(); meldung(anders ? 'Gilt ab heute' : p !== preis ? 'Preis gespeichert' : 'Nichts geändert');
     };
   }
+  // ------------------------------------------------------------------ Bande (Zeichen und Code: bande.js, Regeln und Rechte: supabase/umbau-banden.sql)
+  /** Text je nachdem, ob es Banden schon gibt (sonst sehen alle Konten alles), ob die Person in einer ist oder in keiner */
+  function jeBande(vorher, drin, allein) { return Z.bande === undefined ? vorher : Z.bande ? drin : allein; }
+  const leute = (n) => (n === 1 ? '1 Person' : n + ' Personen'), leitung = () => !!Z.bande && Z.bande.leitung === ich();
+  const bandeFehler = (f) => (!navigator.onLine || netzFehler(f) ? 'Keine Verbindung. Versuch es gleich noch einmal.' : /^(22023|23505|42501|P0002)$/.test(f.code || '') ? f.message : 'Das hat nicht geklappt: ' + f.message);
+  function zeichneBande() {
+    const el = $('#bande'), b = Z.bande; el.hidden = b === undefined; $('#version').textContent = 'Version ' + VERSION; if (b === undefined) return;
+    const fokus = el.contains(document.activeElement) ? merkmal(document.activeElement) : '';
+    const neu = setz(el, !b ? `<h2>Bande</h2><p class="hinweis">Mit einer Bande vergleicht ihr euch und startet Challenges. Ohne siehst nur du deine Einträge.</p>
+        <div class="knopfreihe"><button class="knopf voll" data-bande="gruenden">Bande gründen</button><button class="knopf" data-bande="code">Mit Code beitreten</button></div>`
+      : `<h2><span class="bande-zeichen">${motivSvg(b.zeichen)}</span><span>${esc(b.name)}</span></h2><p class="hinweis">${leute(b.mitglieder.length)}</p>
+        <ul class="bande-leute">${b.mitglieder.map((p) => `<li class="gw"><div><b>${esc(name(p))}</b>${p === b.leitung || p === ich() ? `<span>${[p === b.leitung && 'Leitung', p === ich() && 'du'].filter(Boolean).join(' · ')}</span>` : ''}</div>${leitung() && p !== ich() ? `<button class="verlinkt" data-bande="person" data-person="${esc(p)}" aria-label="${esc(name(p))} verwalten">Verwalten</button>` : ''}</li>`).join('')}</ul>
+        <p class="beschr" id="bande-code-text">Code zum Beitreten</p><div class="bande-code"><output aria-labelledby="bande-code-text">${esc(zeigeCode(b.code || ''))}</output>${leitung() ? '<button class="verlinkt" data-bande="neu">Neuer Code</button>' : ''}</div>
+        <div class="knopfreihe"><button class="knopf voll" data-bande="teilen">Link teilen</button>${leitung() ? '<button class="knopf" data-bande="aendern">Ändern</button>' : ''}<button class="knopf" data-bande="verlassen">Verlassen</button></div>`);
+    if (neu && fokus && document.activeElement === document.body) $(fokus)?.focus({ preventScroll: true });
+  }
+  /** Führt eine Änderung aus und lädt danach neu. Ging nur die Antwort verloren, zeigt das Laden, ob es geklappt hat: geschafft() prüft das. Liefert '' oder den Fehlertext, undefined = läuft schon */
+  const bandeTu = (knopf, text, funktion, angaben, geschafft) => warteAuf(knopf, text, async () => {
+    const { data, error } = await sb.rpc(funktion, angaben); if (error && !netzFehler(error) && error.code !== 'P0002') return bandeFehler(error);
+    if (data && data.status && !/^(ok|dabei)$/.test(data.status)) return STATUS[data.status] || STATUS.falsch;
+    const da = await laden(); return error && !(da && geschafft()) ? bandeFehler(error) : '';
+  });
+  const fertig = (t) => { blattZu(); zeichne(); meldung(t, 4000); };
+  async function mitFrage(knopf, titel, text, ja, warten, funktion, angaben, geschafft, danach) {
+    if (!(await frage(titel, text, ja, true))) return;
+    const f = await bandeTu(knopf, warten, funktion, angaben, geschafft); if (f === undefined) return;
+    if (f) { zeichne(); meldung(f, 5000); } else fertig(danach);
+  }
+  $('#bande').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-bande]'); if (!b || nurMitNetz() || wartet(b)) return; const was = b.dataset.bande, B = Z.bande; Gefuehl.tipp(8);
+    if (was === 'gruenden' || was === 'aendern') { bandeFormular(was === 'aendern'); return; }
+    if (was === 'code') { beitreten(''); return; }
+    if (!B) return;
+    if (was === 'teilen') { teileText({ title: B.name, text: `Komm in unsere Bande „${B.name}“ in Purrpose. Code: ${zeigeCode(B.code)}`, url: codeLink(B.code, location.href) }, meldung); return; }
+    if (was === 'neu') { const alt = B.code; mitFrage(b, 'Neuer Code?', 'Der alte Code und alle geteilten Links gelten dann nicht mehr. Wer schon dabei ist, bleibt.', 'Erneuern', 'Wird erneuert …', 'bande_code_neu', {}, () => Z.bande && Z.bande.code !== alt, 'Der neue Code gilt ab jetzt'); return; }
+    if (was === 'person') { person(b.dataset.person); return; }
+    const andere = B.mitglieder.filter((p) => p !== ich());
+    mitFrage(b, 'Bande verlassen?', (!andere.length ? 'Du bist die letzte Person. Die Bande wird aufgelöst, ihre Challenges werden gelöscht.'
+      : `Ihr seht eure Einträge dann gegenseitig nicht mehr. An einer laufenden Challenge nimmst du nicht weiter teil.${leitung() ? ` Die Leitung geht an ${name(andere[0])}.` : ''}`) + ' Deine Einträge bleiben.', 'Verlassen', 'Wird verlassen …', 'bande_verlassen', {}, () => Z.bande === null, 'Du hast die Bande verlassen');
+  });
+  function person(p) {
+    blatt(name(p), `<p class="hinweis">Entfernst du ${esc(name(p))}, seht ihr eure Einträge gegenseitig nicht mehr. Der Code wird dabei erneuert.</p>
+      <div class="knopfreihe"><button class="knopf" data-tu="leitung">Leitung abgeben</button><button class="knopf loeschen" data-tu="weg">Entfernen</button></div>`);
+    $('#blatt-inhalt').onclick = (e) => {
+      const b = e.target.closest('[data-tu]'); if (!b || nurMitNetz() || wartet(b)) return;
+      if (b.dataset.tu === 'weg') mitFrage(b, `${name(p)} entfernen?`, 'Die Person sieht ab sofort nichts mehr von der Bande. Ihre Einträge bleiben bei ihr.', 'Entfernen', 'Wird entfernt …', 'bande_entfernen', { p_mitglied: p }, () => Z.bande && !Z.bande.mitglieder.includes(p), 'Entfernt, der Code ist neu');
+      else mitFrage(b, 'Leitung abgeben?', `${name(p)} kann dann Mitglieder entfernen, den Code erneuern und die Bande umbenennen. Du kannst das nicht mehr.`, 'Abgeben', 'Wird abgegeben …', 'bande_leitung_abgeben', { p_mitglied: p }, () => Z.bande && Z.bande.leitung === p, `${name(p)} leitet jetzt die Bande`);
+    };
+  }
+  function bandeFormular(alt) {
+    const b = alt ? Z.bande : { name: '', zeichen: 'pfote' }; let zeichen = MOTIVE[b.zeichen] ? b.zeichen : 'pfote';
+    blatt(alt ? 'Bande ändern' : 'Bande gründen', `<form id="bande-form" novalidate><label class="beschr" for="bande-name">Name</label><input class="eingabe" id="bande-name" maxlength="40" autocomplete="off" value="${esc(b.name)}">
+      <p class="beschr" id="bande-motiv">Zeichen</p><div class="motive" role="group" aria-labelledby="bande-motiv">${Object.keys(MOTIVE).map((k) => `<button type="button" data-motiv="${k}" aria-label="${motivName(k)}" aria-pressed="${k === zeichen}">${motivSvg(k)}</button>`).join('')}</div>
+      <p class="fehler" id="bande-fehler" role="alert"></p><div class="knopfreihe"><button class="knopf voll" type="submit">${alt ? 'Speichern' : 'Gründen'}</button></div>${alt ? '' : '<p class="hinweis" style="margin-top:16px">Du leitest die Bande und lädst die anderen mit einem Link ein.</p>'}</form>`);
+    $('#blatt-inhalt').onclick = (e) => { const m = e.target.closest('[data-motiv]'); if (!m) return; zeichen = m.dataset.motiv; for (const x of $$('[data-motiv]')) x.setAttribute('aria-pressed', String(x === m)); };
+    $('#bande-form').onsubmit = async (e) => {
+      e.preventDefault(); if (nurMitNetz()) return; const n = $('#bande-name').value.trim(), F = $('#bande-fehler'); F.textContent = '';
+      if (!n) { F.textContent = 'Bitte einen Namen eingeben.'; $('#bande-name').focus(); return; }
+      const f = await bandeTu(e.target.querySelector('[type="submit"]'), alt ? 'Wird gespeichert …' : 'Wird gegründet …', alt ? 'bande_aendern' : 'bande_gruenden', { p_name: n, p_zeichen: zeichen }, () => Z.bande && Z.bande.name === n && Z.bande.zeichen === zeichen);
+      if (f === undefined) return; if (f) F.textContent = f; else fertig(alt ? 'Gespeichert' : 'Bande gegründet. Teile jetzt den Link.');
+    };
+  }
+  function ausLink(code) {
+    if (Z.bande === undefined) { meldung('Banden sind noch nicht eingerichtet.', 5000); return; }
+    if (!code) { meldung('Der Link ist unvollständig. Lass ihn dir noch einmal schicken.', 5000); return; }
+    beitreten(code, true);
+  }
+  /** Zwei Schritte: erst der Code, dann Name der Bande und was sie zu sehen bekommt. Beigetreten wird erst im zweiten */
+  function beitreten(code, gleich) {
+    blatt('Bande beitreten', `<form id="code-form" novalidate><label class="beschr" for="bande-eingabe">Code</label><input class="eingabe" id="bande-eingabe" maxlength="200" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK" value="${code ? esc(zeigeCode(code)) : ''}">
+      <p class="fehler" id="bande-fehler" role="alert"></p><div class="knopfreihe"><button class="knopf voll" type="submit">Weiter</button></div><p class="hinweis" style="margin-top:16px">Den Code bekommst du von jemandem aus der Bande. Im nächsten Schritt siehst du, was sie von dir sieht.</p></form>`);
+    const form = $('#code-form');
+    form.onsubmit = async (e) => {
+      e.preventDefault(); if (nurMitNetz()) return; const c = codeAus($('#bande-eingabe').value), F = $('#bande-fehler'); F.textContent = '';
+      if (!c) { F.textContent = 'Der Code hat 10 Zeichen, zum Beispiel ABCDE-FGHJK.'; $('#bande-eingabe').focus(); return; }
+      const r = await warteAuf(form.querySelector('[type="submit"]'), 'Wird geprüft …', () => sb.rpc('bande_ansehen', { p_code: c })); if (!r || !form.isConnected) return;
+      const s = r.error ? bandeFehler(r.error) : r.data.status === 'ok' ? '' : STATUS[r.data.status] || STATUS.falsch; if (s) { F.textContent = s; return; }
+      vorschau(c, r.data);
+    };
+    if (gleich) form.requestSubmit();
+  }
+  function vorschau(code, b) {
+    const solo = Z.challenges && challengeStand().aktuell;
+    blatt('Bande beitreten', `<div class="bande-karte"><span class="bande-zeichen">${motivSvg(b.zeichen)}</span><div><b>${esc(b.name)}</b><span>${leute(b.mitglieder)}</span></div></div>
+      <h3>Das sieht die Bande von dir</h3><ul class="bande-sieht"><li>deinen Namen und deinen Boris</li><li>alle deine Einträge, auch die alten</li><li>was du zählst und deine Ziele</li><li>ob du bei Challenges mitmachst</li><li>Orte, die du für die Bande freigibst oder schon für alle freigegeben hast</li></ul>
+      <h3>Das sieht sie nicht</h3><ul class="bande-sieht"><li>deine Preise und deine E-Mail-Adresse</li><li>deine privaten Orte und deine Reviews. Die bleiben bei den Leuten, mit denen du die Sortenliste teilst</li></ul>
+      <p class="hinweis">Umgekehrt siehst du dasselbe von den anderen. Verlässt du die Bande, gilt das sofort nicht mehr.${solo ? ' Deine eigene Challenge ruht, solange du in der Bande bist.' : ''}</p>
+      <p class="fehler" id="bande-fehler" role="alert"></p><div class="knopfreihe"><button class="knopf voll" id="bande-rein">Beitreten</button></div>`);
+    $('#bande-rein').onclick = async (e) => {
+      if (nurMitNetz()) return; const F = $('#bande-fehler'); F.textContent = '';
+      const f = await bandeTu(e.currentTarget, 'Du trittst bei …', 'bande_beitreten', { p_code: code }, () => Z.bande && Z.bande.name === b.name); if (f === undefined) return;
+      if (f) F.textContent = f; else fertig(`Du bist jetzt in „${b.name}“`);
+    };
+  }
+
   function zeichneIch() {
     const B = $('#app').clientWidth, h = szenenHoehe(), unten = $('#gw-liste').hidden ? 60 : 150;
-    zeichneGewohnheiten();
+    zeichneGewohnheiten(); zeichneBande();
     $('#ich-szene').style.minHeight = h + 'px';
     setz($('#ich-himmel'), W.dachboden(B, Math.max(h, $('#ich-szene').offsetHeight) + 40, { boden: unten + 60, fenster: h > 430 ? [B / 2, Math.round(Math.max(118, (h - unten - 170) / 2 + 26))] : null }));
     setz($('#ich-regal'), W.regal(Z.hases.length ? Z.hases.slice(0, 3).map((x) => x.thc / 35) : []));
@@ -1551,7 +1659,7 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
   window.addEventListener('offline', () => { if (A && !Z.getrennt) { neuesBild = true; leise(); } });
   window.addEventListener('online', () => { if (A) nachholenVomNetz(); });
   window.addEventListener('storage', (e) => { if (A) A.andererTab(e.key); });
-  // Mitteilung angetippt: sw.js schickt der offenen App eine Nachricht oder öffnet sie mit „#smoke“ (Challenge, steht jetzt im Vergleich) oder „#tag=JJJJ-MM-TT“ (Erinnerung)
+  // Mitteilung angetippt: sw.js schickt der offenen App eine Nachricht oder öffnet sie mit „#smoke“ (Challenge, steht jetzt im Vergleich) oder „#tag=JJJJ-MM-TT“ (Erinnerung). „#bande=CODE“ ist der Link, mit dem eine Bande einlädt
   let ziel = '', bereit = false;   // erst nach dem Laden wechseln, bis dahin bleibt das Ziel gemerkt
   const istTag = (t) => typeof t === 'string' && /^\d{4}-\d\d-\d\d$/.test(t) && L.iso(L.ausIso(t)) === t;
   function zumZiel() {
@@ -1559,11 +1667,12 @@ import { bildAlsPng, teile, texte, BREITE, HOEHE } from './rueckblick.js?v=37';
     if (ziel === 'smoke') { ziel = ''; const c = challengeStand(); Z.art = (c.aktuell || c.letzte || { art: 'gras' }).art; frisch.delete('vergleich'); blattZu(); if (Z.ansicht === 'vergleich') zeichne(); stellen.delete('vergleich'); if (Z.ansicht !== 'vergleich') zeigeAnsicht('vergleich'); $('#challenge').scrollIntoView({ block: 'nearest' }); return; }
     // Die Frage nach dem Tag braucht einen Stand und wartet, solange ein anderes Fenster zugeht oder jemand darin schreibt
     if (Z.getrennt || $$('wa-drawer[open], wa-dialog[open]').some((d) => d.id !== 'blatt' || d.querySelector('input, textarea') || d.shadowRoot?.querySelector('.hide'))) return;
+    if (ziel.startsWith('bande=')) { if (Z.laedt || Z.ohne) return; const c = ziel.slice(6); ziel = ''; zeigeAnsicht('ich'); customElements.whenDefined('wa-drawer').then(() => ausLink(c)); return; }
     const k = ziel; ziel = ''; customElements.whenDefined('wa-drawer').then(() => zeigeErinnert(k));
   }
   document.addEventListener('wa-after-hide', () => setTimeout(zumZiel));
   function setzeZiel(d) { const z = d.ansicht === 'smoke' ? 'smoke' : istTag(d.tag) ? d.tag : ''; if (z) { ziel = z; zumZiel(); } }
-  function ausAdresse() { const t = location.hash.match(/^#(smoke|tag=(.+))$/); if (!t) return; history.replaceState(null, '', location.pathname + location.search); setzeZiel({ ansicht: t[1], tag: t[2] }); }
+  function ausAdresse() { const t = location.hash.match(/^#(smoke|tag=(.+)|bande=(.+))$/); if (!t) return; history.replaceState(null, '', location.pathname + location.search); if (t[3]) { ziel = 'bande=' + codeAus(t[3]); zumZiel(); } else setzeZiel({ ansicht: t[1], tag: t[2] }); }
   ausAdresse(); window.addEventListener('hashchange', ausAdresse);
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data) setzeZiel(e.data); });
   async function starten(user) {

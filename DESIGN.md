@@ -84,6 +84,7 @@ Der Querbalken ist die Grenze. Er bleibt auch in den kleinen Fenstern zu sehen. 
 - Vier Reiter: Start, Kalender, Vergleich, Ich. Nur der aktive trägt seinen Namen, die anderen nur ihr Symbol (mit `aria-label`).
 - Oben eine Szene, darunter auf dem Boden alles zum Arbeiten. Der Boden schaut beim Öffnen immer ein Stück hervor, damit klar ist, dass es weitergeht.
 - Sorten, Statistik und Karte sind volle Seiten hinter „Ich“ mit „Zurück“ oben links. Der Reiter „Ich“ bleibt dabei aktiv.
+- Bande (Kammer in „Ich“): Zeichen im gelben Kreis, Name, Mitglieder, Code. Zeichen kommen aus der festen Liste in `bande.js`, einfarbig in `currentColor`. Vor dem Beitritt steht immer, was die Bande sieht und was nicht.
 - Eingetragen wird immer im selben Blatt: Fenster oder Haus antippen, zählen oder „Frei“.
 - Hinweise (Tage offen, Stand ohne Netz, Wartendes) stehen als leise Zeile am Himmel, gelb nur, wenn etwas zu klären ist. Wartende Tage tragen im Kalender einen Punkt neben der Zahl.
 - Was gewählt ist, steht nicht nur als Farbe da, sondern auch als `aria-pressed` oder `aria-current`. Der Fokus bleibt beim Neuzeichnen. Ziele mindestens 44 px.

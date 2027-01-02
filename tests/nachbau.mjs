@@ -2,8 +2,12 @@
 export const LUCAS = '11111111-1111-4111-8111-111111111111', PATONG = '22222222-2222-4222-8222-222222222222';
 const j = (status, inhalt, kopf = {}) => ({ status, kopf: { 'content-type': 'application/json', ...kopf }, text: inhalt === null ? '' : JSON.stringify(inhalt) });
 
+/** Funktionen aus supabase/umbau-banden.sql mit ihren Angaben (laden.test.mjs vergleicht sie mit dem SQL) */
+export const RUFE = { stand_laden: ['p_kennt', 'p_heute', 'p_arten'], preis_setzen: ['p_art', 'p_preis'], bande_gruenden: ['p_name', 'p_zeichen'], bande_ansehen: ['p_code'], bande_beitreten: ['p_code'], bande_verlassen: [], bande_entfernen: ['p_mitglied'],
+  bande_leitung_abgeben: ['p_mitglied'], bande_aendern: ['p_name', 'p_zeichen'], bande_code_neu: [] };
+
 export class Nachbau {
-  constructor(tabellen = {}) { this.tage = new Map(); this.tabellen = tabellen; this.protokoll = []; this.gesperrt = new Set(); this.vorher = null; this.umbau = true; this.alleArten = false; this.arten = new Map(); this.wahl = []; this.ziele = []; }
+  constructor(tabellen = {}) { this.tage = new Map(); this.tabellen = tabellen; this.protokoll = []; this.gesperrt = new Set(); this.vorher = null; this.umbau = true; this.alleArten = false; this.arten = new Map(); this.wahl = []; this.ziele = []; this.banden = null; }
   setz(uid, tag, n) { const k = uid + '|' + tag; if (n === null) this.tage.delete(k); else this.tage.set(k, n); }
   wert(uid, tag) { const k = uid + '|' + tag; return this.tage.has(k) ? this.tage.get(k) : null; }
   /** Dasselbe für eine weitere Art (Tabelle zaehltage) */
@@ -21,6 +25,7 @@ export class Nachbau {
     }
     const t = u.pathname.split('/').pop();
     if (['zaehltage', 'gewohnheiten', 'ziele'].includes(t) && !this.umbau) return j(404, { code: 'PGRST205', message: `Could not find the table 'public.${t}' in the schema cache` });
+    if (u.pathname.includes('/rpc/') && (RUFE[t])) return this.ruf(t, wer, JSON.parse(text || '{}'));
     if (t === 'gewohnheiten' || t === 'ziele') {
       const schluessel = t === 'ziele' ? ['user_id', 'art', 'ab'] : ['user_id', 'art'], feld = t === 'ziele' ? 'ziele' : 'wahl';
       if (methode === 'GET') return j(200, wer ? this[feld] : [], { 'content-range': `0-${Math.max(0, this[feld].length - 1)}/${wer ? this[feld].length : 0}` });
@@ -56,6 +61,47 @@ export class Nachbau {
     const eigene = zeilen.filter((z) => z.user_id === wer);
     for (const z of eigene) if (methode === 'DELETE') lager.delete(schl(z)); else lager.set(schl(z), b.anzahl);
     return j(200, eigene.map((z) => ({ datum: z.datum })));
+  }
+  /** Die Funktionen aus umbau-banden.sql. this.banden = null: Umbau fehlt, sonst Liste von { id, name, zeichen, leitung, mitglieder: [Konto], code }. Die Regeln selbst prüfen die SQL-Tests. */
+  bandeVon(uid) { return (this.banden || []).find((b) => b.mitglieder.includes(uid)) || null; }
+  ruf(t, wer, b) {
+    const nein = (code, message, status = 400) => j(status, { code, message });
+    if (!this.banden || Object.keys(b).some((k) => !RUFE[t].includes(k))) return nein('PGRST202', `Could not find the function public.${t} in the schema cache`, 404);
+    if (!wer) return nein('42501', 'permission denied for function ' + t, 401);
+    this.protokoll.push({ methode: 'POST', tabelle: t, wer, text: JSON.stringify(b) });
+    const B = this.bandeVon(wer), leitung = !!B && B.leitung === wer, neuerCode = () => Array.from({ length: 10 }, (_, i) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[(i * 7 + (this.nr = (this.nr || 0) + 1)) % 32]).join('');
+    if (t === 'stand_laden') return j(200, this.stand(wer, b.p_kennt || {}));
+    if (t === 'preis_setzen') { const alt = this.wahl.find((z) => z.user_id === wer && z.art === b.p_art); this.verfolge(wer, b.p_art, alt ? alt.verfolgt : b.p_art === 'gras', b.p_preis); return j(204, null); }
+    if (t === 'bande_gruenden') { if (B) return nein('22023', 'Du bist schon in einer Bande.'); const id = 'b' + (this.nr = (this.nr || 0) + 1); this.banden.push({ id, name: b.p_name.trim(), zeichen: b.p_zeichen, leitung: wer, mitglieder: [wer], code: neuerCode() }); return j(200, id); }
+    if (t === 'bande_ansehen' || t === 'bande_beitreten') {
+      const z = this.banden.find((x) => x.code === b.p_code.toUpperCase().replace(/[^A-Z0-9]/g, '')), n = (this.versuche ||= new Map()).get(wer) || 0;
+      const status = n >= 10 ? 'zu_viele' : !z ? 'falsch' : z === B ? 'dabei' : B ? 'schon' : z.mitglieder.length >= 50 ? 'voll' : 'ok'; if (status === 'falsch') this.versuche.set(wer, n + 1);
+      if (t === 'bande_ansehen') return j(200, { status, ...(z && status !== 'zu_viele' ? { name: z.name, zeichen: z.zeichen, mitglieder: z.mitglieder.length } : {}) });
+      if (status === 'ok') z.mitglieder.push(wer); return j(200, { status });
+    }
+    if (!B) return nein('22023', 'Du bist in keiner Bande.');
+    const raus = (x) => { B.mitglieder = B.mitglieder.filter((y) => y !== x); if (!B.mitglieder.length) this.banden = this.banden.filter((y) => y !== B); else if (B.leitung === x) B.leitung = B.mitglieder[0]; };
+    if (t === 'bande_verlassen') { raus(wer); return j(204, null); }
+    if (!leitung) return nein('42501', 'Das darf nur die Leitung.', 403);
+    if (t === 'bande_entfernen') { raus(b.p_mitglied); B.code = neuerCode(); } else if (t === 'bande_leitung_abgeben') B.leitung = b.p_mitglied; else if (t === 'bande_aendern') { B.name = b.p_name.trim(); B.zeichen = b.p_zeichen; } else if (t === 'bande_code_neu') { B.code = neuerCode(); return j(200, B.code); }
+    return j(204, null);
+  }
+  /** Antwort von stand_laden. Von den anderen kommt hier alles statt 90 Tage: Der Übertrag wird in banden-laden-sql.test.mjs geprüft. this.vor = { Konto: { vor, praegt } } legt ihn fest. */
+  stand(wer, kennt) {
+    const B = this.bandeVon(wer), leute = B ? B.mitglieder : [wer], P = (uid) => (this.tabellen.profile || []).find((x) => x.user_id === uid), marke = (x) => String([...JSON.stringify(x)].reduce((a, z) => (a * 31 + z.charCodeAt(0)) >>> 0, 7)), personen = {};
+    const teil = (x, k) => { const m = marke(x); return kennt[k] === m ? { marke: m } : { ...x, marke: m }; }, gleiche = (this.tabellen.profile || []).filter((x) => P(wer) && x.gruppe === P(wer).gruppe).map((x) => x.user_id);
+    for (const uid of leute) {
+      const p = P(uid) || { name: null, gruppe: null, snoop: null }, tage = {}, wahl = {}, ziele = {};
+      for (const [k, n] of this.tage) { const [u, d] = k.split('|'); if (u === uid) (tage.gras ||= {})[d] = n; }
+      for (const [k, n] of this.arten) { const [u, d, a] = k.split('|'); if (u === uid) (tage[a] ||= {})[d] = n; }
+      for (const z of this.wahl) if (z.user_id === uid) wahl[z.art] = { verfolgt: z.verfolgt, preis: uid === wer ? z.preis : null };
+      for (const z of this.ziele) if (z.user_id === uid) (ziele[z.art] ||= []).push({ ab: z.ab, ziel: z.ziel, grenze: z.grenze });
+      const voll = (o) => (Object.keys(o).length ? o : null), ueber = (uid !== wer && this.vor && this.vor[uid]) || {};
+      personen[uid] = teil({ name: p.name, gruppe: p.gruppe, snoop: p.snoop || null, tage: voll(tage), gewohnheiten: voll(wahl), ziele: voll(ziele), vor: ueber.vor || null, praegt: ueber.praegt || null }, uid);
+    }
+    const challenges = (this.tabellen.challenges || []).filter((c) => c.ersteller === wer || leute.includes(c.ersteller)).slice(0, 2);
+    return { heute: '', personen, sorten: teil({ hases: this.tabellen.hases || [], reviews: (this.tabellen.reviews || []).filter((r) => r.user_id === wer || gleiche.includes(r.user_id)) }, 'sorten'), challenges: JSON.parse(JSON.stringify(challenges)), gruppe: gleiche.length ? gleiche : [wer],
+      bande: B && { id: B.id, name: B.name, zeichen: B.zeichen, leitung: B.leitung, erstellt: '2027-01-01T00:00:00Z', code: B.code, mitglieder: [...B.mitglieder], ziele: [] } };
   }
   /** Wie umbau-alle-arten.sql: höchstens eine, die noch nicht ausgewertet ist. Ohne p_art (Browser mit v34) ist es Gras. */
   challenge(t, methode, u, wer, text) {

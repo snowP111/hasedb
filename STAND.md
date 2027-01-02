@@ -3,6 +3,13 @@
 Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß vorher HaseBau, Hasenbau und Hasezähler, Repo und Adresse heißen weiter `hasedb`.
 
 ## Stand
+- v38 (2027-01-01): Banden. Jede Person sieht nur sich und die eigene Bande. **SQL nötig, Schritt für Schritt in `supabase/ANLEITUNG-BANDEN.md`.** App und Funktion `erinnerung` laufen mit altem und neuem SQL, v37 auch.
+  - Rechte nur in `supabase/umbau-banden.sql`: einschränkende Regeln („…: nur die Bande“), damit alte SQL-Dateien nichts wieder öffnen. Listen wie `meine_leute()` werden je Abfrage einmal geholt, nicht je Zeile. `profile.gruppe` = Sortenliste, hat mit der Bande nichts zu tun.
+  - Laden: `stand_laden` liefert alles in einem Ruf, `laden.js` macht daraus den Stand. Eigene Einträge ganz, von den anderen 90 Tage plus Übertrag: `vor` (Serie, Rekord, Wochentage) und `praegt` (Kater). **Wer `rauch` oder `aussehen` in `logik.js` ändert, ändert auch `stand_laden`**, `banden-laden-sql` vergleicht beide.
+  - Nur Geändertes: Marke (md5) je Person und für die Sorten, die Basis liegt nur im Arbeitsspeicher (`stapel` in `app.js`). Fehlt die Funktion (PGRST202), lädt `ausEinzelnen` die Tabellen wie bis v37.
+  - Oberfläche: Abschnitt Bande in `app.js`, Zeichen, Code und Link in `bande.js` (Motivliste steht auch als Prüfregel im SQL). `Z.bande`: undefined = Umbau fehlt, null = keine. Link `#bande=CODE`.
+  - Preise: `preis_setzen` schreibt, `stand_laden` liefert nur die eigenen. Ganz gesperrt erst mit `supabase/sperre-preise.sql`, wenn alle auf v38 sind.
+  - Mitteilungen: `geraete_portion` und `challenge_portion` belegen in Portionen, `erinnerung_laeufe` sagt dem Zeitplan (jede Minute), wie oft er rufen soll. `bande_ziele` (gemeinsames Ziel) ist gespeichert, aber noch nicht zu sehen.
 - v37 (2027-01-01): Boris bewegt sich abwechslungsreich und verändert sich mit den letzten 30 Tagen. Kein SQL nötig. Regeln und Stufen stehen in `DESIGN.md` (Abschnitt Kater).
   - Rechnung: `aussehen(arten, heute)` in `logik.js`, rein und nur aus den Einträgen. Die Grenzen (`stufeVon`, `DECKEL`) hängen zusammen: Wer eine ändert, lässt `tests/aussehen.test.mjs` laufen, sonst springt Boris an einem Tag um zwei Stufen.
   - Zeichnung: `kater(h, { zeug, fell, look, stufe, augen })` in `welt/figur.js`, Worte daneben (`beschreibe`, `woher`). `data-m` = Teil, der beim Wechsel fließt. Müde und wach brauchen gleich viele Punkte je Linie.
@@ -15,15 +22,11 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - v35 (2027-01-01): Erinnerung, Challenge, Rückblick und Feier gelten für jede Art, Mitteilungen nennen keine Art. `supabase/umbau-alle-arten.sql` und die Funktion `erinnerung` dazu sind eingerichtet (2027-01-01).
   - `Z.alleArten` = das SQL ist gelaufen (Spalte `challenges.art` ist da). Daran hängen Artwahl, Überschriften („Bier-Challenge“) und ob beim Ausschalten von Gras noch nach der Erinnerung gefragt wird.
   - `challenge_starten` gibt es nur einmal, mit Vorgabe Gras für alte Browser. Die älteren Dateien `umbau-challenge`, `umbau-erinnerung` und `umbau-challenge-mitteilungen` erkennen das und lassen die neue Fassung stehen. Wer `challenge_starten` ändert, tut das in `umbau-alle-arten.sql`.
-  - Mitmachen und Starten: erst Art einschalten (`schalteEin`), dann eintragen. Was geklappt hat, bleibt, ein zweiter Versuch macht dort weiter.
-  - Feier: `pruefeFeier` sammelt in `feiern`, `zeigeFeier` zeigt alles zusammen. Schlüssel `hasezaehler.feier.<Konto>` für Gras, sonst mit `.<Art>` dahinter.
-  - Erinnerung angetippt: `zeigeErinnert` fragt nach der ersten offenen Art, danach im selben Blatt nach der nächsten.
 - v34 (2027-01-01): Neue Oberfläche nach Entwurf A „Über den Dächern“, neuer Name, Kater statt Hase. Regeln in `DESIGN.md`.
   - Vier Reiter: Start (Häuserreihe), Kalender (Monat, Bilanz je Art, Rückblick), Vergleich (Türme, Challenge, Tabelle), Ich (Arten, Zubehör, Konto, Mitteilungen). Sorten, Statistik und Karte sind Seiten dahinter (`HINTER`, `reihe()` in `app.js`).
   - Zeichnungen sind reine Funktionen, die SVG-Text liefern: `welt/figur.js` (Kater), `welt/haeuser.js` (Häuser, Fenster, Himmel, Türme, Dachboden), `welt/formen.js` (Zeichen, Symbole). `einmal()` macht Kennungen eindeutig, `setz()` und `gleicheAb()` in `app.js` tauschen nur, was sich geändert hat.
   - Regeln des Katers: `haltung` und `vergleichHaltung` in `logik.js`. Fensterzustand: `zustand` in `welt/haeuser.js`. Takt, Hüpfen, Feier: `kater.js` (früher `snoop.js`).
   - Eingetragen wird in einem Blatt (`zeigeTag`, `zeichneTag`), weiter nur über `speichereTag`. ±1 ist darin still, die Meldung mit „Rückgängig“ kommt beim Schließen.
-  - Lage der Häuserreihe ist der Abstand zu heute (`reihenWeg`), nicht `scrollLeft`.
 - Mehrere Arten (v33): `arten.js` ist die Liste mit ihren Worten. SQL `supabase/umbau-gewohnheiten.sql` ist ausgeführt (2027-01-01).
   - Gras steht in `rauchtage`, alles andere in `zaehltage`. `gewohnheiten` = verfolgt und Preis, `ziele` = eine Zeile je „gilt ab“.
   - `ablage` je Art, `ablagen` fasst sie zusammen (`A.je('bier')`). Gras behält seine Schlüssel, andere liegen unter `hasebau.artwartet.<Konto>.<Art>.<Tag>`.
@@ -35,9 +38,9 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - Mitteilungen: `erinnerung.js`, `sw.js`, Funktion `erinnerung`, `supabase/umbau-erinnerung.sql` und `umbau-challenge-mitteilungen.sql` (`geraet_anmelden` steht in beiden wortgleich, `geraete_belegen` in der alten Fassung auch). Antippen öffnet `#tag=JJJJ-MM-TT` oder `#smoke` (= Vergleich, der Name bleibt wegen alter Mitteilungen).
 - Challenge: `challenge()` in `logik.js`, `supabase/umbau-challenge.sql`. Rückblick: `rueckblick()` in `logik.js`, Bild in `rueckblick.js`.
 - Karte: MapLibre 5.24.1, lädt mit der Karte oder in Ruhe voraus (`darfVoraus`).
-- Tests ohne Browser: `node tests/<name>` für `logik.test.js`, `aussehen.test.mjs`, `graph.test.js`, `welt.test.mjs` (Häuser, Kater, Kontrast, Namen, Versionen), `wischen`, `ablage`, `arten`, `speichern`, `erinnerung` (je `.test.mjs`).
-- Tests im Browser (Aufruf im Kopf von `tests/browser.mjs`): `boris` (Aussehen, Antippen, Ruhe), `haeuser` (Häuserreihe, 44 px, Geräte), `arten-oberflaeche` (Arten, Update von v33, „Tage offen“), `alle-arten` (v35, mit und ohne SQL, v34 daneben), `schneller` (auch mit `MAC=1`), `feinschliff`, dazu `tests/tempo.mjs` (Wartezeiten, Bildrate).
-- Tests für SQL (PGlite, Aufruf im Kopf der Datei): `erinnerung-sql`, `gewohnheiten-sql`, `challenge-sql`, `challenge-mitteilungen-sql`, `boris-sql` (zwei Zeiten, Zeitumstellung, Tag der Umstellung, v35), `alle-arten-sql` (Reihenfolge, Rechte, Erinnerung, Tag der Umstellung). Gleichzeitige Zugriffe prüft `gleichzeitig-sql` gegen echtes PostgreSQL, das geht nicht in der Sandbox.
+- Tests ohne Browser: `node tests/<name>` für `logik.test.js`, `aussehen.test.mjs`, `graph.test.js`, `welt.test.mjs` (Häuser, Kater, Kontrast, Namen, Versionen), `wischen`, `ablage`, `arten`, `speichern`, `laden`, `erinnerung` (je `.test.mjs`).
+- Tests im Browser (Aufruf im Kopf von `tests/browser.mjs`): `boris` (Aussehen, Antippen, Ruhe), `haeuser` (Häuserreihe, 44 px, Geräte), `arten-oberflaeche` (Arten, Update von v33, „Tage offen“), `alle-arten` (v35, mit und ohne SQL, v34 daneben), `schneller` (auch mit `MAC=1`), `feinschliff`, `bande` (v38), dazu `tests/tempo.mjs` (Wartezeiten, Bildrate). `BANDEN=1` stellt das neue SQL nach, `BREMSE=6` einen langsamen Rechner.
+- Tests für SQL (PGlite, Aufruf im Kopf der Datei): `erinnerung-sql`, `gewohnheiten-sql`, `challenge-sql`, `challenge-mitteilungen-sql`, `boris-sql` (zwei Zeiten, Zeitumstellung, Tag der Umstellung, v35), `alle-arten-sql` (Reihenfolge, Rechte, Erinnerung, Tag der Umstellung). Banden: `banden-sql` (Rechte, Austritt, Vorher/Nachher, Rückweg), `banden-laden-sql`, `sicherung-sql`, Messung `banden-messung.mjs` (10 000 Konten, 3 Mio. Einträge). Gleichzeitiges prüfen `gleichzeitig-sql` und `gleichzeitig-banden-sql` gegen echtes PostgreSQL, das geht nicht in der Sandbox.
 - Neue Version: Zahl hinter `?v=` in `index.html`, `app.js`, `seiten.js`, `kater.js`, `rueckblick.js`, `welt/*.js` und `V` in `sw.js` gemeinsam erhöhen. Der Welt-Test meldet Abweichungen. Icons und Ladebild: `werkzeug/bilder.mjs`.
 
 ## Aufgaben
@@ -46,10 +49,12 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - [ ] iPhone: Update auf v34 prüfen, danach Homescreen-Symbol erneuern (Anleitung im PR) ➕ 2027-01-01
 - [ ] iPhone: Läuft das Wischen durch die Häuser flüssig? Gemessen ist nur im Browser am Mac ➕ 2027-01-01
 - [ ] iPhone: VoiceOver auf Start, Kalender und im Blatt ausprobieren ➕ 2027-01-01
-- [ ] `umbau-boris.sql` ausführen, dann Funktion `erinnerung` ersetzen, Probe schicken, dann übernehmen (Anleitung im PR, Lucas) ➕ 2027-01-01
+- [ ] Banden einrichten nach `supabase/ANLEITUNG-BANDEN.md` (prüft auch, ob `umbau-boris.sql` schon lief, Lucas) ➕ 2027-01-01
+- [ ] Wenn alle auf v38 sind: `supabase/sperre-preise.sql` (Schritt 7), nach zwei Wochen Sicherung löschen (Schritt 8, Lucas) ➕ 2027-01-01
+- [ ] Gemeinsames Ziel der Bande anzeigen (Tabelle `bande_ziele`, `bande_ziel_setzen` sind da) ➕ 2027-01-01
+- [ ] Auf dem echten iPhone: Link der Bande öffnen und teilen. Er öffnet Safari, nicht die Homescreen-App, dort gibt man den Code ein ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: Kommen die Mitteilungen um 14:30 und 21:00 von „Boris“, und ersetzt die zweite die erste? Ist Boris im Kalender gut zu erkennen? ➕ 2027-01-01
-- [ ] Alle öffnen die App einmal neu, bevor jemand die erste Challenge für Bier oder Zigaretten startet ➕ 2027-01-01
-- [ ] `tests/gleichzeitig-sql.test.mjs` gegen echtes PostgreSQL ausführen, noch nicht gelaufen (jetzt auch mit 14:30 und 21:00) ➕ 2027-01-01
+- [ ] `gleichzeitig-sql`, `gleichzeitig-banden-sql` und `banden-messung.mjs` gegen echtes PostgreSQL ausführen, noch nicht gelaufen ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: im Blatt schnell +1 tippen, nachts „Gestern“ am Haus wählen, „Tage offen“ durchgehen ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: „Probe schicken“, Mitteilung antippen, einmal mit offener und einmal mit geschlossener App. Kommt das Blatt mit dem richtigen Tag? Dazu Blatt am Kopf herunterziehen und die Symbole ansehen ➕ 2027-01-01
 - [ ] Auf dem echten iPhone: App öffnen (sofort da?), Review speichern, abmelden, erste Karte. Zählt Safari beim Vorausladen und „Weniger Bewegung“ wie erwartet? ➕ 2026-12-31
@@ -62,6 +67,10 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - [ ] Am Mac mit dem echten Trackpad wischen: Schwung und Nachrollen, getestet ist bisher nur mit nachgestellten Ereignissen ➕ 2026-12-29
 
 ## Entscheidungen
+- 2027-01-01: Jede Person sieht nur die eigene Bande (Lucas). Reviews und private Orte bleiben in der Sortengruppe sichtbar, auch über Banden hinweg, dann ohne Namen. Orte „für alle“ gelten für die Bande.
+- 2027-01-01: Eine Challenge geht auch ohne Bande, allein. Sie kommt beim Gründen mit und ruht beim Beitreten. Austritt verlässt die laufende Challenge (Lucas), die letzte Person löst die Bande samt Challenges auf.
+- 2027-01-01: Änderungen erkennt ein Fingerabdruck statt einer Zähltabelle mit Auslösern: Beim Eintragen kann so nichts Zusätzliches schiefgehen.
+- 2027-01-01: Mitteilungen: Erst belegen, dann senden. Bricht ein Lauf ab, fehlt höchstens eine Portion, doppelt kommt nichts.
 - 2027-01-01: Aussehen: Ein Ausrutscher kostet eine Glanzstufe, nicht die ganze Serie. Die prägende Art wechselt erst bei zwei Tagen Vorsprung (Lucas). Gerechnet wird dafür vom ersten Eintrag an, nichts wird gespeichert, damit Boris auf jedem Gerät gleich aussieht.
 - 2027-01-01: Gras zeigt sich nur an roten Augen. Heute eingetragen heißt mindestens Stufe 1 bis Mitternacht, auch wenn nachts noch für gestern gezählt wird (Lucas).
 - 2027-01-01: Der Kater heißt Boris. Mitteilungen kommen von ihm, „Purrpose“ steht nie im Titel, weil iOS den App-Namen selbst dazuschreibt (Lucas).
@@ -69,13 +78,12 @@ Web-App für Sorten, Reviews, Zähler (Gras, Zigaretten, Bier) und Karte. Hieß 
 - 2027-01-01: Im Kalender ist von Boris nur der Kopf zu sehen, mit zwei stehenden Ohren: Für die ganze Figur reicht der Platz auf keinem Gerät. Auf dem kleinen iPhone sind die Häuser dafür etwas höher, die Legende beginnt tiefer.
 - 2027-01-01: Die App heißt Purrpose. Repo, Adresse, Tabellen, Spalte `snoop`, Speicherschlüssel, Cache-Namen und die Funktion `erinnerung` behalten ihre alten Namen, sonst gingen Anmeldung, Mitteilungen oder wartende Einträge verloren (Lucas).
 - 2027-01-01: Keine Mitteilung nennt eine Art, auch nicht Einladung und Ende der Challenge. Die Art steht in der App auf der Einladung, bevor man zusagt (Lucas).
-- 2027-01-01: Weiter höchstens eine Challenge zur gleichen Zeit, egal für welche Art. Vorhandene bleiben Gras (Lucas).
-- 2027-01-01: Ein offener Browser mit v34 zeigt eine Bier-Challenge als Gras mit falschem Stand, bis er neu lädt (Lucas: als Grenze in Ordnung).
+- 2027-01-01: Höchstens eine Challenge zur gleichen Zeit je Bande, egal für welche Art (Lucas).
 - 2027-01-01: Gefeiert werden freie Tage in Folge, auch bei „höchstens X“. Der Hinweis zu Bier steht bei jedem Start und Mitmachen da, gemerkt wird nichts.
 - 2027-01-01: Schlafend ist der Kater nur nachts oder ohne Daten. Im Vergleich ist er bis zur Hälfte freier Tage müde (Lucas).
 - 2027-01-01: Auf den Häusern blättert Wischen nur durch die Tage, auch am Ende der Reihe. Heute steht rechts (Lucas).
 - 2027-01-01: „Ohne Ziel“ ist neutral: Vorhang zu, nur die Zahl. Nur „über der Grenze“ hat den Querbalken (Lucas).
-- 2027-01-01: Alle Konten sehen alles. Nichts zählt über Arten zusammen (Lucas). „Tage offen“ zählt Tage, auch wenn an einem mehrere Arten fehlen.
+- 2027-01-01: Nichts zählt über Arten zusammen (Lucas). „Tage offen“ zählt Tage, auch wenn an einem mehrere Arten fehlen.
 - 2027-01-01: „Gestern“ (nachts) gibt es nur noch auf Start, direkt am Haus. Im Kalender tippt man den Tag an.
 - 2027-01-01: iOS wechselt Symbol und Namen einer Homescreen-App nicht von selbst (WebKit-Fehler 216197). Löschen und neu hinzufügen löscht den Gerätespeicher und das Abo.
 - 2027-01-01: Bei „höchstens X“ kommt heute erst in die Zielserie, wenn der Tag vorbei ist. Darüber beendet sie sofort. Bei „ganz aufhören“ zählt ein freier Tag gleich, wie die freie Serie.

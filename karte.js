@@ -102,7 +102,7 @@ window.Karte = (function () {
       const { data, error } = await orteHolen(sb); if (!error && !map && darf()) lokal.set('orte-' + user.id, data);
     } catch (e) { /* dann lädt sie beim Öffnen */ }
   }
-  let startet = null;
+  let startet = null, raus = null;   // raus = nimmt Orte aus der offenen Karte
   /** Liefert true, sobald die Karte zu sehen ist, false, wenn sie sich nicht laden ließ. */
   function start(ctx) {
     vorschau();
@@ -113,7 +113,7 @@ window.Karte = (function () {
   X = ctx;
   // ------------------------------------------------------------------ Zustand
   const S = {
-    orte: lokal.get('orte-' + X.user.id, []),
+    orte: lokal.get('orte-' + X.user.id, []).filter(X.sichtbar),
     filter: filterStand(),
     gewaehlt: null, marker: new Map(),
     modus: 'fuss', daten: null, graphen: {}, boxen: {}, grenze: null, klickZiel: null, punkte: { start: null, ziel: null },
@@ -290,7 +290,7 @@ window.Karte = (function () {
     $('#ort-name').textContent = o.name;
     $('#ort-art').innerHTML = ikon(o.kategorie) + `<span>${esc(katName(o.kategorie))}</span>`;
     $('#ort-notiz').textContent = o.notiz || '';
-    $('#ort-wer').textContent = (o.geteilt ? 'Für alle' : 'Privat') + (eigen(o) ? '' : ' · von ' + X.name(o.user_id));
+    $('#ort-wer').textContent = (o.geteilt ? 'Für ' + X.fuerWen() : 'Privat') + (eigen(o) ? '' : ' · von ' + X.name(o.user_id));
     $('#ort-bearbeiten').hidden = !eigen(o); $('#ort-loeschen').hidden = !eigen(o);
     $('#feld-ort').hidden = false; document.body.classList.add('ort-offen');
     zeichneMarker();
@@ -316,7 +316,7 @@ window.Karte = (function () {
     const q = ($('#orte-suche').value || '').toLowerCase().trim();
     const l = S.orte.filter((o) => !q || o.name.toLowerCase().includes(q) || (o.notiz || '').toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
-    $('#orte-liste').innerHTML = l.length ? l.map((o) => `<li data-id="${esc(o.id)}" role="button" tabindex="0">${ikon(o.kategorie)}<div><div class="titel">${esc(o.name)}</div><div class="unter">${esc(katName(o.kategorie))}${o.geteilt ? ' · für alle' : ''}${eigen(o) ? '' : ' · von ' + esc(X.name(o.user_id))}</div></div></li>`).join('')
+    $('#orte-liste').innerHTML = l.length ? l.map((o) => `<li data-id="${esc(o.id)}" role="button" tabindex="0">${ikon(o.kategorie)}<div><div class="titel">${esc(o.name)}</div><div class="unter">${esc(katName(o.kategorie))}${o.geteilt ? ' · für ' + X.fuerWen() : ''}${eigen(o) ? '' : ' · von ' + esc(X.name(o.user_id))}</div></div></li>`).join('')
       : `<li class="leer">${S.orte.length ? 'Nichts gefunden.' : 'Noch keine Orte. Rechtsklick (iPhone: lange drücken) auf die Karte markiert einen Ort.'}</li>`;
   }
   $('#orte-suche').addEventListener('input', zeichneListe);
@@ -335,7 +335,7 @@ window.Karte = (function () {
     $('#fenster-ort').label = o ? 'Ort bearbeiten' : 'Ort markieren';
     $('#f-name').value = o ? o.name : '';
     $('#f-notiz').value = o ? o.notiz || '' : '';
-    $('#f-geteilt').checked = o ? !!o.geteilt : false;
+    $('#f-geteilt').textContent = `Für ${X.fuerWen()} sichtbar`; $('#f-geteilt').checked = o ? !!o.geteilt : false;
     fKat = o ? o.kategorie : 'sonstiges';
     $('#f-kategorie').innerHTML = KAT.map((k) => `<button type="button" data-k="${k.id}" aria-pressed="${k.id === fKat}" class="${k.id === fKat ? 'aktiv' : ''}">${ikon(k.id)}${k.name}</button>`).join('');
     $('#fenster-ort').open = true;
@@ -713,6 +713,8 @@ window.Karte = (function () {
     if (S.gewaehlt) schliesseOrt();
   });
 
+  raus = (sichtbar) => { const neu = S.orte.filter(sichtbar); if (neu.length === S.orte.length) return; S.orte = neu; if (S.gewaehlt && !neu.some((o) => o.id === S.gewaehlt)) schliesseOrt(); sichern(); };
+
   // ------------------------------------------------------------------ Start
   zeichneFilter(); zeichneMarker();
   orteLaden();
@@ -730,6 +732,11 @@ window.Karte = (function () {
     start, voraus,
     gestartet: () => !!map,
     vorschau,
+    /** Gemerkte Orte, die niemand mehr sehen darf, vom Gerät nehmen, auch aus der offenen Karte */
+    nurSichtbare(uid, sichtbar) {
+      const alt = lokal.get('orte-' + uid, []), neu = alt.filter(sichtbar); if (neu.length < alt.length) lokal.set('orte-' + uid, neu);
+      if (raus) raus(sichtbar);
+    },
     zeigen() { if (map) setTimeout(passen, 30); },
     neuLaden() { if (window.__karte) window.__karte.datenLaden(true).catch(() => {}); },
   };

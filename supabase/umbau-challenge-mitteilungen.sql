@@ -121,6 +121,10 @@ revoke all on table public.challenge_mitteilungen from public, anon, authenticat
 -- Belegt wird auch ohne Empfänger. Eine Zeile je Gerät. rest_sekunden = so lange darf der Push-Dienst es noch zustellen.
 --   neu:  8:00 bis 22:00, solange man noch mitmachen kann (bis zum Ende des Starttags). Nicht an Ersteller und Teilnehmer.
 --   ende: am Tag nach dem letzten Tag ab der Auswertung (12:00) bis Mitternacht. Nur an Teilnehmer.
+-- umbau-banden.sql hat eine neuere Fassung. Ist sie da, bleibt sie: Diese Datei dreht sie nicht zurück.
+do $wenn$ begin
+  if to_regclass('public.banden') is not null then return; end if;
+  execute $alt$
 create or replace function public.challenge_belegen(p_jetzt timestamptz default now())
 returns table (art text, id uuid, adresse text, p256dh text, auth text, name text, beginn date, dauer integer, ab_heute boolean, rest_sekunden integer)
 language sql volatile security definer set search_path = '' as $$
@@ -153,6 +157,8 @@ language sql volatile security definer set search_path = '' as $$
 $$;
 revoke all on function public.challenge_belegen(timestamptz) from public, anon, authenticated, service_role;
 grant execute on function public.challenge_belegen(timestamptz) to service_role;
+  $alt$;
+end $wenn$;
 
 commit;
 

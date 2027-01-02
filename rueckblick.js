@@ -1,9 +1,9 @@
 /* Purrpose – Rückblick auf einen Monat als Bild (1080 × 1350). Rechnung: L.rueckblick in logik.js.
  * Gezeichnet wird nur auf dem Gerät (Canvas), nichts wird hochgeladen. Nur die eigenen Werte, keine Namen.
  * Es geht immer um eine Art. o: { art, allein } – allein = die Person zählt nur Gras, dann heißt es wie immer „rauchfrei“. */
-import { himmel, kalenderHaus, fenster, tagNummer } from './welt/haeuser.js?v=37';
-import { kater, einmal } from './welt/figur.js?v=37';
-import { ARTEN } from './arten.js?v=37';
+import { himmel, kalenderHaus, fenster, tagNummer } from './welt/haeuser.js?v=38';
+import { kater, einmal } from './welt/figur.js?v=38';
+import { ARTEN } from './arten.js?v=38';
 
 export const BREITE = 1080, HOEHE = 1350;
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -79,6 +79,11 @@ export async function bildAlsPng(d, zeug, o) {
 }
 
 /** Über das Menü des Geräts, sonst als Datei speichern. Abbrechen ist kein Fehler. */
+/** Text mit Link teilen. Ohne Teilen-Menü kommt beides in die Zwischenablage. Geht auch das nicht, steht der Link in der Meldung */
+export async function teileText(daten, meldung) {
+  if (navigator.share) try { await navigator.share(daten); return; } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(`${daten.text}\n${daten.url}`); meldung('Link kopiert'); } catch (e) { meldung(daten.url, 15000); }
+}
 export async function teile(blob, name, meldung, fertig = 'Bild gespeichert') {
   const daten = { files: [new File([blob], name, { type: blob.type || 'image/png' })] };
   if (navigator.share && navigator.canShare && navigator.canShare(daten)) {

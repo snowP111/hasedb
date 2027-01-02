@@ -25,10 +25,12 @@ export function datenbank() {
     orte: [{ id: 'a', user_id: LUCAS, name: 'Kiosk', kategorie: 'essen', notiz: '', geteilt: false, lat: 48.1497, lon: 11.4613 }] });
   for (const n of [10, 9, 8, 6, 4]) DB.setz(LUCAS, iso(n), n % 3 ? 0 : 2);
   DB.setz(PATONG, iso(1), 1);
+  // BANDEN=1: umbau-banden.sql ist gelaufen, beide sind in einer Bande. Ohne: die Datenbank von v37
+  if (process.env.BANDEN) { DB.banden = [{ id: 'b0', name: 'Unsere Bande', zeichen: 'pfote', leitung: LUCAS, mitglieder: [LUCAS, PATONG], code: 'ABCDEFGHJK' }]; DB.alleArten = true; }
   return DB;
 }
 
-/** Ein Gerät mit eigenem Speicher. o: { mac, netz, wurzel, ruhig, ohneSW, karte, kontext = weitere Angaben für newContext } */
+/** Ein Gerät mit eigenem Speicher. o: { uhr = Stunde, die das Gerät anzeigt (heute), mac, netz, wurzel, ruhig, ohneSW, karte, kontext = weitere Angaben für newContext } */
 export async function geraet(DB, o = {}) {
   const W = o.wurzel || HIER, G = { DB, netz: { ...(o.netz || NETZ.schnell) }, rufe: [], fehler: [], aus: false, stoerung: null };
   const cfg = fs.readFileSync(path.join(W, 'config.js'), 'utf8'), host = new URL(cfg.match(/supabaseUrl:\s*"([^"]+)/)[1]).host;
@@ -75,7 +77,12 @@ export async function geraet(DB, o = {}) {
     window.__standort = 0; for (const f of ['getCurrentPosition', 'watchPosition']) navigator.geolocation[f] = () => { window.__standort++; };
     window.__spur = []; new MutationObserver(() => { const w = document.querySelector('.warte-kater:not([hidden])'); if (w && !window.__kater) window.__kater = w.textContent; }).observe(document, { subtree: true, childList: true, attributes: true });
   });
+  if (o.uhr) await c.addInitScript((h) => {                                       // dieselbe Uhrzeit, wann immer der Test läuft: Boris schläft ab 22 Uhr. Das Datum bleibt
+    const D = Date, um = new D(); um.setHours(h, 0, 0, 0); const plus = um - D.now();
+    window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + plus); } static now() { return D.now() + plus; } };
+  }, o.uhr);
   const p = G.p = await c.newPage(); G.c = c; p.setDefaultTimeout(8000);
+  if (process.env.BREMSE) await (await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.BREMSE });   // BREMSE=6: der Browser rechnet sechsmal langsamer, wie unter Last
   p.on('pageerror', (e) => { G.fehler.push(process.env.STAPEL ? e.stack : e.message); SEITENFEHLER.push(e.message); });
   G.anmelden = async (uid = LUCAS, sek = 86400) => { await p.route('https://app.test/leer', (r) => r.fulfill({ body: '<p>', contentType: 'text/html' })); await p.goto('https://app.test/leer'); await p.evaluate(([k, v]) => localStorage.setItem(k, v), [G.sitzungKey, JSON.stringify(DB.sitzung(uid, sek))]); };
   G.los = () => p.goto('https://app.test/', { waitUntil: 'commit' });

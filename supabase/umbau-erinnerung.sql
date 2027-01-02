@@ -131,6 +131,7 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------- Zeitplan: jede Viertelstunde (gleicher Name = wird ersetzt)
+-- umbau-banden.sql lässt ihn jede Minute nachsehen. Ist es gelaufen, bleibt das so.
 select cron.schedule('hasebau-erinnerung', '*/15 * * * *', $$
   select net.http_post(
     url := 'https://chszrsvyjjshpluljlzt.supabase.co/functions/v1/erinnerung',
@@ -138,7 +139,8 @@ select cron.schedule('hasebau-erinnerung', '*/15 * * * *', $$
       'x-zeitplan-geheimnis', (select decrypted_secret from vault.decrypted_secrets where name = 'hasebau_zeitplan')),
     body := '{}'::jsonb,
     timeout_milliseconds := 30000)
-$$);
+$$)
+where to_regclass('public.banden') is null or not exists (select 1 from cron.job where jobname = 'hasebau-erinnerung');
 
 commit;
 

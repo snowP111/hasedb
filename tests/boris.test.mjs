@@ -8,7 +8,7 @@ function daten({ bier = 30, gras = 0, heute = true } = {}) {
   const DB = datenbank(); DB.tage.clear(); DB.verfolge(LUCAS, 'bier', true, 1); DB.verfolge(PATONG, 'zigaretten', true, 1);
   for (let i = heute ? 0 : 1; i < 30; i++) { DB.setz(LUCAS, iso(i), i === 0 ? gras : 0); DB.setzArt(LUCAS, 'bier', iso(i), i < bier ? 3 : 0); DB.setz(PATONG, iso(i), 0); DB.setzArt(PATONG, 'zigaretten', iso(i), 9); } return DB;
 }
-const auf = async (DB = daten(), o = {}) => { const G = await geraet(DB, o); if (o.flott) await G.c.addInitScript(() => { const s = window.setTimeout; window.setTimeout = (f, ms, ...r) => s(f, ms >= 1600 && ms < 4601 ? ms / 12 : ms, ...r); }); await G.anmelden(); await G.los(); await G.da(); await G.frisch(); await pause(G, 400); return G; };
+const auf = async (DB = daten(), o = {}) => { const G = await geraet(DB, { uhr: 15, ...o }); if (o.flott) await G.c.addInitScript(() => { const s = window.setTimeout; window.setTimeout = (f, ms, ...r) => s(f, ms >= 1600 && ms < 4601 ? ms / 12 : ms, ...r); }); await G.anmelden(); await G.los(); await G.da(); await G.frisch(); await pause(G, 400); return G; };
 const kater = (G, s = '#kater') => G.p.evaluate((q) => { const e = document.querySelector(q + ' .kater-figur'); return `${e.dataset.h} ${e.dataset.look}${e.dataset.stufe}/${e.dataset.augen}`; }, s);
 /** Läuft an irgendeinem Kater etwas? */
 const laeuft = (G) => G.p.evaluate(() => document.getAnimations().filter((a) => a.effect?.target?.closest?.('.kater-figur, .konfetti, .lade') && a.playState === 'running').length);
@@ -51,7 +51,7 @@ F['Vergleich: die anderen verändern sich auch, ohne Wort darüber'] = async (ok
 };
 F['Regungen: nie zwei zugleich, mit Pausen, hinterher wie gezeichnet'] = async (ok) => {
   const G = await auf(daten({ bier: 0 }), { flott: true }); const r = await G.p.evaluate(async () => {
-    const e = document.querySelector('#kater .kater-figur'), { kater } = await import('./welt/figur.js?v=37'), rein = (s) => { const t = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); t.innerHTML = s; for (const x of t.querySelectorAll('*')) { x.removeAttribute('style'); for (const a of [...x.attributes]) x.setAttribute(a.name, a.value.replace(/p\d+(?=[a-z)]|$)/g, '').replace(/§/g, '')); } return t.innerHTML.replace(/>\s+</g, '><'); };
+    const e = document.querySelector('#kater .kater-figur'), { kater } = await import('./welt/figur.js?v=38'), rein = (s) => { const t = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); t.innerHTML = s; for (const x of t.querySelectorAll('*')) { x.removeAttribute('style'); for (const a of [...x.attributes]) x.setAttribute(a.name, a.value.replace(/p\d+(?=[a-z)]|$)/g, '').replace(/§/g, '')); } return t.innerHTML.replace(/>\s+</g, '><'); };
     const soll = () => rein(kater(e.dataset.h, { zeug: e.dataset.z, look: e.dataset.look, stufe: +e.dataset.stufe, augen: +e.dataset.augen })), ist = () => rein(e.querySelector('svg').innerHTML), bad = [], warte = (ms) => new Promise((f) => setTimeout(f, ms));
     // Der Takt ruht, solange hier einzelne Regungen gespielt werden: spiele auf eine laufende ließe deren Zutaten stehen, in der App kommt das nicht vor. antworte räumt den schon geplanten Takt und eine laufende Regung weg
     const setz = window.setTimeout; window.setTimeout = (f, ms, ...r) => (f?.name === 'takt' ? 0 : setz(f, ms, ...r));
